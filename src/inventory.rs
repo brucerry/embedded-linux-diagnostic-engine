@@ -1488,6 +1488,34 @@ mod tests {
     }
 
     #[test]
+    fn device_tree_compatible_observation_checks_the_property_file() {
+        let root =
+            std::env::temp_dir().join(format!("eld-inventory-compatible-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let property = root.join("compatible");
+        assert_eq!(compatible_observation(&property), Observation::Unavailable);
+
+        fs::write(&property, b"acme,board-v2\0acme,soc\0").unwrap();
+        assert_eq!(
+            compatible_observation(&property).json(),
+            r#"{"status":"observed","value":"acme,board-v2"}"#
+        );
+
+        for bad in [
+            b"acme,board-v2".to_vec(),
+            vec![0xff, 0],
+            vec![b'x'; LIMIT as usize + 1],
+        ] {
+            fs::write(&property, bad).unwrap();
+            assert_eq!(compatible_observation(&property), Observation::Invalid);
+        }
+        fs::rename(&property, root.join("other")).unwrap();
+        std::os::unix::fs::symlink(root.join("other"), &property).unwrap();
+        assert_eq!(compatible_observation(&property), Observation::Invalid);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn release_fields_are_data_never_shell_and_duplicates_are_refused() {
         let sample = "ID=openwrt\nVERSION_ID='23.05.6'\nNAME=Other";
         assert_eq!(
