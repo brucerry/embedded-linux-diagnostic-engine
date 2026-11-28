@@ -12,6 +12,8 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | PCIe passive inventory and link | Observed BDF, IDs, driver, negotiated speed/width, and counter availability. Compare IDs only with an independently known board profile. If the target has no enumerated PCIe endpoint, record unavailable. | Frozen candidate; use `eld-engine pcie health --device BDF` only for a confirmed enumerated target. |
 | PCIe window and counter comparison | Observer-specific increments or explicit non-comparable status. Record `counter_coverage`: exit 0 can mean comparable records with all counters unavailable. CI distinguishes that case from observed zero and covers changed boot/device/binding and counter decreases. Never induce hardware errors, reset, or rebind during passive smoke. | Separate development build; use `--sample-ms` for a passive window or two opt-in saved snapshots for offline comparison. |
 | Linux CPU, memory and I/O pressure | Preserve unavailable separately from observed zero and CPU `full` as not applicable. The offline checker refuses a series that differs from its approved count or gap. | Separate development build. Two passive samples with a 100 ms gap are enough for scope and report validation, not a performance test. See [pressure series](system.md#bounded-passive-pressure-series). |
+| CPU frequency policy | Scope and digest for the selected policy; record separate driver-reported and hardware frequencies. Unavailable hardware frequency is not zero. | Separate development build with `passive_cpufreq_policy`; see [selected CPU policy](system.md#read-one-cpu-frequency-policy). |
+| Linux powercap inventory | Exact inventory digest and selected powercap zone; preserve inaccessible, unavailable and numerical zero separately. Never raise privileges just to populate the result. | Separate development run on a host that exposes powercap; see [saved powercap inventory](power.md#read-saved-linux-powercap-inventory). |
 | NVIDIA GPU health | PCIe identity, reported metrics and unsupported fields. Run the synthetic collector-to-CLI check first; it does not establish physical results. | Separate NVIDIA lab host; no active GPU workload in passive smoke. |
 | NIC peer and NVMe health | Matching sender and receiver receipts, separate route lookups, counters and measured behavior on an isolated link with a controlled peer; read-only NVMe health from an explicitly identified controller. Check saved SMART page and offline decode digests when a separate capture exists. Storage writes require a dedicated scratch path and separate scope. | Separate fixture run; not a prerequisite for baseline OpenWrt smoke. |
 
@@ -28,6 +30,10 @@ both, for example `plan_board_bringup.py --network-interface eth0
 --network-sample-ms 1000 --nvme-controller nvme0` with the usual capability,
 run ID, and evidence path arguments. Nothing is run by the preview. Unsupported
 is distinct from not requested; neither probe is part of the frozen baseline.
+A requested `--cpufreq-policy policy0` appears only if the captured
+capabilities advertise it. It is a separate command, not an option appended
+to `qualify passive`. Keep its saved output separate from the qualification
+evidence and do not use it to infer throttling.
 
 ### Optional PCIe plan/evidence smoke
 
