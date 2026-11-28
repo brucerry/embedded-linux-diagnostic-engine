@@ -87,6 +87,17 @@ not successful file delivery or process exit. Require a successful exit from
 the owned command before accepting a complete run. Use a fresh path for each
 attempt. This stream does not create any extra workload or device access.
 
+A controller with both saved files can verify the reported disposition:
+
+```sh
+python3 -B scripts/check_stress_outcome.py   --summary stress-summary.json --events stress-events.ndjson   --summary-sha256 SUMMARY_SHA256 --events-sha256 EVENTS_SHA256 --exit-code CODE
+```
+
+Use separately recorded digests and the normal exit code observed by the
+process owner. A start-only or partial stream is not a confirmed cancellation.
+The checker correlates outcome and counts, not hardware identity or workload
+correctness, and never runs a workload.
+
 ## Preview a qualification profile
 
 ```sh
