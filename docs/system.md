@@ -21,6 +21,16 @@ BIOS version. On OpenWrt it can distinguish builds with the same release
 label. It is neither an image digest nor a signature. Older evidence
 without the label remains comparable for the other fields.
 
+## Read one kernel module's labels
+
+`eld-engine kernel module --name xhci_pci` reads only the selected
+module's `version` and `srcversion` in sysfs. The fields can be absent
+independently. They describe labels exposed by the running kernel, not
+device firmware, a loaded binary digest, or proof that a module operates
+correctly. The command does not load modules, read module parameters, or scan
+other modules. Start with a module name already observed in a
+[PCIe driver binding](pcie.md). [Linux sysfs module ABI](https://github.com/torvalds/linux/blob/master/Documentation/ABI/stable/sysfs-module)
+
 ## Read the running kernel taint flags
 
 `eld-engine kernel taint` reads the Linux kernel's diagnostic bitmask. It

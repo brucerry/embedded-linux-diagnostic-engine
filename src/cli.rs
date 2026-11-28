@@ -332,6 +332,7 @@ fn help() {
   eld-engine thermal throttle --cpu 0
   eld-engine cpufreq policy --policy policy0
   eld-engine kernel taint
+  eld-engine kernel module --name MODULE
   eld-engine numa inventory
   eld-engine fabric rdma-port --device NAME --port NUMBER
   eld-engine accelerator inventory|interfaces
@@ -518,6 +519,7 @@ fn capabilities() -> String {
             r#""passive_observation_timeline":{{"schema":1,"flag":"--include-timeline","execution":"sequential"}},"#,
             r#""passive_hugetlb_pool":{{"schema":1,"scope":"explicit_page_size_only"}},"#,
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
+            r#""passive_kernel_module_labels":{{"schema":1,"scope":"explicit_module_only"}},"#,
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
@@ -565,7 +567,10 @@ pub(crate) fn run() -> Result<(), String> {
         },
         "kernel" => match args {
             [mode] if mode == "taint" => return crate::kernel_taint::run(),
-            _ => return Err("expected kernel taint with no options".into()),
+            [mode, flag, name] if mode == "module" && flag == "--name" => {
+                return crate::kernel_module::run(name);
+            }
+            _ => return Err("expected kernel taint or kernel module --name MODULE".into()),
         },
         "cpufreq" => match args {
             [mode, rest @ ..] if mode == "policy" => {

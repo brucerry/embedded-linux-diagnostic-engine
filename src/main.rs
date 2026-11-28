@@ -21,6 +21,7 @@ mod i2c;
 mod iio;
 mod ina3221;
 mod inventory;
+mod kernel_module;
 mod kernel_taint;
 mod linux_poll;
 mod linux_socket;
