@@ -22,7 +22,7 @@ def supports(contracts, key, flag, scope=None):
 def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_controller=None,
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
-            network_pci_interface=None):
+            network_pci_interface=None, accelerator_correlation=False):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -56,6 +56,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
     if cpufreq_policy is not None:
         check(valid_policy(cpufreq_policy), "invalid requested CPU frequency policy")
     check(type(kernel_taint) is bool, "invalid kernel taint request")
+    check(type(accelerator_correlation) is bool, "invalid accelerator correlation request")
     check(type(capabilities) is dict, "unsupported capabilities")
     contracts = capabilities.get("contracts")
     check(type(contracts) is dict, "unsupported capabilities")
@@ -146,6 +147,21 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             step.update(argv=["eld-engine", "network", "pci-device", "--interface", network_pci_interface],
                         scope="standalone_readonly", max_stdout_bytes=4096, followup="not_planned")
         steps.append(step)
+    if accelerator_correlation:
+        specs = (("inventory", "pci_class_metadata_only", 1048576),
+                 ("interfaces", "kernel_registration_only", 262144))
+        def available(role, scope):
+            row = contracts.get("passive_accelerator_" + role)
+            return (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == scope)
+
+        step = {"id": "accelerator_pci_correlation", "status": "unsupported"}
+        if all(available(role, scope) for role, scope, _ in specs):
+            step.update(status="planned", scope="standalone_readonly",
+                        captures=[{"argv": ["eld-engine", "accelerator", role], "max_stdout_bytes": bound}
+                                  for role, _, bound in specs],
+                        next_device_action="not_planned", runtime_probe="not_performed")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -172,6 +188,7 @@ def main():
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
     cli.add_argument("--kernel-taint", action="store_true")
+    cli.add_argument("--accelerator-correlation", action="store_true")
     args = cli.parse_args()
     try:
         out = preview(read_selected_json(args.capabilities, args.capabilities_sha256), args.run_id, args.evidence_path,
@@ -179,7 +196,8 @@ def main():
                       args.network_sample_ms, args.nvme_controller, args.mmc_card, args.thermal_sample_ms,
                       args.pcie_health_device, args.pcie_health_sample_ms,
                       args.pressure_series_samples, args.pressure_series_gap_ms, args.cpufreq_policy,
-                      args.kernel_taint, network_pci_interface=args.network_pci_interface)
+                      args.kernel_taint, network_pci_interface=args.network_pci_interface,
+                      accelerator_correlation=args.accelerator_correlation)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

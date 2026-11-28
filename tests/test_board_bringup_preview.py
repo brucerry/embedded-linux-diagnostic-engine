@@ -17,6 +17,28 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_accelerator_preview_is_optional_and_requires_both_exact_contracts(self):
+        def step(requested):
+            out = preview(self.cap, self.run_id, "/tmp/new-run/result.json", accelerator_correlation=requested)
+            self.assertEqual(out["execution"], "none")
+            self.assertNotIn("accelerator", out["passive_plan"]["argv"])
+            return [row for row in out["steps"] if row["id"] == "accelerator_pci_correlation"]
+
+        self.assertEqual(step(False), [])
+        self.assertEqual(step(True)[0]["status"], "unsupported")
+        contracts = self.cap["contracts"]
+        contracts["passive_accelerator_inventory"] = {"schema": 1, "scope": "pci_class_metadata_only"}
+        contracts["passive_accelerator_interfaces"] = {"schema": True, "scope": "kernel_registration_only"}
+        self.assertEqual(step(True)[0]["status"], "unsupported")
+        contracts["passive_accelerator_interfaces"]["schema"] = 1
+        planned, = step(True)
+        self.assertEqual(planned["captures"], [
+            {"argv": ["eld-engine", "accelerator", "inventory"], "max_stdout_bytes": 1048576},
+            {"argv": ["eld-engine", "accelerator", "interfaces"], "max_stdout_bytes": 262144},
+        ])
+        self.assertEqual(planned["next_device_action"], "not_planned")
+        self.assertEqual(step(False), [])
+
     def test_nic_pci_preview_requires_an_explicit_interface_and_compatible_scope(self):
         def planned(interface=None):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
