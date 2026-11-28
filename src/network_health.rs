@@ -177,6 +177,87 @@ fn identity(index: &Path, devices: &Path, name: &str) -> Result<InterfaceIdentit
     Ok((path, m.dev(), m.ino()))
 }
 
+const QUEUE_ENTRIES_LIMIT: usize = 1024;
+
+fn queue_ids(path: &Path) -> Result<(Vec<u32>, Vec<u32>), &'static str> {
+    let mut rx = Vec::new();
+    let mut tx = Vec::new();
+    for (i, entry) in fs::read_dir(path).map_err(reason)?.enumerate() {
+        if i >= QUEUE_ENTRIES_LIMIT {
+            return Err("limit_exceeded");
+        }
+        let entry = entry.map_err(reason)?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            return Err("invalid");
+        };
+        let (list, token) = if let Some(token) = name.strip_prefix("rx-") {
+            (&mut rx, token)
+        } else if let Some(token) = name.strip_prefix("tx-") {
+            (&mut tx, token)
+        } else {
+            continue;
+        };
+        if !entry.file_type().map_err(reason)?.is_dir() {
+            return Err("invalid");
+        }
+        let id = token.parse::<u32>().map_err(|_| "invalid")?;
+        if token != id.to_string() {
+            return Err("invalid");
+        }
+        list.push(id);
+    }
+    rx.sort_unstable();
+    tx.sort_unstable();
+    if rx.is_empty() && tx.is_empty() {
+        return Err("unavailable");
+    }
+    Ok((rx, tx))
+}
+
+fn queues_report(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
+    if !interface_name(name) {
+        return Err("expected a Linux interface name of 1 to 15 safe characters".into());
+    }
+    let interface = json_string(name);
+    let withheld = |state| {
+        format!(
+            r#"{{"schema_version":1,"kind":"network_queue_topology","interface":{interface},"status":"{state}"}}"#
+        )
+    };
+    let before = match identity(index, devices, name) {
+        Ok(v) => v,
+        Err(state) => return Ok(withheld(state)),
+    };
+    let path = before.0.join("queues");
+    let dir_before = match statistics_identity(&path) {
+        Ok(v) => v,
+        Err(state) => return Ok(withheld(state)),
+    };
+    let scan = queue_ids(&path);
+    let corroboration = queue_ids(&path);
+    if identity(index, devices, name).as_ref() != Ok(&before)
+        || statistics_identity(&path) != Ok(dir_before)
+        || scan != corroboration
+    {
+        return Ok(withheld("changed"));
+    }
+    match scan {
+        Ok((rx, tx)) => Ok(format!(
+            r#"{{"schema_version":1,"kind":"network_queue_topology","interface":{interface},"status":"observed","rx_queue_ids":{rx:?},"tx_queue_ids":{tx:?}}}"#
+        )),
+        Err(state) => Ok(withheld(state)),
+    }
+}
+
+pub(crate) fn run_queues(name: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        queues_report(Path::new("/sys/class/net"), Path::new("/sys/devices"), name)?
+    );
+    Ok(())
+}
+
 fn report(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
     observe(index, devices, name).map(|(json, _)| json)
 }
@@ -327,6 +408,31 @@ pub(crate) fn run(name: &str, sample_ms: Option<u64>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selected_queue_snapshot_sorts_and_rejects_an_aliased_queue() {
+        use std::os::unix::fs::symlink;
+        let root = std::env::temp_dir().join(format!("eld-net-queues-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let interface = devices.join("test/net/nic0");
+        let queue = interface.join("queues");
+        fs::create_dir_all(&index).unwrap();
+        fs::create_dir_all(&queue).unwrap();
+        symlink(&interface, index.join("nic0")).unwrap();
+        let report = || queues_report(&index, &devices, "nic0").unwrap();
+        assert!(report().contains(r#""status":"unavailable""#));
+        for name in ["tx-8", "rx-12", "rx-2"] {
+            fs::create_dir(queue.join(name)).unwrap();
+        }
+        let observed = report();
+        assert!(observed.contains(r#""rx_queue_ids":[2, 12],"tx_queue_ids":[8]"#));
+        symlink(queue.join("rx-2"), queue.join("rx-3")).unwrap();
+        assert!(report().contains(r#""status":"invalid""#));
+        assert!(queues_report(&index, &devices, "../nic0").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
     use std::os::unix::fs::symlink;
 
     #[test]

@@ -27,6 +27,15 @@ Unchanged endpoint carrier states may still hide transitions recorded by
 precise rate, loss percentage, or proof that no transient reset occurred.
 Boot identifiers are not printed.
 
+## Queue topology
+
+`eld-engine network queues --interface eth0` reports the RX and TX queue
+IDs that Linux currently exposes for the selected interface. It scans up to
+1,024 directory entries per read and withholds results if the interface or
+visible queue list changes. It does not read queue tuning settings, change
+configuration, or send traffic. These are kernel-visible queues, not a
+measurement of NIC capacity, descriptor rings, traffic balance or throughput.
+
 ## TCP loopback
 
 ```sh

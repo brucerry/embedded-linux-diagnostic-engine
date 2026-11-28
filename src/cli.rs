@@ -356,6 +356,7 @@ fn help() {
   eld-engine storage nvme-smart-decode < captured-smart-log.bin
   eld-engine storage --dir DIR --size-mib MIB [--sync] [--timeout-ms MS]
   eld-engine network health --interface IFACE [--sample-ms MS]
+  eld-engine network queues --interface IFACE
   eld-engine network [--size-mib MIB] [--timeout-ms MS]
   eld-engine network peer-server|peer-client --bind IP --peer IP --port N
     --session HEX [--size-mib MIB] [--pings N] [--timeout-ms MS] [--peer-receipt]
@@ -528,6 +529,7 @@ fn capabilities() -> String {
             r#""passive_hwmon_fan":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"rpm"}},"#,
             r#""passive_hwmon_temperature":{{"schema":2,"scope":"explicit_sensor_channel_only","unit":"unknown"}},"#,
             r#""passive_thermal_window":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--thermal-sample-ms"}},"#,
+            r#""passive_network_queue_topology":{{"schema":1,"scope":"explicit_interface_only"}},"#,
             r#""passive_network_health":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--network-health-sample-ms"}},"#,
             r#""passive_pcie_expectation":{{"schema":1,"flag":"--require-pcie"}},"#,
             r#""pressure_series":{{"schema":1,"max_samples":{},"max_gap_ms":{},"qualification_flag":"--pressure-series-samples"}}}}}}"#,
@@ -841,6 +843,11 @@ pub(crate) fn run() -> Result<(), String> {
                 );
             }
 
+            Some((role, args)) if role == "queues" => {
+                let options =
+                    Options::parse("network queues", args, &[("--interface", Kind::Text)])?;
+                return crate::network_health::run_queues(options.text("--interface")?);
+            }
             Some((role, args)) if matches!(role.as_str(), "peer-server" | "peer-client") => {
                 if help_requested(args) {
                     help();
