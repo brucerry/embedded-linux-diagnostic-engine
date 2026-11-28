@@ -65,3 +65,27 @@ class StressOutcome(unittest.TestCase):
         events[1]["run_id"] = "b" * 32
         with self.assertRaisesRegex(ValueError, "different run"):
             self.check(summary, events, run_id=run)
+
+    def test_two_week_progress_budget_accepts_a_complete_bound_stream(self):
+        # Model the maximum event count, not a physical two-week soak.
+        run = "d" * 32
+        interval_ms = 300_000
+        max_progress = 14 * 24 * 60 * 60 * 1000 // interval_ms
+        elapsed = max_progress * interval_ms
+        summary = document(status="completed", stop_reason="duration_limit",
+                           target_rounds=None, rounds_completed=max_progress,
+                           elapsed_monotonic_ms=elapsed, run_id=run)
+        events = [event(0, "start", 0, 0, run_id=run)]
+        events += [event(i, "progress", i * interval_ms, i, run_id=run)
+                   for i in range(1, max_progress + 1)]
+        events.append(event(max_progress + 1, "finish", elapsed, max_progress,
+                            status="completed", stop_reason="duration_limit", run_id=run))
+        result = self.check(summary, events, 0, run)
+        self.assertEqual(result["rounds_completed"], max_progress)
+        self.assertEqual(result["run_id_binding"], "matched")
+
+        events.insert(-1, event(max_progress + 1, "progress", elapsed, max_progress,
+                                run_id=run))
+        events[-1]["sequence"] += 1
+        with self.assertRaisesRegex(ValueError, "bounded start and finish"):
+            self.check(summary, events, 0, run)
