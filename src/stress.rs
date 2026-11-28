@@ -526,11 +526,15 @@ fn outcome(result: &Result<StopReason, String>) -> (&'static str, &'static str) 
 fn round_boundary(
     fixed: Option<u64>,
     completed: u64,
+    timed_limit_reached: bool,
     pipe_closed: impl FnOnce() -> Result<bool, String>,
 ) -> Result<Option<StopReason>, String> {
     // Closing the controller during teardown cannot relabel completed work.
     if fixed == Some(completed) {
         return Ok(Some(StopReason::Rounds));
+    }
+    if fixed.is_none() && timed_limit_reached {
+        return Ok(Some(StopReason::Duration));
     }
     Ok(pipe_closed()?.then_some(StopReason::Cancelled))
 }
@@ -591,7 +595,7 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
     let mut partial = 0u64;
     let mut last_progress = start;
     let result = loop {
-        match round_boundary(fixed, rounds, || {
+        match round_boundary(fixed, rounds, deadline.check().is_err(), || {
             if plan.cancel_on_stdin_close {
                 crate::linux_poll::pipe_peer_closed(0)
             } else {
@@ -765,17 +769,30 @@ mod tests {
     #[test]
     fn completed_fixed_target_takes_precedence_over_late_pipe_close() {
         assert_eq!(
-            round_boundary(Some(2), 1, || Ok(true)),
+            round_boundary(Some(2), 1, false, || Ok(true)),
             Ok(Some(StopReason::Cancelled)),
         );
         assert_eq!(
-            round_boundary(Some(2), 2, || panic!(
+            round_boundary(Some(2), 2, false, || panic!(
                 "no unused pipe poll at completed target"
             )),
             Ok(Some(StopReason::Rounds)),
         );
-        assert_eq!(round_boundary(Some(2), 1, || Ok(false)), Ok(None));
-        assert!(round_boundary(Some(2), 1, || Err("invalid pipe".into())).is_err());
+        assert_eq!(round_boundary(Some(2), 1, false, || Ok(false)), Ok(None));
+        assert!(round_boundary(Some(2), 1, false, || Err("invalid pipe".into())).is_err());
+    }
+
+    #[test]
+    fn reached_timed_limit_takes_precedence_over_unobserved_pipe_close() {
+        assert_eq!(
+            round_boundary(None, 4, true, || panic!("completed duration must not poll")),
+            Ok(Some(StopReason::Duration)),
+        );
+        assert_eq!(
+            round_boundary(None, 4, false, || Ok(true)),
+            Ok(Some(StopReason::Cancelled)),
+        );
+        assert_eq!(round_boundary(None, 4, false, || Ok(false)), Ok(None));
     }
 
     #[test]
