@@ -12,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_hub_evidence import (  # noqa: E402
     parse, read_bounded, verify, verify_numa_inventory, verify_pressure_snapshot,
 )
+from check_cpufreq_policy_evidence import verify as verify_cpufreq  # noqa: E402
+from plan_board_bringup import preview as bringup_preview  # noqa: E402
 from plan_hub_passive import plan  # noqa: E402
 
 
@@ -123,7 +125,31 @@ def smoke_offline_amdgpu(binary, directory):
             raise ValueError("synthetic AMDGPU report was not preserved by the offline checker")
 
 
-def smoke(binary, pcie_health_device=None):
+def smoke_selected_cpufreq(binary, directory, cap, policy):
+    token = secrets.token_hex(16)
+    evidence = Path(directory) / "not-created-by-cpufreq-plan.json"
+    planned = bringup_preview(cap, token, str(evidence), cpufreq_policy=policy)
+    step = next(row for row in planned["steps"] if row["id"] == "selected_cpufreq_policy")
+    argv = ["eld-engine", "cpufreq", "policy", "--policy", policy]
+    if (step.get("status") != "planned" or step.get("argv") != argv
+            or "--policy" in planned["passive_plan"]["argv"] or evidence.exists()):
+        raise ValueError("selected CPU frequency policy is not supported by this capability capture")
+    raw = invoke(binary, *argv[1:])
+    digest = hashlib.sha256(raw).hexdigest()
+    checked = verify_cpufreq(raw, policy, digest)
+    if checked["throttling"] != "not_assessed" or checked["device_sampled"] is not False:
+        raise ValueError("offline CPU frequency check claimed hardware sampling or throttling")
+    try:
+        verify_cpufreq(raw + b" ", policy, digest)
+    except ValueError as exc:
+        if "differs from selected SHA-256" not in str(exc):
+            raise
+    else:
+        raise ValueError("edited CPU frequency data was accepted")
+    print(f"Selected CPU frequency evidence correlated: {checked['status']} (not a health verdict)")
+
+
+def smoke(binary, pcie_health_device=None, cpufreq_policy=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -259,6 +285,8 @@ def smoke(binary, pcie_health_device=None):
             raise ValueError("unexpected window validation result")
         if pcie_health_device is not None:
             smoke_selected_pcie(binary, directory, cap, pcie_health_device)
+        if cpufreq_policy is not None:
+            smoke_selected_cpufreq(binary, directory, cap, cpufreq_policy)
     print("Engine passive evidence smoke passed (baseline, negotiated options, PCIe/EDAC plan, missing NIC/NVMe, and read windows)")
 
 
@@ -266,5 +294,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", type=Path, help="trusted locally built Engine executable")
     parser.add_argument("--pcie-health-device", help="opt in to one known local BDF; no auto-pick")
+    parser.add_argument("--cpufreq-policy", help="opt in to one known local policy; no auto-pick")
     parsed = parser.parse_args()
-    smoke(parsed.engine.resolve(strict=True), parsed.pcie_health_device)
+    smoke(parsed.engine.resolve(strict=True), parsed.pcie_health_device, parsed.cpufreq_policy)
