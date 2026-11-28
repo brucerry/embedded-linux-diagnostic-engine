@@ -54,6 +54,8 @@ Run a soak on a board with adequate cooling and power. This is a foreground work
 
 The elapsed CPU summary counts work completed; it is not an independent CPU correctness proof. The standalone `cpu` command reports its checksum. The standalone CLI tests independently recompute it from the measured iteration count.
 
+A controller can detect support in `eld-engine capabilities` under
+`stress_cooperative_stop` before presenting this option.
 For an explicitly managed subprocess, add `--cancel-on-stdin-close` and
 launch it with a controller-owned stdin pipe. Closing its writer asks the
 Engine to stop before starting the next round. It never reads from the

@@ -1806,6 +1806,9 @@ fn stress_ends_without_pass_when_the_opt_in_stdin_pipe_closes() {
         thread,
         time::{Duration, Instant},
     };
+    assert!(successful_output(&["capabilities"]).contains(
+        r#""stress_cooperative_stop":{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}"#,
+    ));
     let scratch = ScratchDirectory::create();
     let event_path = scratch.0.join("cancelled.ndjson");
     let summary = scratch.0.join("cancelled.json");
