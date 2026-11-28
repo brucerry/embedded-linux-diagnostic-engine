@@ -177,6 +177,91 @@ fn identity(index: &Path, devices: &Path, name: &str) -> Result<InterfaceIdentit
     Ok((path, m.dev(), m.ino()))
 }
 
+fn driver_link(path: &Path, required: &'static str) -> Result<std::path::PathBuf, &'static str> {
+    match fs::symlink_metadata(path) {
+        Ok(m) if m.is_symlink() => fs::canonicalize(path).map_err(|e| {
+            if e.kind() == io::ErrorKind::NotFound {
+                "changed"
+            } else {
+                reason(e)
+            }
+        }),
+        Ok(_) => Err("invalid"),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Err(required),
+        Err(e) => Err(reason(e)),
+    }
+}
+
+fn driver_report(
+    index: &Path,
+    devices: &Path,
+    buses: &Path,
+    modules: &Path,
+    name: &str,
+) -> Result<String, String> {
+    if !interface_name(name) {
+        return Err("expected a Linux interface name of 1 to 15 safe characters".into());
+    }
+    let selector = json_string(name);
+    let withheld = |state| {
+        format!(
+            r#"{{"schema_version":1,"kind":"network_driver_binding","interface":{selector},"status":"{state}"}}"#
+        )
+    };
+    let initial = match identity(index, devices, name) {
+        Ok(v) => v,
+        Err(state) => return Ok(withheld(state)),
+    };
+    let observe = || {
+        let device = driver_link(&initial.0.join("device"), "no_backing_device")?;
+        if !device.starts_with(devices)
+            || initial.0.parent().and_then(Path::parent) != Some(device.as_path())
+        {
+            return Err("invalid");
+        }
+        let bus = driver_link(&device.join("subsystem"), "unavailable")?;
+        if bus.parent() != Some(buses) {
+            return Err("invalid");
+        }
+        let kind = bus.file_name().and_then(|s| s.to_str()).ok_or("invalid")?;
+        if !matches!(
+            kind,
+            "pci" | "platform" | "usb" | "virtio" | "auxiliary" | "sdio"
+        ) {
+            return Err("unsupported_bus");
+        }
+        Ok((
+            kind.to_string(),
+            crate::pcie_health::driver_binding_json(&device, &bus.join("drivers"), modules),
+        ))
+    };
+    let first = observe();
+    if identity(index, devices, name).as_ref() != Ok(&initial) || observe() != first {
+        return Ok(withheld("changed"));
+    }
+    match first {
+        Ok((bus, binding)) => Ok(format!(
+            r#"{{"schema_version":1,"kind":"network_driver_binding","interface":{selector},"status":"observed","bus":{},"driver_binding":{binding}}}"#,
+            json_string(&bus)
+        )),
+        Err(state) => Ok(withheld(state)),
+    }
+}
+
+pub(crate) fn run_driver(name: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        driver_report(
+            Path::new("/sys/class/net"),
+            Path::new("/sys/devices"),
+            Path::new("/sys/bus"),
+            Path::new("/sys/module"),
+            name
+        )?
+    );
+    Ok(())
+}
+
 const QUEUE_ENTRIES_LIMIT: usize = 1024;
 
 fn queue_ids(path: &Path) -> Result<(Vec<u32>, Vec<u32>), &'static str> {
@@ -408,6 +493,39 @@ pub(crate) fn run(name: &str, sample_ms: Option<u64>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn driver_binding_requires_the_selected_network_devices_real_backing_bus() {
+        use std::os::unix::fs::symlink;
+        let root = std::env::temp_dir().join(format!("eld-net-driver-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let buses = root.join("buses");
+        let modules = root.join("modules");
+        let d = devices.join("example");
+        let n = d.join("net/nic0");
+        let bus = buses.join("platform");
+        let driver = bus.join("drivers/fixture_nic");
+        fs::create_dir_all(&n).unwrap();
+        fs::create_dir_all(&index).unwrap();
+        fs::create_dir_all(&driver).unwrap();
+        fs::create_dir_all(modules.join("fixture_module")).unwrap();
+        symlink(&n, index.join("nic0")).unwrap();
+        let read = || driver_report(&index, &devices, &buses, &modules, "nic0").unwrap();
+        assert!(read().contains(r#""status":"no_backing_device""#));
+        symlink(&d, n.join("device")).unwrap();
+        symlink(&bus, d.join("subsystem")).unwrap();
+        assert!(read().contains(r#""driver_binding":{"status":"unbound"}"#));
+        symlink(&driver, d.join("driver")).unwrap();
+        symlink(modules.join("fixture_module"), driver.join("module")).unwrap();
+        assert!(read().contains(
+            r#""bus":"platform","driver_binding":{"status":"bound","driver":"fixture_nic""#
+        ));
+        fs::remove_file(n.join("device")).unwrap();
+        symlink(&devices, n.join("device")).unwrap();
+        assert!(read().contains(r#""status":"invalid""#));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn selected_queue_snapshot_sorts_and_rejects_an_aliased_queue() {

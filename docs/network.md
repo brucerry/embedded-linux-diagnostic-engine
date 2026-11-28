@@ -27,6 +27,16 @@ Unchanged endpoint carrier states may still hide transitions recorded by
 precise rate, loss percentage, or proof that no transient reset occurred.
 Boot identifiers are not printed.
 
+## Driver binding for one interface
+
+`eld-engine network driver --interface eth0` reads only the selected
+interface's backing device and driver/module symlinks. It supports the
+PCI, platform, USB, virtio, auxiliary and SDIO bus link layouts. A virtual
+interface may have no backing device link, an observed device may be
+unbound, and a binding can exist without an exposed module link. This is a
+point-in-time kernel observation, not firmware data or proof of health.
+The command does not open a socket or modify the interface.
+
 ## Offline driver and firmware labels
 
 `eld-engine network driver-info-decode < captured-driver-info.bin` accepts one
