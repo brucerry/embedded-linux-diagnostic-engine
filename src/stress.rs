@@ -491,12 +491,28 @@ fn event(
     .map_err(|error| format!("cannot write stress event: {error}"))
 }
 
-fn outcome(result: &Result<&str, String>) -> (&'static str, &'static str) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CompletedBy {
+    Rounds,
+    Duration,
+    StorageBudget,
+}
+
+impl CompletedBy {
+    fn description(self) -> &'static str {
+        match self {
+            Self::Rounds => "round target reached",
+            Self::Duration => "duration reached",
+            Self::StorageBudget => "storage write budget reached",
+        }
+    }
+}
+
+fn outcome(result: &Result<CompletedBy, String>) -> (&'static str, &'static str) {
     match result {
-        Ok("round target reached") => ("completed", "round_target"),
-        Ok("duration reached") => ("completed", "duration_limit"),
-        Ok("storage write budget reached") => ("completed", "storage_budget"),
-        Ok(_) => ("completed", "other"),
+        Ok(CompletedBy::Rounds) => ("completed", "round_target"),
+        Ok(CompletedBy::Duration) => ("completed", "duration_limit"),
+        Ok(CompletedBy::StorageBudget) => ("completed", "storage_budget"),
         Err(_) => ("failed", "execution_error"),
     }
 }
@@ -547,13 +563,13 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
     let mut last_progress = start;
     let result = loop {
         if fixed == Some(rounds) {
-            break Ok("round target reached");
+            break Ok(CompletedBy::Rounds);
         }
         if deadline.check().is_err() {
             break if fixed.is_some() {
                 Err("time limit reached".into())
             } else {
-                Ok("duration reached")
+                Ok(CompletedBy::Duration)
             };
         }
         let next_round = rounds + 1;
@@ -571,7 +587,7 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
             Ok(true) => rounds += 1,
             Ok(false) if fixed.is_none() => {
                 partial = 1;
-                break Ok("duration reached");
+                break Ok(CompletedBy::Duration);
             }
             Ok(false) => break Err(format!("stress round {next_round}: time limit reached")),
             Err(error) => break Err(format!("stress round {next_round}: {error}")),
@@ -581,7 +597,7 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
             && plan.storage.as_ref().map(|storage| storage.total_bytes)
                 == Some(totals.storage_written)
         {
-            break Ok("storage write budget reached");
+            break Ok(CompletedBy::StorageBudget);
         }
         if let Some(file) = events.as_mut() {
             if event_progress.due(start.elapsed()) {
@@ -621,7 +637,9 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
         report_line!("Rounds completed: {rounds}\nPartial rounds: {partial}");
         describe_totals(&plan, &totals);
         match &result {
-            Ok(reason) => report_line!("Stop reason: {reason}\nStress result: PASS"),
+            Ok(reason) => {
+                report_line!("Stop reason: {}\nStress result: PASS", reason.description())
+            }
             Err(_) => report_line!("Stress result: FAIL"),
         }
     }
@@ -674,6 +692,26 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn completion_evidence_requires_a_known_outcome() {
+        assert_eq!(
+            outcome(&Ok(CompletedBy::Rounds)),
+            ("completed", "round_target")
+        );
+        assert_eq!(
+            outcome(&Ok(CompletedBy::Duration)),
+            ("completed", "duration_limit")
+        );
+        assert_eq!(
+            outcome(&Ok(CompletedBy::StorageBudget)),
+            ("completed", "storage_budget")
+        );
+        assert_eq!(
+            outcome(&Err("interrupted".into())),
+            ("failed", "execution_error")
+        );
+    }
 
     #[test]
     fn event_progress_skips_missed_intervals_and_caps_output() {
