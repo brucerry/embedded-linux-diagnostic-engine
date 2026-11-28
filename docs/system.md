@@ -14,6 +14,15 @@ BIOS version. On OpenWrt it can distinguish builds with the same release
 label. It is neither an image digest nor a signature. Older evidence
 without the label remains comparable for the other fields.
 
+## Read the running kernel taint flags
+
+`eld-engine kernel taint` reads the Linux kernel's diagnostic bitmask. It
+reports the exact mask and separates documented and unmapped bit positions.
+Zero means no bits were set in this read, not that the board is healthy.
+A set bit can provide context for triage; it does not identify the cause,
+time or current presence of a bug. The command does not read kernel logs
+or set flags. [Linux kernel taint reference](https://docs.kernel.org/admin-guide/tainted-kernels.html).
+
 ## CPU and RAM
 
 ```sh

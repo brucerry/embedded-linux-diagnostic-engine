@@ -329,6 +329,7 @@ fn help() {
   eld-engine thermal cooling --device cooling_device0
   eld-engine thermal throttle --cpu 0
   eld-engine cpufreq policy --policy policy0
+  eld-engine kernel taint
   eld-engine numa inventory
   eld-engine fabric rdma-port --device NAME --port NUMBER
   eld-engine accelerator inventory|interfaces
@@ -502,6 +503,7 @@ fn capabilities() -> String {
             r#""passive_observation_timeline":{{"schema":1,"flag":"--include-timeline","execution":"sequential"}},"#,
             r#""passive_hugetlb_pool":{{"schema":1,"scope":"explicit_page_size_only"}},"#,
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
+            r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
             r#""passive_thermal_cooling_state":{{"schema":1,"scope":"explicit_cooling_device_only"}},"#,
             r#""passive_hwmon_fan":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"rpm"}},"#,
@@ -543,6 +545,10 @@ pub(crate) fn run() -> Result<(), String> {
                 );
             }
             _ => return Err("expected memory hugepages with an explicit size".into()),
+        },
+        "kernel" => match args {
+            [mode] if mode == "taint" => return crate::kernel_taint::run(),
+            _ => return Err("expected kernel taint with no options".into()),
         },
         "cpufreq" => match args {
             [mode, rest @ ..] if mode == "policy" => {
