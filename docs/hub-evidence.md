@@ -42,6 +42,24 @@ The verifier compares fields against the selected bytes. It cannot verify
 origin, device, firmware state, or health. Keep raw bytes private and bind
 the capture to its source separately.
 
+## Selected interface driver binding
+
+When `contracts.passive_network_driver_binding` advertises schema 1 and
+scope `explicit_interface_only`, use an operator-approved interface and a
+literal argument list such as `["network", "driver", "--interface", "eth0"]`.
+Require a successful exit and cap captured stdout at 4 KiB. Record the selected
+interface, authenticated target and stdout digest independently of the report.
+
+```sh
+python3 -B scripts/check_network_driver_binding.py --report binding.json \
+    --interface eth0 --expected-sha256 "$RECORDED_STDOUT_SHA256"
+```
+
+An observed device may be unbound; a bound driver may not expose a module.
+Neither a missing value nor a successful check establishes firmware version,
+throughput, NIC health, or the authenticated target identity. This contract does
+not run or require a live ethtool capture.
+
 ## Selected interface queue topology
 
 When `contracts.passive_network_queue_topology.schema=1` is advertised, choose
