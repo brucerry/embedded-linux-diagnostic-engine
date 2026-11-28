@@ -10,3 +10,18 @@ Readings are sequential, not simultaneous. The tool does not estimate
 power, set current limits, or contact a raw I2C device. Missing metrics
 remain unavailable, not zero.
 [Kernel driver ABI](https://docs.kernel.org/hwmon/ina3221.html)
+
+## Read saved Linux powercap inventory
+
+`eld-engine inventory` may include powercap energy counters and power
+readings exposed by the kernel. Save stdout and check a specific zone offline:
+
+```sh
+python3 scripts/check_powercap_zone_evidence.py \
+  --inventory inventory.json --zone intel-rapl:0 --expected-sha256 SHA256
+```
+
+Choose the actual zone and use a separately recorded inventory digest.
+A missing or truncated observation is not proof that the device lacks the
+zone. The checker does not sum parent and child readings, calculate watts
+from energy, infer power health, or read or change hardware settings.
