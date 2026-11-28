@@ -52,6 +52,7 @@ These commands do not generate test traffic or write to the selected device.
 | [PCIe locality](docs/pcie.md#selected-pcie-function-locality) | `eld-engine pcie locality --device 0000:01:00.0` | Kernel-reported NUMA node and local CPU hints for one function |
 | [Ethernet or Wi-Fi interface](docs/network.md#passive-network-link-health) | `eld-engine network health --interface eth0 --sample-ms 1000` | Link state and comparable error/drop counter changes, not throughput |
 | [Network queues](docs/network.md#queue-topology) | `eld-engine network queues --interface eth0` | RX and TX queue IDs exposed by Linux, without sending traffic |
+| [NIC driver binding](docs/network.md#driver-binding-for-one-interface) | `eld-engine network driver --interface eth0` | Backing bus and active Linux driver or module for one interface, without sending traffic |
 | [Saved NIC driver information](docs/network.md#offline-driver-and-firmware-labels) | `eld-engine network driver-info-decode < captured-driver-info.bin` | Driver and optional firmware labels from a saved capture only |
 | [RDMA port](docs/network.md#passive-local-rdma-port) | `eld-engine fabric rdma-port --device mlx5_0 --port 1` | Selected local port state and kernel-reported rate, not measured throughput |
 | [NVMe controller](docs/storage.md#passive-nvme-controller-status) | `eld-engine storage nvme-health --controller nvme0` | Controller state, transport, model, and firmware; not a live SMART read |

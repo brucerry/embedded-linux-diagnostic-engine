@@ -37,6 +37,11 @@ unbound, and a binding can exist without an exposed module link. This is a
 point-in-time kernel observation, not firmware data or proof of health.
 The command does not open a socket or modify the interface.
 
+To validate a saved JSON result off-device, use
+`python3 scripts/check_network_driver_binding.py --report driver.json --interface eth0 --expected-sha256 DIGEST`.
+Supply the expected digest from the capture record. This checks schema, interface
+and file integrity; it does not prove device identity or capture time.
+
 ## Offline driver and firmware labels
 
 `eld-engine network driver-info-decode < captured-driver-info.bin` accepts one
