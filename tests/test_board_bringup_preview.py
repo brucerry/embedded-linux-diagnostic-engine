@@ -17,6 +17,31 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_nic_pci_preview_requires_an_explicit_interface_and_compatible_scope(self):
+        def planned(interface=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             network_pci_interface=interface)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("pci-device", result["passive_plan"]["argv"])
+            return [row for row in result["steps"] if row["id"] == "selected_nic_pci_device"]
+
+        self.assertEqual(planned(), [])
+        self.assertEqual(planned("eth0")[0]["status"], "unsupported")
+        contracts = self.cap["contracts"]
+        contracts["passive_network_pci_device"] = {"schema": True, "scope": "explicit_interface_only"}
+        self.assertEqual(planned("eth0")[0]["status"], "unsupported")
+        contracts["passive_network_pci_device"] = {"schema": 1, "scope": "discover_all"}
+        self.assertEqual(planned("eth0")[0]["status"], "unsupported")
+        contracts["passive_network_pci_device"]["scope"] = "explicit_interface_only"
+        self.assertEqual(planned("eth0"), [{
+            "id": "selected_nic_pci_device", "status": "planned",
+            "argv": ["eld-engine", "network", "pci-device", "--interface", "eth0"],
+            "scope": "standalone_readonly", "max_stdout_bytes": 4096, "followup": "not_planned",
+        }])
+        self.assertEqual(planned(), [])
+        with self.assertRaisesRegex(ValueError, "invalid requested PCI mapping interface"):
+            planned("../eth0")
+
     def test_kernel_taint_is_separately_opt_in(self):
         def state(requested):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", kernel_taint=requested)

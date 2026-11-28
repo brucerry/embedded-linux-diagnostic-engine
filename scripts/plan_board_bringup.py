@@ -21,7 +21,8 @@ def supports(contracts, key, flag, scope=None):
 
 def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_controller=None,
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
-            pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False):
+            pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
+            network_pci_interface=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -33,6 +34,8 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
     if nic_requested:
         check(valid_nic_interface(network_interface) and type(network_sample_ms) is int
               and 1 <= network_sample_ms <= 2000, "provide one interface and a bounded NIC window")
+    if network_pci_interface is not None:
+        check(valid_nic_interface(network_pci_interface), "invalid requested PCI mapping interface")
     if nvme_controller is not None:
         check(type(nvme_controller) is str and NVME_CONTROLLER.fullmatch(nvme_controller),
               "invalid requested NVMe controller")
@@ -134,6 +137,15 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         taint_step.update(argv=["eld-engine", "kernel", "taint"], scope="standalone_readonly",
                           root_cause="not_assessed")
     steps.append(taint_step)
+    if network_pci_interface is not None:
+        row = contracts.get("passive_network_pci_device")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "explicit_interface_only")
+        step = {"id": "selected_nic_pci_device", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "network", "pci-device", "--interface", network_pci_interface],
+                        scope="standalone_readonly", max_stdout_bytes=4096, followup="not_planned")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -150,6 +162,7 @@ def main():
     cli.add_argument("--edac-controller")
     cli.add_argument("--network-interface")
     cli.add_argument("--network-sample-ms", type=int)
+    cli.add_argument("--network-pci-interface", help="preview a separate read-only PCI mapping")
     cli.add_argument("--nvme-controller")
     cli.add_argument("--mmc-card")
     cli.add_argument("--thermal-sample-ms", type=int)
@@ -166,7 +179,7 @@ def main():
                       args.network_sample_ms, args.nvme_controller, args.mmc_card, args.thermal_sample_ms,
                       args.pcie_health_device, args.pcie_health_sample_ms,
                       args.pressure_series_samples, args.pressure_series_gap_ms, args.cpufreq_policy,
-                      args.kernel_taint)
+                      args.kernel_taint, network_pci_interface=args.network_pci_interface)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

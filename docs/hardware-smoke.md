@@ -35,6 +35,15 @@ capabilities advertise it. It is a separate command, not an option appended
 to `qualify passive`. Keep its saved output separate from the qualification
 evidence and do not use it to infer throttling.
 
+### Optional NIC PCI mapping preview
+
+Pass `--network-pci-interface eth0` to `plan_board_bringup.py` along with its
+usual inputs. The preview lists one standalone, read-only mapping command
+only if the deployed Engine advertises the matching capability. It does not
+run the command or schedule a PCIe follow-up. This option is separate from
+`--network-interface` and its sampled link health window. See the
+[PCI mapping evidence contract](hub-evidence.md#selected-interface-pci-mapping).
+
 ### Optional PCIe plan/evidence smoke
 
 For a separate development run, pass a known, approved local PCIe BDF and an
