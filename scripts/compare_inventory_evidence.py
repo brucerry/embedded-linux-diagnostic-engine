@@ -15,6 +15,11 @@ ENVELOPE = {"evidence_schema_version", "kind", "started_unix_ms", "finished_unix
             "elapsed_monotonic_ms", "inventory"}
 
 
+def specific_compatible(value):
+    return (len(value) <= 128 and re.fullmatch(r"[A-Za-z0-9_.+-]+,[A-Za-z0-9_.+-]+", value)
+            is not None and value.split(",", 1)[1].lower() != "generic")
+
+
 def capture(raw, expected):
     digest = hashlib.sha256(raw).hexdigest()
     if expected is not None:
@@ -51,9 +56,7 @@ def capture(raw, expected):
                   and not any(ord(c) < 32 or 127 <= ord(c) < 160 for c in val),
                   "invalid observed value: " + name)
             if name == "device_tree_primary_compatible":
-                check(re.fullmatch(r"[A-Za-z0-9_.+-]+,[A-Za-z0-9_.+-]+", val)
-                      and len(val) <= 128 and val.split(",", 1)[1].lower() != "generic",
-                      "invalid device-tree compatible label")
+                check(specific_compatible(val), "invalid device-tree compatible label")
         else:
             check(row.keys() == {"status"} and status in WITHHELD, "invalid status: " + name)
         fields[name] = row

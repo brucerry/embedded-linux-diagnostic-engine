@@ -45,3 +45,17 @@ class InventoryProfile(unittest.TestCase):
         obj = json.loads(data)
         obj["inventory"][key] = {"status": "observed", "value": "r12345-abc123"}
         self.assertEqual(evaluate(json.dumps(obj).encode(), expected)["status"], "match")
+
+    def test_requires_specific_expected_device_tree_label(self):
+        key = "device_tree_primary_compatible"
+        fixture = capture()
+        expected = profile(**{key: "acme,board-a"})
+        self.assertEqual(evaluate(fixture, expected)["status"], "incomplete")
+        obj = json.loads(fixture)
+        obj["inventory"][key] = {"status": "observed", "value": "acme,board-a"}
+        self.assertEqual(evaluate(json.dumps(obj).encode(), expected)["status"], "match")
+        obj["inventory"][key]["value"] = "acme,board-b"
+        self.assertEqual(evaluate(json.dumps(obj).encode(), expected)["status"], "mismatch")
+        for name in ("arm64", "acme,generic", "acme,board-a*"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "expected device-tree"):
+                evaluate(fixture, profile(**{key: name}))

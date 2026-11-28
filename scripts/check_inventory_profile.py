@@ -5,7 +5,7 @@ import hashlib
 import json
 
 from check_hub_evidence import check, parse, read_bounded
-from compare_inventory_evidence import FIELDS, OPTIONAL, capture
+from compare_inventory_evidence import FIELDS, OPTIONAL, capture, specific_compatible
 
 ALLOWED = frozenset((*FIELDS, *OPTIONAL)) | {"process_architecture"}
 MAX_PROFILE = 4096
@@ -24,6 +24,8 @@ def evaluate(raw, profile_bytes, expected_capture=None):
         check(type(value) is str and 0 < len(value.encode("utf-8")) <= 256
               and not any(ord(c) < 32 or 127 <= ord(c) < 160 for c in value),
               "invalid expected platform label: " + key)
+        if key == "device_tree_primary_compatible":
+            check(specific_compatible(value), "invalid expected device-tree compatible label")
     digest, actual = capture(raw, expected_capture)
     rows = {}
     for key, label in sorted(expected.items()):
