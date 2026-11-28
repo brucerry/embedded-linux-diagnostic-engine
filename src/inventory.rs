@@ -307,6 +307,15 @@ fn first_compatible(raw: &str) -> Option<&str> {
     specific_compatible(first).then_some(first)
 }
 
+fn compatible_observation(path: &Path) -> Observation {
+    match bounded(path) {
+        Ok(raw) => first_compatible(&raw)
+            .map(|value| Observation::Available(value.to_owned()))
+            .unwrap_or(Observation::Invalid),
+        Err(e) => Observation::error(e),
+    }
+}
+
 fn applicability(profile: &BoardProfile, observed: Option<&str>) -> &'static str {
     match observed {
         Some(board) if board == profile.compatible => "applicable",
@@ -1034,12 +1043,15 @@ pub(crate) fn snapshot(
     }
     let mut required = required_bdfs(required)?;
     let mut review = None;
+    let compatible = compatible_observation(Path::new(DT_COMPATIBLE));
     let profile_context = if let Some(path) = profile_path {
         let raw =
             bounded(path).map_err(|_| "expected a readable board profile file up to 4096 bytes")?;
         let profile = parse_profile(&raw)?;
-        let raw_board = bounded(Path::new(DT_COMPATIBLE)).ok();
-        let board = raw_board.as_deref().and_then(first_compatible);
+        let board = match &compatible {
+            Observation::Available(value) => Some(value.as_str()),
+            _ => None,
+        };
         let status = applicability(&profile, board);
         let mark = format!(
             r#","board_profile":{{"version":1,"applicability":"{status}","expected_compatible":{},"observed_compatible":{}}}"#,
@@ -1064,6 +1076,7 @@ pub(crate) fn snapshot(
             "device_tree_model",
             text("/sys/firmware/devicetree/base/model"),
         ),
+        ("device_tree_primary_compatible", compatible),
         ("dmi_system_model", text("/sys/class/dmi/id/product_name")),
         ("dmi_board_model", text("/sys/class/dmi/id/board_name")),
         (
@@ -1461,6 +1474,17 @@ mod tests {
         symlink(&index, &path).unwrap();
         assert_eq!(presence(), "invalid");
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn inventory_board_compatible_is_specific_and_never_guessed() {
+        assert_eq!(
+            first_compatible("acme,board-v2\0acme,soc\0"),
+            Some("acme,board-v2")
+        );
+        assert_eq!(first_compatible("acme,board-v2"), None);
+        assert_eq!(first_compatible("acme,generic\0acme,board-v2\0"), None);
+        assert_eq!(first_compatible("bad boot value\0"), None);
     }
 
     #[test]

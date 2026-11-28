@@ -9,7 +9,7 @@ from check_hub_evidence import check, parse, read_bounded
 
 FIELDS = ("distribution_id", "distribution_version", "kernel_release", "device_tree_model",
           "dmi_system_model", "dmi_board_model", "dmi_firmware_version")
-OPTIONAL = ("distribution_build_id",)
+OPTIONAL = ("distribution_build_id", "device_tree_primary_compatible")
 WITHHELD = ("unavailable", "inaccessible", "invalid")
 ENVELOPE = {"evidence_schema_version", "kind", "started_unix_ms", "finished_unix_ms",
             "elapsed_monotonic_ms", "inventory"}
@@ -50,6 +50,10 @@ def capture(raw, expected):
                   and len(val.encode("utf-8")) <= 256
                   and not any(ord(c) < 32 or 127 <= ord(c) < 160 for c in val),
                   "invalid observed value: " + name)
+            if name == "device_tree_primary_compatible":
+                check(re.fullmatch(r"[A-Za-z0-9_.+-]+,[A-Za-z0-9_.+-]+", val)
+                      and len(val) <= 128 and val.split(",", 1)[1].lower() != "generic",
+                      "invalid device-tree compatible label")
         else:
             check(row.keys() == {"status"} and status in WITHHELD, "invalid status: " + name)
         fields[name] = row

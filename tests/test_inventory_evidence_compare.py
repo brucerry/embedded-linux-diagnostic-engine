@@ -62,3 +62,18 @@ class InventoryComparison(unittest.TestCase):
         obj["inventory"]["distribution_build_id"] = None
         with self.assertRaises(ValueError):
             compare(old, json.dumps(obj).encode())
+
+    def test_specific_board_label_compares_but_does_not_establish_identity(self):
+        key = "device_tree_primary_compatible"
+        old = capture()
+        a = json.loads(old)
+        a["inventory"][key] = {"status": "observed", "value": "acme,board-a"}
+        before = json.dumps(a).encode()
+        a["inventory"][key]["value"] = "acme,board-b"
+        after = json.dumps(a).encode()
+        self.assertEqual(compare(before, after)["fields"][key]["status"], "changed")
+        self.assertEqual(compare(old, after)["fields"][key]["status"], "not_comparable")
+        self.assertEqual(compare(before, after)["hardware_identity"], "not_verified")
+        a["inventory"][key]["value"] = "acme,generic"
+        with self.assertRaisesRegex(ValueError, "invalid device-tree compatible"):
+            compare(before, json.dumps(a).encode())

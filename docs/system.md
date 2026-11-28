@@ -8,6 +8,13 @@ Device Tree or DMI. It does not scan the network, read machine IDs or serial
 numbers, or execute a system configuration file. The architecture describes
 the executable, not a claim about the physical board under emulation.
 Unavailable, inaccessible, and invalid observations stay separate.
+
+Inventory reports the first specific device-tree compatible label as
+`device_tree_primary_compatible` when present. This is the label supplied by
+the running device tree, not independent board identity. Missing, unreadable
+and invalid labels remain distinct. Comparisons against older captures that
+lacked this field report it as not comparable.
+
 The reported `distribution_build_id` is the optional `BUILD_ID` label from
 `os-release`, separate from `VERSION_ID`, the kernel release, and any DMI
 BIOS version. On OpenWrt it can distinguish builds with the same release
