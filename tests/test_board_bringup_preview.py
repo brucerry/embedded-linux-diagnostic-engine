@@ -17,6 +17,24 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_kernel_taint_is_separately_opt_in(self):
+        def state(requested):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", kernel_taint=requested)
+            self.assertNotIn("taint", result["passive_plan"]["argv"])
+            self.assertEqual(result["hardware_availability"], "not_checked")
+            return next(row for row in result["steps"] if row["id"] == "kernel_taint")
+
+        self.assertEqual(state(False)["status"], "not_requested")
+        self.assertEqual(state(True)["status"], "unsupported")
+        self.cap["contracts"]["passive_kernel_taint"] = {"schema": 1, "scope": "foreign_kernel"}
+        self.assertEqual(state(True)["status"], "unsupported")
+        self.cap["contracts"]["passive_kernel_taint"]["scope"] = "current_kernel_only"
+        self.assertEqual(state(True), {"id": "kernel_taint", "status": "planned",
+                                       "argv": ["eld-engine", "kernel", "taint"],
+                                       "scope": "standalone_readonly", "root_cause": "not_assessed"})
+        with self.assertRaisesRegex(ValueError, "invalid kernel taint request"):
+            state("true")
+
     def test_cpufreq_preview_requires_explicit_selector_and_contract(self):
         def make(policy=None):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

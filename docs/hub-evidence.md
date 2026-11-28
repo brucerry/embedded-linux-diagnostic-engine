@@ -336,6 +336,11 @@ separately and check it with
 [`check_cpufreq_policy_evidence.py`](system.md#read-one-cpu-frequency-policy).
 The reading does not establish thermal throttling.
 
+Use `--kernel-taint` to preview a separate read of the running kernel's
+diagnostic bitmask if the capability is advertised. This is not part of
+`qualify passive`; it neither reads kernel logs nor concludes root cause.
+Verify saved bytes separately using the [kernel taint checker](system.md#read-the-running-kernel-taint-flags).
+
 ### Offline comparison across selected boards
 
 Run `python3 scripts/summarize_board_pcie.py --manifest /private/batch/batch.json`

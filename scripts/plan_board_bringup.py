@@ -21,7 +21,7 @@ def supports(contracts, key, flag, scope=None):
 
 def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_controller=None,
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
-            pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None):
+            pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -52,6 +52,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
               "provide bounded pressure series count and gap")
     if cpufreq_policy is not None:
         check(valid_policy(cpufreq_policy), "invalid requested CPU frequency policy")
+    check(type(kernel_taint) is bool, "invalid kernel taint request")
     check(type(capabilities) is dict, "unsupported capabilities")
     contracts = capabilities.get("contracts")
     check(type(contracts) is dict, "unsupported capabilities")
@@ -123,6 +124,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         cpufreq_step.update(argv=["eld-engine", "cpufreq", "policy", "--policy", cpufreq_policy],
                             scope="standalone_readonly", throttling="not_assessed")
     steps.append(cpufreq_step)
+    taint = contracts.get("passive_kernel_taint")
+    taint_supported = (type(taint) is dict and type(taint.get("schema")) is int
+                       and taint["schema"] == 1 and taint.get("scope") == "current_kernel_only")
+    taint_step = {"id": "kernel_taint",
+                  "status": "not_requested" if not kernel_taint else
+                            "planned" if taint_supported else "unsupported"}
+    if taint_step["status"] == "planned":
+        taint_step.update(argv=["eld-engine", "kernel", "taint"], scope="standalone_readonly",
+                          root_cause="not_assessed")
+    steps.append(taint_step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -147,13 +158,15 @@ def main():
     cli.add_argument("--pressure-series-samples", type=int)
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
+    cli.add_argument("--kernel-taint", action="store_true")
     args = cli.parse_args()
     try:
         out = preview(read_selected_json(args.capabilities, args.capabilities_sha256), args.run_id, args.evidence_path,
                       args.require_pcie, args.edac_controller, args.network_interface,
                       args.network_sample_ms, args.nvme_controller, args.mmc_card, args.thermal_sample_ms,
                       args.pcie_health_device, args.pcie_health_sample_ms,
-                      args.pressure_series_samples, args.pressure_series_gap_ms, args.cpufreq_policy)
+                      args.pressure_series_samples, args.pressure_series_gap_ms, args.cpufreq_policy,
+                      args.kernel_taint)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
