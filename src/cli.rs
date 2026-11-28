@@ -357,6 +357,7 @@ fn help() {
   eld-engine storage --dir DIR --size-mib MIB [--sync] [--timeout-ms MS]
   eld-engine network health --interface IFACE [--sample-ms MS]
   eld-engine network queues --interface IFACE
+  eld-engine network driver-info-decode < captured-driver-info.bin
   eld-engine network [--size-mib MIB] [--timeout-ms MS]
   eld-engine network peer-server|peer-client --bind IP --peer IP --port N
     --session HEX [--size-mib MIB] [--pings N] [--timeout-ms MS] [--peer-receipt]
@@ -529,6 +530,7 @@ fn capabilities() -> String {
             r#""passive_hwmon_fan":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"rpm"}},"#,
             r#""passive_hwmon_temperature":{{"schema":2,"scope":"explicit_sensor_channel_only","unit":"unknown"}},"#,
             r#""passive_thermal_window":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--thermal-sample-ms"}},"#,
+            r#""offline_network_driver_info":{{"schema":1,"scope":"saved_capture_only","bytes":196,"byte_order":"little_endian"}},"#,
             r#""passive_network_queue_topology":{{"schema":1,"scope":"explicit_interface_only"}},"#,
             r#""passive_network_health":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--network-health-sample-ms"}},"#,
             r#""passive_pcie_expectation":{{"schema":1,"flag":"--require-pcie"}},"#,
@@ -843,6 +845,10 @@ pub(crate) fn run() -> Result<(), String> {
                 );
             }
 
+            Some((role, args)) if role == "driver-info-decode" => {
+                Options::parse("network driver-info-decode", args, &[])?;
+                return crate::network_driver_capture::run();
+            }
             Some((role, args)) if role == "queues" => {
                 let options =
                     Options::parse("network queues", args, &[("--interface", Kind::Text)])?;

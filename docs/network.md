@@ -27,6 +27,17 @@ Unchanged endpoint carrier states may still hide transitions recorded by
 precise rate, loss percentage, or proof that no transient reset occurred.
 Boot identifiers are not printed.
 
+## Offline driver and firmware labels
+
+`eld-engine network driver-info-decode < captured-driver-info.bin` accepts one
+saved 196-byte little-endian Linux `ETHTOOL_GDRVINFO` result. It does not perform
+the IOCTL, access an interface, or transmit traffic. Driver, driver version and
+firmware labels are distinct, and firmware is an optional driver-provided label.
+The decoder only returns a canonical PCI BDF as the bus label and does not echo
+other raw bus identifiers. It cannot verify where or when a capture was acquired.
+Retain that provenance separately; do not share raw captures by default.
+[Linux ethtool UAPI](https://github.com/torvalds/linux/blob/master/include/uapi/linux/ethtool.h)
+
 ## Queue topology
 
 `eld-engine network queues --interface eth0` reports the RX and TX queue
