@@ -60,6 +60,22 @@ Neither a missing value nor a successful check establishes firmware version,
 throughput, NIC health, or the authenticated target identity. This contract does
 not run or require a live ethtool capture.
 
+## Selected interface PCI mapping
+
+When `contracts.passive_network_pci_device` advertises schema 1 and
+`explicit_interface_only`, pass an approved interface via literal arguments
+`["network", "pci-device", "--interface", "eth0"]`. Require successful exit,
+cap stdout at 4 KiB and bind it to the separately authenticated target.
+
+```sh
+python3 -B scripts/check_network_pci_device.py --report nic-pci.json \
+    --interface eth0 --expected-sha256 "$RECORDED_STDOUT_SHA256"
+```
+
+Only an `observed` result can select a PCI address for a separately approved
+check against the same target. Unavailable PCIe link attributes are not a
+failure of the mapping, and the offline check does not establish continuity.
+
 ## Selected interface queue topology
 
 When `contracts.passive_network_queue_topology.schema=1` is advertised, choose

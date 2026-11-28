@@ -42,6 +42,17 @@ To validate a saved JSON result off-device, use
 Supply the expected digest from the capture record. This checks schema, interface
 and file integrity; it does not prove device identity or capture time.
 
+## PCI device for one interface
+
+Run `eld-engine network pci-device --interface eth0` to match one network
+interface to its backing PCI function. When status is `observed`, use the
+returned `pci_bdf` with `eld-engine pcie locality --device BDF`, or with
+`eld-engine pcie link --device BDF` when that device exposes link attributes.
+If no PCI function is reported, stop rather than guess. Loopback, non-PCI
+devices, missing devices and inconsistent aliases are distinct states.
+No traffic is sent and no network addresses are collected. A successful
+mapping does not imply speed, width, or hardware health.
+
 ## Offline driver and firmware labels
 
 `eld-engine network driver-info-decode < captured-driver-info.bin` accepts one
