@@ -179,3 +179,20 @@ Values are exact decimal strings; missing values are not zero. Reads may
 wake a power-managed device. The opt-in command does not run automatically,
 set power or fan controls, load drivers, or run compute.
 [Linux AMDGPU hwmon reference](https://docs.kernel.org/gpu/amdgpu/thermal.html#hwmon-interfaces)
+
+## Cross-reference a selected PCI address offline
+
+Capture `eld-engine accelerator inventory` and `eld-engine accelerator interfaces`
+separately, retaining their hashes and authenticated target association:
+
+```sh
+python3 -B scripts/correlate_accelerator_pci.py \
+  --inventory inventory.json --inventory-sha256 "$INVENTORY_SHA256" \
+  --interfaces interfaces.json --interfaces-sha256 "$INTERFACES_SHA256" \
+  --device 0000:65:00.0
+```
+
+A match means the same address was listed in both reports, not that the scans
+were simultaneous or that the GPU is healthy. A missing match with partial
+or withheld scan coverage is inconclusive. Integrated accelerators can
+register a Linux interface without a PCI address.
