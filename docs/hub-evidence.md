@@ -25,6 +25,37 @@ topology and kernel pressure snapshots. Qualification schema v1 without the flag
 is unchanged. No load, active accelerator operation, driver modification,
 reflash or remediation is performed. Treat unknown contracts as unsupported.
 
+## Active stress handoff (separate from passive diagnostics)
+
+Stress requires an explicit operator selection of the target, workload and
+duration. Do not start it as a fallback for unavailable passive evidence. Use
+the deployed binary's `capabilities` result, not its release name:
+
+- Require `contracts.stress_evidence_run_id.schema=1` for controller-bound
+  evidence. Generate a fresh nonzero lowercase hex32 ID and give the Engine two
+  new output paths in a private target directory. Retain the selected ID and
+  command arguments independently.
+- Expose cooperative cancellation only with
+  `contracts.stress_cooperative_stop.schema=1` and a controller-owned stdin
+  pipe for the Engine process. Ask for cancellation by closing its writer.
+  Closing the entire SSH session is not proof of cancellation. The Engine
+  checks the pipe between rounds; a blocked kernel I/O call can still delay
+  exit. Do not report cancellation while waiting for the result.
+- Record the normal remote command exit separately. Retrieve both files before
+  removing the target directory, with a 16 KiB summary limit and 1 MiB NDJSON
+  limit, and record their digests (the stream permits at most 4,034 lines).
+  Use [the offline stress verifier](stress.md#optional-final-json-summary)
+  with those two digests, the observed exit, and the selected run ID.
+  Separate a verified nonzero cancellation from a verified workload failure.
+  If transport was lost, exit was not observed, or evidence is incomplete,
+  report an unconfirmed outcome; do not replay the stress run automatically.
+
+A normal duration-limited exit can include one shortened round. Do not count
+that round as complete. A matching run ID and exit code are not proof of
+workload correctness or device identity; keep the authenticated session
+association separately. This is an Engine-side handoff for future Hub
+integration, not current Hub GUI support.
+
 ## Offline HugeTLB pool review
 
 HugeTLB is a separate stdout command, not part of the passive qualification
