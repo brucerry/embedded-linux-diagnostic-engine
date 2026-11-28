@@ -25,6 +25,23 @@ topology and kernel pressure snapshots. Qualification schema v1 without the flag
 is unchanged. No load, active accelerator operation, driver modification,
 reflash or remediation is performed. Treat unknown contracts as unsupported.
 
+## Saved NIC driver information
+
+`contracts.offline_network_driver_info.schema=1` selects a local offline
+decoder, not a remote NIC query. Supply one independently acquired 196-byte
+little-endian `ETHTOOL_GDRVINFO` sample on stdin. Save the decoder stdout
+(up to 4 KiB), independently record the original capture digest, and check
+both without touching a live device:
+
+```sh
+python3 -B scripts/check_network_driver_capture.py --capture driver-info.bin \
+    --report driver-info.json --expected-sha256 "$RECORDED_CAPTURE_SHA256"
+```
+
+The verifier compares fields against the selected bytes. It cannot verify
+origin, device, firmware state, or health. Keep raw bytes private and bind
+the capture to its source separately.
+
 ## Selected interface queue topology
 
 When `contracts.passive_network_queue_topology.schema=1` is advertised, choose
