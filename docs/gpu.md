@@ -158,6 +158,19 @@ This reads metadata only, not a character device, and cannot establish
 userspace access, compute capability or health.
 [Linux accelerator ABI](https://github.com/torvalds/linux/blob/v6.6/Documentation/accel/introduction.rst#L59-L81)
 
+To validate a saved registration report off-device, record its SHA-256 at
+collection and run:
+
+```sh
+python3 -B scripts/check_accelerator_interfaces.py --report interfaces.json \
+  --expected-sha256 "$RECORDED_STDOUT_SHA256"
+```
+
+The summary preserves unavailable, observed-empty and partial classes. Bind
+the saved result to an authenticated board separately; the checker does not
+open GPU devices or establish compute readiness.
+
+
 
 On a known AMD GPU, `eld-engine accelerator amdgpu-hwmon --device BDF`
 reads documented temperature and SoC power channels from the selected PCI
