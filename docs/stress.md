@@ -54,6 +54,16 @@ Run a soak on a board with adequate cooling and power. This is a foreground work
 
 The elapsed CPU summary counts work completed; it is not an independent CPU correctness proof. The standalone `cpu` command reports its checksum. The standalone CLI tests independently recompute it from the measured iteration count.
 
+For an explicitly managed subprocess, add `--cancel-on-stdin-close` and
+launch it with a controller-owned stdin pipe. Closing its writer asks the
+Engine to stop before starting the next round. It never reads from the
+pipe, overrides default signal behavior, or interrupts a kernel I/O call.
+An active round may still take its configured time. A recognized request
+returns nonzero and emits `cancelled` with reason `stdin_closed` in the
+optional summary and finish event; it is not a successful qualification.
+If the run already reached its normal limit before observing pipe closure,
+its normal outcome stands.
+
 ## Optional final JSON summary
 
 Add `--summary-json ./stress-summary.json` to write a versioned summary with

@@ -2,7 +2,7 @@ use crate::common::{Deadline, RunError, Sample, MIB};
 use crate::{cpu, network, ram, storage};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::thread::{self, JoinHandle};
@@ -83,6 +83,7 @@ pub(crate) struct Plan {
     pub(crate) storage: Option<Storage>,
     pub(crate) summary_path: Option<PathBuf>,
     pub(crate) events_path: Option<PathBuf>,
+    pub(crate) cancel_on_stdin_close: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -492,32 +493,42 @@ fn event(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CompletedBy {
+enum StopReason {
     Rounds,
     Duration,
     StorageBudget,
+    Cancelled,
 }
 
-impl CompletedBy {
+impl StopReason {
     fn description(self) -> &'static str {
         match self {
             Self::Rounds => "round target reached",
             Self::Duration => "duration reached",
             Self::StorageBudget => "storage write budget reached",
+            Self::Cancelled => "stdin cancellation pipe closed",
         }
     }
 }
 
-fn outcome(result: &Result<CompletedBy, String>) -> (&'static str, &'static str) {
+fn outcome(result: &Result<StopReason, String>) -> (&'static str, &'static str) {
     match result {
-        Ok(CompletedBy::Rounds) => ("completed", "round_target"),
-        Ok(CompletedBy::Duration) => ("completed", "duration_limit"),
-        Ok(CompletedBy::StorageBudget) => ("completed", "storage_budget"),
+        Ok(StopReason::Rounds) => ("completed", "round_target"),
+        Ok(StopReason::Duration) => ("completed", "duration_limit"),
+        Ok(StopReason::StorageBudget) => ("completed", "storage_budget"),
+        Ok(StopReason::Cancelled) => ("cancelled", "stdin_closed"),
         Err(_) => ("failed", "execution_error"),
     }
 }
 
 pub(crate) fn run(plan: Plan) -> Result<(), String> {
+    if plan.cancel_on_stdin_close
+        && !std::fs::metadata("/proc/self/fd/0")
+            .map(|m| m.file_type().is_fifo())
+            .unwrap_or(false)
+    {
+        return Err("stress cancellation requires a controller-owned stdin pipe".into());
+    }
     let mut summary = plan
         .summary_path
         .as_deref()
@@ -562,14 +573,21 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
     let mut partial = 0u64;
     let mut last_progress = start;
     let result = loop {
+        if plan.cancel_on_stdin_close {
+            match crate::linux_poll::pipe_peer_closed(0) {
+                Ok(true) => break Ok(StopReason::Cancelled),
+                Ok(false) => {}
+                Err(error) => break Err(error),
+            }
+        }
         if fixed == Some(rounds) {
-            break Ok(CompletedBy::Rounds);
+            break Ok(StopReason::Rounds);
         }
         if deadline.check().is_err() {
             break if fixed.is_some() {
                 Err("time limit reached".into())
             } else {
-                Ok(CompletedBy::Duration)
+                Ok(StopReason::Duration)
             };
         }
         let next_round = rounds + 1;
@@ -587,7 +605,7 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
             Ok(true) => rounds += 1,
             Ok(false) if fixed.is_none() => {
                 partial = 1;
-                break Ok(CompletedBy::Duration);
+                break Ok(StopReason::Duration);
             }
             Ok(false) => break Err(format!("stress round {next_round}: time limit reached")),
             Err(error) => break Err(format!("stress round {next_round}: {error}")),
@@ -597,7 +615,7 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
             && plan.storage.as_ref().map(|storage| storage.total_bytes)
                 == Some(totals.storage_written)
         {
-            break Ok(CompletedBy::StorageBudget);
+            break Ok(StopReason::StorageBudget);
         }
         if let Some(file) = events.as_mut() {
             if event_progress.due(start.elapsed()) {
@@ -622,13 +640,17 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
         }
     };
 
+    drop(workers);
+    let cancelled = matches!(result, Ok(StopReason::Cancelled));
     report_line!("Elapsed: {:.6} s", start.elapsed().as_secs_f64());
     if let Some(probes) = &probes {
         report_line!("Passive observations: {}", probes.describe());
     }
     if let Some(expected) = fixed {
         describe_totals(&plan, &totals);
-        if result.is_ok() {
+        if cancelled {
+            report_line!("Stress result: CANCELLED ({rounds}/{expected} rounds completed)");
+        } else if result.is_ok() {
             report_line!("Stress result: PASS ({rounds}/{expected} rounds completed)");
         } else {
             report_line!("Stress result: FAIL ({rounds}/{expected} rounds completed)");
@@ -637,6 +659,9 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
         report_line!("Rounds completed: {rounds}\nPartial rounds: {partial}");
         describe_totals(&plan, &totals);
         match &result {
+            Ok(StopReason::Cancelled) => {
+                report_line!("Stress result: CANCELLED (stdin pipe closed)")
+            }
             Ok(reason) => {
                 report_line!("Stop reason: {}\nStress result: PASS", reason.description())
             }
@@ -686,6 +711,9 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
     }
     result?;
     event_finish?;
+    if cancelled {
+        return Err("stress cancelled at a round boundary".into());
+    }
     Ok(())
 }
 
@@ -696,15 +724,15 @@ mod tests {
     #[test]
     fn completion_evidence_requires_a_known_outcome() {
         assert_eq!(
-            outcome(&Ok(CompletedBy::Rounds)),
+            outcome(&Ok(StopReason::Rounds)),
             ("completed", "round_target")
         );
         assert_eq!(
-            outcome(&Ok(CompletedBy::Duration)),
+            outcome(&Ok(StopReason::Duration)),
             ("completed", "duration_limit")
         );
         assert_eq!(
-            outcome(&Ok(CompletedBy::StorageBudget)),
+            outcome(&Ok(StopReason::StorageBudget)),
             ("completed", "storage_budget")
         );
         assert_eq!(
@@ -736,6 +764,7 @@ mod tests {
             storage: None,
             summary_path: None,
             events_path: None,
+            cancel_on_stdin_close: false,
         };
         let totals = Totals {
             cpu: Sample {

@@ -1797,3 +1797,66 @@ fn nvidia_health_decode_is_literal_and_requires_matching_device() {
     assert!(!rejected.status.success() && rejected.stdout.is_empty());
     assert!(successful_output(&["capabilities"]).contains(r#""offline_nvidia_health":{"schema":1"#));
 }
+
+#[test]
+fn stress_ends_without_pass_when_the_opt_in_stdin_pipe_closes() {
+    use std::{
+        fs,
+        process::Stdio,
+        thread,
+        time::{Duration, Instant},
+    };
+    let scratch = ScratchDirectory::create();
+    let event_path = scratch.0.join("cancelled.ndjson");
+    let summary = scratch.0.join("cancelled.json");
+    let args = [
+        "stress",
+        "auto",
+        "--test",
+        "cpu",
+        "--duration",
+        "4s",
+        "--duration-ms",
+        "100",
+        "--cancel-on-stdin-close",
+        "--events-ndjson",
+        event_path.to_str().unwrap(),
+        "--summary-json",
+        summary.to_str().unwrap(),
+    ];
+    let invalid = run(&args);
+    assert!(!invalid.status.success());
+    assert!(!summary.exists() && !event_path.exists());
+    let mut child = Command::new(env!("CARGO_BIN_EXE_eld-engine"))
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let until = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < until {
+        if fs::read_to_string(&event_path)
+            .unwrap_or_default()
+            .contains(r#""event":"start""#)
+        {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    drop(child.stdin.take());
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        !output.status.success() && output.status.code().is_some(),
+        "{output:?}"
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Stress result: CANCELLED"));
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("Stress result: PASS"));
+    for file in [&event_path, &summary] {
+        let text = fs::read_to_string(file).unwrap();
+        assert!(
+            text.contains(r#""status":"cancelled","stop_reason":"stdin_closed""#),
+            "{text}"
+        );
+    }
+}

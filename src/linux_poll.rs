@@ -39,3 +39,28 @@ pub(crate) fn wait(fd: RawFd, events: c_short, deadline: Deadline) -> Result<(),
         }
     }
 }
+
+// An explicit cancellation pipe needs only peer hangup; never consume stdin.
+pub(crate) fn pipe_peer_closed(fd: RawFd) -> Result<bool, String> {
+    const HANGUP: c_short = 0x10;
+    const ERROR_OR_INVALID: c_short = 0x08 | 0x20;
+    let mut entry = PollFd {
+        fd,
+        events: READ,
+        revents: 0,
+    };
+    // One initialized entry; zero timeout cannot wait for another writer.
+    let result = unsafe { poll(&mut entry, 1, 0) };
+    if result < 0 {
+        let err = io::Error::last_os_error();
+        return if err.kind() == io::ErrorKind::Interrupted {
+            Ok(false)
+        } else {
+            Err(format!("stress cancellation poll failed: {err}"))
+        };
+    }
+    if entry.revents & ERROR_OR_INVALID != 0 {
+        return Err("stress cancellation pipe is invalid".into());
+    }
+    Ok(entry.revents & HANGUP != 0)
+}
