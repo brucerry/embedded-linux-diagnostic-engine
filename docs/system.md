@@ -23,6 +23,11 @@ A set bit can provide context for triage; it does not identify the cause,
 time or current presence of a bug. The command does not read kernel logs
 or set flags. [Linux kernel taint reference](https://docs.kernel.org/admin-guide/tainted-kernels.html).
 
+For a saved result, verify the exact bytes and recompute the bit lists with
+`python3 -B scripts/check_kernel_taint_evidence.py --report taint.json --expected-sha256 SHA256`.
+Use a digest recorded separately when the capture was selected. This offline
+check does not authenticate the target or assign a cause.
+
 ## CPU and RAM
 
 ```sh
