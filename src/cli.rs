@@ -515,6 +515,8 @@ fn capabilities() -> String {
             r#""offline_amdgpu_ras":{{"schema":1,"input":"literal_capture_text","max_bytes":{}}},"#,
             r#""passive_rdma_port":{{"schema":1,"scope":"explicit_local_port_only"}},"#,
             r#""passive_pcie_locality":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
+            r#""passive_accelerator_inventory":{{"schema":1,"scope":"pci_class_metadata_only"}},"#,
+            r#""passive_accelerator_interfaces":{{"schema":1,"scope":"kernel_registration_only"}},"#,
             r#""passive_pcie_health":{{"schema":1,"max_sample_wait_ms":2000}},"#,
             r#""passive_edac_health":{{"schema":1,"flag":"--edac-controller","scope":"selected_snapshot"}},"#,
             r#""offline_tegrastats":{{"schema":1,"input":"saved_single_line","max_input_line_bytes":{}}},"#,

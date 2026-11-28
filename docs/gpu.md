@@ -182,6 +182,11 @@ set power or fan controls, load drivers, or run compute.
 
 ## Cross-reference a selected PCI address offline
 
+For machine-driven selection check `capabilities` for schema 1
+`passive_accelerator_inventory` (`pci_class_metadata_only`) and
+`passive_accelerator_interfaces` (`kernel_registration_only`). A declared
+command is not evidence that the corresponding kernel class is available.
+
 Capture `eld-engine accelerator inventory` and `eld-engine accelerator interfaces`
 separately, retaining their hashes and authenticated target association:
 

@@ -1468,6 +1468,12 @@ fn capabilities_advertises_compiled_contracts_without_checking_hardware() {
     assert!(text.contains(
         r#""passive_network_driver_binding":{"schema":1,"scope":"explicit_interface_only"}"#,
     ));
+    assert!(text.contains(
+        r#""passive_accelerator_inventory":{"schema":1,"scope":"pci_class_metadata_only"}"#,
+    ));
+    assert!(text.contains(
+        r#""passive_accelerator_interfaces":{"schema":1,"scope":"kernel_registration_only"}"#,
+    ));
     let bad = invoke(&["capabilities", "--network-interface", "eth0"]);
     assert!(!bad.status.success() && bad.stdout.is_empty());
     assert!(scratch.names().is_empty());
