@@ -187,6 +187,21 @@ For machine-driven selection check `capabilities` for schema 1
 `passive_accelerator_interfaces` (`kernel_registration_only`). A declared
 command is not evidence that the corresponding kernel class is available.
 
+To preview both read-only commands without executing anything on the target:
+
+```sh
+python3 -B scripts/plan_board_bringup.py --capabilities board-capabilities.json \
+  --capabilities-sha256 "$CAPABILITIES_SHA256" \
+  --run-id "$RUN_ID" --evidence-path /tmp/eld-bringup/qualification.json \
+  --accelerator-correlation
+```
+
+The saved capabilities must come from the selected Engine executable.
+`RUN_ID` is 32 lowercase hex digits and must not be all zero. The preview
+lists bounded capture commands only when both contracts are present. It
+does not select a PCI address, run the captures, or create evidence files.
+
+
 Capture `eld-engine accelerator inventory` and `eld-engine accelerator interfaces`
 separately, retaining their hashes and authenticated target association:
 
