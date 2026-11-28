@@ -44,6 +44,7 @@ These commands do not generate test traffic or write to the selected device.
 | [Thermal cooling state](docs/system.md#read-one-thermal-cooling-device) | `eld-engine thermal cooling --device cooling_device0` | Current and maximum cooling state on one selected device |
 | [CPU thermal throttle events](docs/system.md#read-cpu-thermal-throttle-events) | `eld-engine thermal throttle --cpu 0` | Selected logical CPU’s core and package event counters where exposed |
 | [CPU frequency policy](docs/system.md#read-one-cpu-frequency-policy) | `eld-engine cpufreq policy --policy policy0` | Policy limits and separate driver and hardware readings where exposed |
+| [Kernel module labels](docs/system.md#read-one-kernel-modules-labels) | `eld-engine kernel module --name xhci_pci` | Selected module version and source checksum, when the running kernel exposes them |
 | [Kernel diagnostic flags](docs/system.md#read-the-running-kernel-taint-flags) | `eld-engine kernel taint` | Current kernel taint mask and bit positions, not a root-cause or health verdict |
 | [CPU, memory, I/O pressure](docs/system.md#passive-linux-pressure-snapshot) | `eld-engine pressure` | Linux PSI where available |
 | [HugeTLB pool](docs/system.md#read-a-selected-hugetlb-pool) | `eld-engine memory hugepages --size-kib 2048` | Counts for one selected Linux huge-page size |

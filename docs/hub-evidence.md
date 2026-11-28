@@ -25,6 +25,24 @@ topology and kernel pressure snapshots. Qualification schema v1 without the flag
 is unchanged. No load, active accelerator operation, driver modification,
 reflash or remediation is performed. Treat unknown contracts as unsupported.
 
+## Selected kernel module labels
+
+Select this stdout-only command when the deployed Engine advertises
+`contracts.passive_kernel_module_labels.schema=1` and the operator selects a
+module previously observed in a driver binding. Invoke a literal argument
+list, for example `["kernel", "module", "--name", "xhci_pci"]`. Require successful
+command exit, cap captured stdout at 4 KiB and select its digest independently.
+Keep the authenticated target association outside the JSON.
+
+```sh
+python3 -B scripts/check_kernel_module_evidence.py --report module.json \
+    --module xhci_pci --expected-sha256 "$RECORDED_STDOUT_SHA256"
+```
+
+The verifier checks the selected module, digest and schema without reading
+sysfs. Missing metadata is not a driver fault. A version or source checksum
+is not the device firmware version or a digest of the running binary.
+
 ## Active stress handoff (separate from passive diagnostics)
 
 Stress requires an explicit operator selection of the target, workload and
