@@ -521,6 +521,18 @@ fn outcome(result: &Result<StopReason, String>) -> (&'static str, &'static str) 
     }
 }
 
+fn round_boundary(
+    fixed: Option<u64>,
+    completed: u64,
+    pipe_closed: impl FnOnce() -> Result<bool, String>,
+) -> Result<Option<StopReason>, String> {
+    // Closing the controller during teardown cannot relabel completed work.
+    if fixed == Some(completed) {
+        return Ok(Some(StopReason::Rounds));
+    }
+    Ok(pipe_closed()?.then_some(StopReason::Cancelled))
+}
+
 pub(crate) fn run(plan: Plan) -> Result<(), String> {
     if plan.cancel_on_stdin_close
         && !std::fs::metadata("/proc/self/fd/0")
@@ -573,15 +585,16 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
     let mut partial = 0u64;
     let mut last_progress = start;
     let result = loop {
-        if plan.cancel_on_stdin_close {
-            match crate::linux_poll::pipe_peer_closed(0) {
-                Ok(true) => break Ok(StopReason::Cancelled),
-                Ok(false) => {}
-                Err(error) => break Err(error),
+        match round_boundary(fixed, rounds, || {
+            if plan.cancel_on_stdin_close {
+                crate::linux_poll::pipe_peer_closed(0)
+            } else {
+                Ok(false)
             }
-        }
-        if fixed == Some(rounds) {
-            break Ok(StopReason::Rounds);
+        }) {
+            Ok(Some(reason)) => break Ok(reason),
+            Ok(None) => {}
+            Err(error) => break Err(error),
         }
         if deadline.check().is_err() {
             break if fixed.is_some() {
@@ -739,6 +752,22 @@ mod tests {
             outcome(&Err("interrupted".into())),
             ("failed", "execution_error")
         );
+    }
+
+    #[test]
+    fn completed_fixed_target_takes_precedence_over_late_pipe_close() {
+        assert_eq!(
+            round_boundary(Some(2), 1, || Ok(true)),
+            Ok(Some(StopReason::Cancelled)),
+        );
+        assert_eq!(
+            round_boundary(Some(2), 2, || panic!(
+                "no unused pipe poll at completed target"
+            )),
+            Ok(Some(StopReason::Rounds)),
+        );
+        assert_eq!(round_boundary(Some(2), 1, || Ok(false)), Ok(None));
+        assert!(round_boundary(Some(2), 1, || Err("invalid pipe".into())).is_err());
     }
 
     #[test]

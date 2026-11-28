@@ -63,8 +63,8 @@ pipe, overrides default signal behavior, or interrupts a kernel I/O call.
 An active round may still take its configured time. A recognized request
 returns nonzero and emits `cancelled` with reason `stdin_closed` in the
 optional summary and finish event; it is not a successful qualification.
-If the run already reached its normal limit before observing pipe closure,
-its normal outcome stands.
+If all requested fixed rounds have completed, or a timed run has already
+reached its normal limit before observing pipe closure, its completion stands.
 
 ## Optional final JSON summary
 
