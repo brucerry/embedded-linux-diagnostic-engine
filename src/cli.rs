@@ -358,6 +358,7 @@ fn help() {
   eld-engine network health --interface IFACE [--sample-ms MS]
   eld-engine network queues --interface IFACE
   eld-engine network driver --interface IFACE
+  eld-engine network pci-device --interface NAME
   eld-engine network driver-info-decode < captured-driver-info.bin
   eld-engine network [--size-mib MIB] [--timeout-ms MS]
   eld-engine network peer-server|peer-client --bind IP --peer IP --port N
@@ -532,6 +533,7 @@ fn capabilities() -> String {
             r#""passive_hwmon_temperature":{{"schema":2,"scope":"explicit_sensor_channel_only","unit":"unknown"}},"#,
             r#""passive_thermal_window":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--thermal-sample-ms"}},"#,
             r#""passive_network_driver_binding":{{"schema":1,"scope":"explicit_interface_only"}},"#,
+            r#""passive_network_pci_device":{{"schema":1,"scope":"explicit_interface_only"}},"#,
             r#""offline_network_driver_info":{{"schema":1,"scope":"saved_capture_only","bytes":196,"byte_order":"little_endian"}},"#,
             r#""passive_network_queue_topology":{{"schema":1,"scope":"explicit_interface_only"}},"#,
             r#""passive_network_health":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--network-health-sample-ms"}},"#,
@@ -851,6 +853,11 @@ pub(crate) fn run() -> Result<(), String> {
                 let options =
                     Options::parse("network driver", args, &[("--interface", Kind::Text)])?;
                 return crate::network_health::run_driver(options.text("--interface")?);
+            }
+            Some((role, args)) if role == "pci-device" => {
+                let options =
+                    Options::parse("network pci-device", args, &[("--interface", Kind::Text)])?;
+                return crate::network_health::run_pci_device(options.text("--interface")?);
             }
             Some((role, args)) if role == "driver-info-decode" => {
                 Options::parse("network driver-info-decode", args, &[])?;

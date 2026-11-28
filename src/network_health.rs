@@ -262,6 +262,84 @@ pub(crate) fn run_driver(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn pci_device_report(
+    index: &Path,
+    devices: &Path,
+    buses: &Path,
+    name: &str,
+) -> Result<String, String> {
+    if !interface_name(name) {
+        return Err("expected a Linux interface name of 1 to 15 safe characters".into());
+    }
+    let selector = json_string(name);
+    let withheld = |state| {
+        format!(
+            r#"{{"schema_version":1,"kind":"network_pci_device","interface":{selector},"status":"{state}"}}"#
+        )
+    };
+    let initial = match identity(index, devices, name) {
+        Ok(identity) => identity,
+        Err(state) => return Ok(withheld(state)),
+    };
+    let observe = || {
+        let device = driver_link(&initial.0.join("device"), "no_backing_device")?;
+        if !device.starts_with(devices)
+            || initial.0.parent().and_then(Path::parent) != Some(device.as_path())
+        {
+            return Err("invalid");
+        }
+        let bus = driver_link(&device.join("subsystem"), "unavailable")?;
+        if bus.parent() != Some(buses) {
+            return Err("invalid");
+        }
+        if bus != buses.join("pci") {
+            return Err("not_pci");
+        }
+        let basename = device
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or("invalid")?;
+        let key = crate::pcie::bdf(basename).map_err(|_| "invalid")?;
+        if basename != key {
+            return Err("invalid");
+        }
+        let alias = driver_link(&bus.join("devices").join(&key), "unavailable")?;
+        if alias != device {
+            return Err("invalid");
+        }
+        let stat = fs::symlink_metadata(device).map_err(reason)?;
+        if !stat.is_dir() {
+            return Err("invalid");
+        }
+        Ok((key, stat.dev(), stat.ino()))
+    };
+    let first = observe();
+    let second = observe();
+    if first != second || identity(index, devices, name).as_ref() != Ok(&initial) {
+        return Ok(withheld("changed"));
+    }
+    match first {
+        Ok((key, _, _)) => Ok(format!(
+            r#"{{"schema_version":1,"kind":"network_pci_device","interface":{selector},"status":"observed","pci_bdf":{}}}"#,
+            json_string(&key)
+        )),
+        Err(state) => Ok(withheld(state)),
+    }
+}
+
+pub(crate) fn run_pci_device(name: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        pci_device_report(
+            Path::new("/sys/class/net"),
+            Path::new("/sys/devices"),
+            Path::new("/sys/bus"),
+            name
+        )?
+    );
+    Ok(())
+}
+
 const QUEUE_ENTRIES_LIMIT: usize = 1024;
 
 fn queue_ids(path: &Path) -> Result<(Vec<u32>, Vec<u32>), &'static str> {
@@ -524,6 +602,42 @@ mod tests {
         fs::remove_file(n.join("device")).unwrap();
         symlink(&devices, n.join("device")).unwrap();
         assert!(read().contains(r#""status":"invalid""#));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn pci_nic_requires_subsystem_and_canonical_alias_to_same_device() {
+        use std::os::unix::fs::symlink;
+        let root = std::env::temp_dir().join(format!("eld-net-pci-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let buses = root.join("buses");
+        let pci = buses.join("pci");
+        let platform = buses.join("platform");
+        let key = "0000:03:1f.7";
+        let d = devices.join(key);
+        let n = d.join("net/nic0");
+        let alias = pci.join("devices").join(key);
+        fs::create_dir_all(&n).unwrap();
+        fs::create_dir_all(&index).unwrap();
+        fs::create_dir_all(pci.join("devices")).unwrap();
+        fs::create_dir_all(&platform).unwrap();
+        symlink(&n, index.join("nic0")).unwrap();
+        let read = || pci_device_report(&index, &devices, &buses, "nic0").unwrap();
+        assert!(read().contains(r#""status":"no_backing_device""#));
+        symlink(&d, n.join("device")).unwrap();
+        symlink(&platform, d.join("subsystem")).unwrap();
+        assert!(read().contains(r#""status":"not_pci""#));
+        fs::remove_file(d.join("subsystem")).unwrap();
+        symlink(&pci, d.join("subsystem")).unwrap();
+        assert!(read().contains(r#""status":"unavailable""#));
+        symlink(&devices, &alias).unwrap();
+        assert!(read().contains(r#""status":"invalid""#));
+        fs::remove_file(&alias).unwrap();
+        symlink(&d, &alias).unwrap();
+        assert!(read().contains(r#""status":"observed","pci_bdf":"0000:03:1f.7""#));
+        assert!(!read().contains(root.to_str().unwrap()));
+        assert!(pci_device_report(&index, &devices, &buses, "../nic0").is_err());
         fs::remove_dir_all(root).unwrap();
     }
 
