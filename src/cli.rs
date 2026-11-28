@@ -193,6 +193,7 @@ const STRESS_OPTIONS: &[(&str, Kind)] = &[
     ("--summary-json", Kind::Path),
     ("--events-ndjson", Kind::Path),
     ("--cancel-on-stdin-close", Flag),
+    ("--run-id", Kind::Text),
 ];
 
 enum Value<'a> {
@@ -405,6 +406,7 @@ stress    Up to 5 rounds of concurrent CPU, RAM, and TCP loopback (default 3)
           --summary-json NEW_PATH saves one private machine-readable run summary
           --events-ndjson NEW_PATH records start, sampled progress and finish
           --cancel-on-stdin-close stops at the next round boundary when the controller closes the stdin pipe
+          --run-id HEX32 binds both selected stress evidence files to one controller run
 
 cpu/ram --duration-ms  1–{MAX_DURATION_MS} (default {DEFAULT_DURATION_MS})
 ram --buffer-kib       4–32768 per buffer (default 4096)
@@ -464,6 +466,15 @@ fn parse_stress(args: &[String]) -> Result<stress::Plan, String> {
         (None, None) if !sync && test != Some(stress::Test::Storage) => None,
         _ => return Err("stress storage requires both '--storage-dir' and '--storage-mib'".into()),
     };
+    let run_id = options.text("--run-id").ok();
+    if let Some(run_id) = run_id {
+        if !crate::qualification::valid_run_id(run_id) {
+            return Err("stress run ID must be 32 lowercase hex digits, not all zero".into());
+        }
+        if options.path("--summary-json").is_none() || options.path("--events-ndjson").is_none() {
+            return Err("stress run ID requires both summary and events paths".into());
+        }
+    }
     Ok(stress::Plan {
         test,
         schedule,
@@ -479,6 +490,7 @@ fn parse_stress(args: &[String]) -> Result<stress::Plan, String> {
         summary_path: options.path("--summary-json").map(Path::to_path_buf),
         events_path: options.path("--events-ndjson").map(Path::to_path_buf),
         cancel_on_stdin_close: options.flag("--cancel-on-stdin-close"),
+        run_id: run_id.map(str::to_owned),
     })
 }
 
@@ -508,6 +520,7 @@ fn capabilities() -> String {
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
+            r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
             r#""passive_thermal_cooling_state":{{"schema":1,"scope":"explicit_cooling_device_only"}},"#,
             r#""passive_hwmon_fan":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"rpm"}},"#,

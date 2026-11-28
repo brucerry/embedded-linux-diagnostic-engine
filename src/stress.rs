@@ -84,6 +84,7 @@ pub(crate) struct Plan {
     pub(crate) summary_path: Option<PathBuf>,
     pub(crate) events_path: Option<PathBuf>,
     pub(crate) cancel_on_stdin_close: bool,
+    pub(crate) run_id: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -480,13 +481,14 @@ fn event(
     elapsed: Duration,
     rounds: u64,
     finish: Option<(&str, &str)>,
+    evidence_id: &str,
 ) -> Result<(), String> {
     let detail = finish.map_or_else(String::new, |(status, reason)| {
         format!(r#","status":"{status}","stop_reason":"{reason}""#)
     });
     writeln!(
         file,
-        r#"{{"event_schema_version":1,"sequence":{sequence},"event":"{kind}","elapsed_monotonic_ms":{},"rounds_completed":{rounds}{detail}}}"#,
+        r#"{{"event_schema_version":1,"sequence":{sequence},"event":"{kind}","elapsed_monotonic_ms":{},"rounds_completed":{rounds}{detail}{evidence_id}}}"#,
         elapsed.as_millis()
     )
     .map_err(|error| format!("cannot write stress event: {error}"))
@@ -564,8 +566,12 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
     let start = Instant::now();
     let deadline = Deadline::after(target);
     let mut event_progress = EventProgress::default();
+    let evidence_id = plan
+        .run_id
+        .as_deref()
+        .map_or_else(String::new, |id| format!(r#","run_id":"{id}""#));
     if let Some(file) = events.as_mut() {
-        event(file, 0, "start", start.elapsed(), 0, None)?;
+        event(file, 0, "start", start.elapsed(), 0, None, &evidence_id)?;
     }
     let workers = Workers::new(&plan)?;
     let mut probes = plan
@@ -639,6 +645,7 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
                     start.elapsed(),
                     rounds,
                     None,
+                    &evidence_id,
                 ) {
                     break Err(error);
                 }
@@ -692,6 +699,7 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
                 start.elapsed(),
                 rounds,
                 Some((status, reason)),
+                &evidence_id,
             )
             .and_then(|_| {
                 file.sync_all()
@@ -708,7 +716,7 @@ pub(crate) fn run(plan: Plan) -> Result<(), String> {
         let write_result = (|| -> std::io::Result<()> {
             writeln!(
                 file,
-                r#"{{"summary_schema_version":1,"kind":"stress_auto","status":"{status}","stop_reason":"{reason}","target_rounds":{target_rounds},"rounds_completed":{rounds},"final_partial_rounds":{partial},"elapsed_monotonic_ms":{},"storage_bytes_written":{storage_written},"workload_metrics":{}}}"#,
+                r#"{{"summary_schema_version":1,"kind":"stress_auto","status":"{status}","stop_reason":"{reason}","target_rounds":{target_rounds},"rounds_completed":{rounds},"final_partial_rounds":{partial},"elapsed_monotonic_ms":{},"storage_bytes_written":{storage_written},"workload_metrics":{}{evidence_id}}}"#,
                 start.elapsed().as_millis(),
                 metrics_json(&plan, &totals)
             )?;
@@ -794,6 +802,7 @@ mod tests {
             summary_path: None,
             events_path: None,
             cancel_on_stdin_close: false,
+            run_id: None,
         };
         let totals = Totals {
             cpu: Sample {

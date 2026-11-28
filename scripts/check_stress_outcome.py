@@ -30,13 +30,21 @@ def selected(raw, expected, limit):
     check(hashlib.sha256(raw).hexdigest() == expected, "stress evidence differs from selected bytes")
 
 
-def verify(summary, events, summary_digest, events_digest, exit_code):
+def verify(summary, events, summary_digest, events_digest, exit_code, run_id=None):
     selected(summary, summary_digest, 16384)
     selected(events, events_digest, MAX_STREAM)
     check(type(exit_code) is int and 0 <= exit_code <= 125, "select a normal process exit code")
     s = parse(summary)
     check(type(s.get("summary_schema_version")) is int and s["summary_schema_version"] == 1
           and s.get("kind") == "stress_auto", "unsupported stress summary")
+    if run_id is None:
+        check("run_id" not in s, "stress evidence has a run ID; select it separately")
+        run_keys = set()
+    else:
+        check(type(run_id) is str and re.fullmatch(r"[a-f0-9]{32}", run_id) and run_id != "0" * 32,
+              "invalid selected stress run ID")
+        check(s.get("run_id") == run_id, "stress summary belongs to a different run")
+        run_keys = {"run_id"}
     status, reason = s.get("status"), s.get("stop_reason")
     check(type(status) is str and status in OUTCOMES and type(reason) is str
           and reason in OUTCOMES[status], "invalid reported outcome")
@@ -60,10 +68,11 @@ def verify(summary, events, summary_digest, events_digest, exit_code):
         check(0 < len(line) <= 2048, "invalid stress event size")
         v = parse(line)
         expected = "start" if i == 0 else "finish" if i == len(lines) - 1 else "progress"
-        keys = EVENT_FIELDS | ({"status", "stop_reason"} if expected == "finish" else set())
+        keys = EVENT_FIELDS | run_keys | ({"status", "stop_reason"} if expected == "finish" else set())
         check(v.keys() == keys and type(v["event_schema_version"]) is int
               and v["event_schema_version"] == 1 and v["event"] == expected
               and type(v["sequence"]) is int and v["sequence"] == i, "invalid stress event sequence")
+        check(v.get("run_id") == run_id, "stress event belongs to a different run")
         current = v["elapsed_monotonic_ms"], v["rounds_completed"]
         check(all(number(x) for x in current) and all(a <= b for a, b in zip(previous, current))
               and (i != 0 or current[1] == 0), "invalid stress event clock or round order")
@@ -74,7 +83,8 @@ def verify(summary, events, summary_digest, events_digest, exit_code):
     return {"schema_version": 1, "kind": "offline_stress_outcome_check", "status": status,
             "stop_reason": reason, "rounds_completed": rounds, "process_exit": exit_code,
             "summary_sha256": summary_digest, "events_sha256": events_digest,
-            "workload_correctness": "not_assessed", "device_sampled": False}
+            "workload_correctness": "not_assessed", "device_sampled": False,
+            "run_id": run_id, "run_id_binding": "matched" if run_id else "unbound"}
 
 
 def main():
@@ -82,10 +92,11 @@ def main():
     for key in ("summary", "events", "summary-sha256", "events-sha256"):
         cli.add_argument("--" + key, required=True)
     cli.add_argument("--exit-code", required=True, type=int)
+    cli.add_argument("--run-id", help="independently selected controller run ID")
     a = cli.parse_args()
     try:
         result = verify(read_bounded(a.summary), read_bounded(a.events), a.summary_sha256,
-                        a.events_sha256, a.exit_code)
+                        a.events_sha256, a.exit_code, a.run_id)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Stress outcome rejected: {exc}\n")
     print(json.dumps(result, sort_keys=True))

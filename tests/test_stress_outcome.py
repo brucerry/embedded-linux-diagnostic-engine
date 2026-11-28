@@ -25,10 +25,10 @@ def stream(status="cancelled", reason="stdin_closed", rounds=1):
 
 
 class StressOutcome(unittest.TestCase):
-    def check(self, summary, events, exit_code=1):
+    def check(self, summary, events, exit_code=1, run_id=None):
         raw_s = json.dumps(summary).encode()
         raw_e = b"".join(json.dumps(row).encode() + b"\n" for row in events)
-        return verify(raw_s, raw_e, sha256(raw_s).hexdigest(), sha256(raw_e).hexdigest(), exit_code)
+        return verify(raw_s, raw_e, sha256(raw_s).hexdigest(), sha256(raw_e).hexdigest(), exit_code, run_id)
 
     def test_completed_and_cancelled_remain_distinct(self):
         self.assertEqual(self.check(document(), stream())["status"], "cancelled")
@@ -52,3 +52,16 @@ class StressOutcome(unittest.TestCase):
             verify(s, raw_e, sha256(s).hexdigest(), sha256(raw_e).hexdigest(), 1)
         with self.assertRaisesRegex(ValueError, "differs from selected bytes"):
             verify(s, raw_e, sha256(s).hexdigest(), sha256(raw_e + b"\n").hexdigest(), 1)
+
+    def test_bound_records_require_the_independent_exact_run_id_in_every_row(self):
+        run = "a" * 32
+        events = [dict(row, run_id=run) for row in stream()]
+        summary = document(run_id=run)
+        self.assertEqual(self.check(summary, events, run_id=run)["run_id_binding"], "matched")
+        with self.assertRaisesRegex(ValueError, "select it separately"):
+            self.check(summary, events)
+        with self.assertRaisesRegex(ValueError, "different run"):
+            self.check(summary, events, run_id="b" * 32)
+        events[1]["run_id"] = "b" * 32
+        with self.assertRaisesRegex(ValueError, "different run"):
+            self.check(summary, events, run_id=run)

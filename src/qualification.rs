@@ -263,7 +263,7 @@ fn passive(
     ))
 }
 
-fn valid_run_id(value: &str) -> bool {
+pub(crate) fn valid_run_id(value: &str) -> bool {
     value.len() == 32
         && value
             .bytes()
