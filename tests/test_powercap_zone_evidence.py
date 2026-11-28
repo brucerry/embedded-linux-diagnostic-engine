@@ -1,7 +1,9 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -47,3 +49,24 @@ class PowercapEvidenceTest(unittest.TestCase):
                 self.read("observed", [row("intel-rapl:0", value)])
         with self.assertRaises(ValueError):
             self.read("observed", [row("intel-rapl:0")], zone="intel-rapl:00")
+
+    def test_cli_reads_only_selected_zone_and_rejects_edited_bytes(self):
+        script = Path(__file__).resolve().parents[1] / "scripts/check_powercap_zone_evidence.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            capture = Path(tmp) / "native-inventory.json"
+            raw = json.dumps({"schema_version": 1, "powercap": {
+                "status": "observed", "zones": [row("intel-rapl:0"), row("intel-rapl:0:1", "777777")],
+            }}).encode()
+            capture.write_bytes(raw)
+            args = [sys.executable, "-B", str(script), "--inventory", str(capture),
+                    "--zone", "intel-rapl:0", "--expected-sha256", hashlib.sha256(raw).hexdigest()]
+            result = subprocess.run(args, cwd=tmp, check=True, capture_output=True, timeout=5)
+            parsed = json.loads(result.stdout)
+            self.assertEqual(parsed["observation"]["energy_microjoules"]["value"], "0")
+            self.assertFalse(parsed["device_sampled"])
+            self.assertNotIn(b"777777", result.stdout)
+            capture.write_bytes(raw + b" ")
+            result = subprocess.run(args, cwd=tmp, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 1)
+            self.assertFalse(result.stdout)
+            self.assertIn(b"inventory differs from selected SHA-256", result.stderr)

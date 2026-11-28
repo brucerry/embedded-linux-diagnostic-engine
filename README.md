@@ -37,6 +37,7 @@ These commands do not generate test traffic or write to the selected device.
 | [GPU or accelerator](docs/gpu.md) | `eld-engine accelerator inventory`<br>`eld-engine accelerator interfaces`<br>`eld-engine pcie health --device 0000:65:00.0 --sample-ms 1000` | Enumerated device, driver, registered interfaces, PCIe link, and available error counters; not a compute test |
 | [AMD GPU sensors](docs/gpu.md#amd-gpu-sensors) | `eld-engine accelerator amdgpu-hwmon --device 0000:65:00.0` | Temperature and supported power channels on the selected AMDGPU-bound device |
 | [Jetson power rails](docs/power.md#selected-ina3221-power-rail-readings) | `eld-engine power ina3221 --node 1-0040` | Voltage and current on the selected rail monitor, not necessarily GPU-only |
+| [Linux powercap](docs/power.md#read-saved-linux-powercap-inventory) | `eld-engine inventory` | Kernel-reported zone counters and optional power readings; not a health verdict |
 | [Board, CPU, memory, thermal](docs/system.md#read-host-resource-inventory) | `eld-engine inventory` | Board and kernel metadata, resources, and available thermal and error counters |
 | [hwmon temperature](docs/system.md#read-one-hwmon-temperature-channel) | `eld-engine hwmon temperature --sensor hwmon0 --channel 1` | One selected raw temperature-channel reading, without assuming units |
 | [hwmon fan speed](docs/system.md#read-one-hwmon-fan-channel) | `eld-engine hwmon fan --sensor hwmon0 --channel 1` | RPM from one selected tachometer channel |
