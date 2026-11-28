@@ -25,6 +25,23 @@ topology and kernel pressure snapshots. Qualification schema v1 without the flag
 is unchanged. No load, active accelerator operation, driver modification,
 reflash or remediation is performed. Treat unknown contracts as unsupported.
 
+## Selected interface queue topology
+
+When `contracts.passive_network_queue_topology.schema=1` is advertised, choose
+one approved interface and use a literal argument list such as
+`["network", "queues", "--interface", "eth0"]`. Require a successful exit
+and cap stdout at 16 KiB. Record the interface, digest and authenticated
+target separately from the output. Use the offline verifier to check both
+the selected interface and the saved bytes without reading device state:
+
+```sh
+python3 -B scripts/check_network_queue_evidence.py --report queues.json \
+    --interface eth0 --expected-sha256 "$RECORDED_STDOUT_SHA256"
+```
+
+Queue IDs are kernel observations. They do not establish physical queue
+capacity or throughput. A changed or withheld report is not a zero count.
+
 ## Selected kernel module labels
 
 Select this stdout-only command when the deployed Engine advertises
