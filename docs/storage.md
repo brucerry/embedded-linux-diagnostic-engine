@@ -99,3 +99,16 @@ The report separates unchanged and changed codes from incomparable fields.
 A matching Linux card address does not establish card identity or continuity;
 a changed raw code does not quantify wear or predict failure. The offline
 comparison issues no MMC commands.
+
+## Passive SATA link speed
+
+```sh
+eld-engine storage sata-link --link link1
+```
+
+Select an actual libata topology link from `/sys/class/ata_link`; a port
+multiplier may expose a name such as `link1.0`. The JSON keeps negotiated
+link speed, the libata limit, and the hardware limit separate and reports
+unknown values as unavailable. No disk is opened and no workload, SMART
+transaction or throughput measurement is performed. A Linux link name is
+not a persistent drive identity. [Linux libata ABI](https://github.com/torvalds/linux/blob/v6.8/Documentation/ABI/testing/sysfs-ata)

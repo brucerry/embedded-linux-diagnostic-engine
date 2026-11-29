@@ -45,6 +45,7 @@ mod ras_capture;
 mod rdma_port;
 mod report;
 mod spi;
+mod sata_link;
 mod storage;
 mod stress;
 mod sysfs;
