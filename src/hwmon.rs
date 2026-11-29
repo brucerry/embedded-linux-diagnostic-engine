@@ -1,4 +1,4 @@
-//! Read one explicitly selected hwmon temperature or fan-speed attribute.
+//! Read one explicitly selected hwmon temperature, fan-speed, or power attribute.
 use crate::pcie_health::json_string;
 use crate::sysfs::{attribute_status, bounded_text};
 use std::{fs, os::unix::fs::MetadataExt, path::Path};
@@ -17,6 +17,7 @@ fn valid_sensor(sensor: &str) -> bool {
 pub(crate) enum Reading {
     Temperature,
     Fan,
+    Power,
 }
 
 fn report(
@@ -45,6 +46,7 @@ fn report(
     let (schema, kind, attr, unit) = match reading {
         Reading::Temperature => (2, "hwmon_temperature", "temp", "unknown"),
         Reading::Fan => (1, "hwmon_fan", "fan", "rpm"),
+        Reading::Power => (1, "hwmon_power", "power", "microwatt"),
     };
     let base = |status| {
         format!(
@@ -57,7 +59,7 @@ fn report(
     };
     let value = bounded_text(&initial.0.join(format!("{attr}{channel}_input"))).and_then(|raw| {
         let canonical = match reading {
-            Reading::Temperature => raw.parse::<i64>().map(|v| v.to_string()),
+            Reading::Temperature | Reading::Power => raw.parse::<i64>().map(|v| v.to_string()),
             Reading::Fan => raw.parse::<u64>().map(|v| v.to_string()),
         }
         .map_err(|_| "invalid")?;
@@ -136,6 +138,18 @@ mod tests {
         assert!(fan(4).contains(r#""status":"invalid""#));
         assert!(fan(5).contains(r#""status":"invalid""#));
         assert!(check(1).contains(r#""raw_value":"0","unit":"unknown""#));
+        fs::write(sensor.join("power1_input"), "0\n").unwrap();
+        fs::write(sensor.join("power2_input"), "-410\n").unwrap();
+        fs::write(sensor.join("power3_average"), "10000\n").unwrap();
+        fs::write(sensor.join("power4_input"), "9223372036854775808\n").unwrap();
+        symlink(sensor.join("power1_input"), sensor.join("power5_input")).unwrap();
+        let power = |channel| report(&class, &devices, "hwmon0", channel, Reading::Power).unwrap();
+        assert!(power(1).contains(r#""kind":"hwmon_power""#));
+        assert!(power(1).contains(r#""raw_value":"0","unit":"microwatt""#));
+        assert!(power(2).contains(r#""raw_value":"-410","unit":"microwatt""#));
+        assert!(power(3).contains(r#""status":"unavailable""#));
+        assert!(power(4).contains(r#""status":"invalid""#));
+        assert!(power(5).contains(r#""status":"invalid""#));
         fs::remove_dir_all(root).unwrap();
     }
 }

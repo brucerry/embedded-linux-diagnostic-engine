@@ -328,6 +328,7 @@ fn help() {
   eld-engine pressure series --samples N --interval-ms MS
   eld-engine hwmon temperature --sensor hwmon0 --channel 1
   eld-engine hwmon fan --sensor hwmon0 --channel 1
+  eld-engine hwmon power --sensor hwmon0 --channel 1
   eld-engine thermal cooling --device cooling_device0
   eld-engine thermal throttle --cpu 0
   eld-engine cpufreq policy --policy policy0
@@ -532,6 +533,7 @@ fn capabilities() -> String {
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
             r#""passive_thermal_cooling_state":{{"schema":1,"scope":"explicit_cooling_device_only"}},"#,
             r#""passive_hwmon_fan":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"rpm"}},"#,
+            r#""passive_hwmon_power":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"microwatt"}},"#,
             r#""passive_hwmon_temperature":{{"schema":2,"scope":"explicit_sensor_channel_only","unit":"unknown"}},"#,
             r#""passive_thermal_window":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--thermal-sample-ms"}},"#,
             r#""passive_network_driver_binding":{{"schema":1,"scope":"explicit_interface_only"}},"#,
@@ -604,24 +606,25 @@ pub(crate) fn run() -> Result<(), String> {
             }
             _ => return Err("expected thermal cooling or throttle with explicit selection".into()),
         },
-        "hwmon" => match args {
-            [mode, rest @ ..] if matches!(mode.as_str(), "temperature" | "fan") => {
-                let (label, reading) = if mode == "fan" {
-                    ("hwmon fan", crate::hwmon::Reading::Fan)
-                } else {
-                    ("hwmon temperature", crate::hwmon::Reading::Temperature)
-                };
-                let opts = Options::parse(label, rest, HWMON_CHANNEL_OPTIONS)?;
-                let sensor = opts.text("--sensor")?;
-                let channel = opts.number("--channel").ok_or("missing --channel")?;
-                return crate::hwmon::run(sensor, channel, reading);
+        "hwmon" => {
+            match args {
+                [mode, rest @ ..] if matches!(mode.as_str(), "temperature" | "fan" | "power") => {
+                    let (label, reading) = match mode.as_str() {
+                        "fan" => ("hwmon fan", crate::hwmon::Reading::Fan),
+                        "power" => ("hwmon power", crate::hwmon::Reading::Power),
+                        _ => ("hwmon temperature", crate::hwmon::Reading::Temperature),
+                    };
+                    let opts = Options::parse(label, rest, HWMON_CHANNEL_OPTIONS)?;
+                    let sensor = opts.text("--sensor")?;
+                    let channel = opts.number("--channel").ok_or("missing --channel")?;
+                    return crate::hwmon::run(sensor, channel, reading);
+                }
+                _ => return Err(
+                    "expected hwmon temperature, fan or power with an explicit sensor and channel"
+                        .into(),
+                ),
             }
-            _ => {
-                return Err(
-                    "expected hwmon temperature or fan with an explicit sensor and channel".into(),
-                )
-            }
-        },
+        }
         "capabilities" => {
             Options::parse("capabilities", args, &[])?;
             println!("{}", capabilities());
