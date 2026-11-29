@@ -17,6 +17,8 @@ OUTCOMES = {
 EVENT_FIELDS = {"event_schema_version", "sequence", "event", "elapsed_monotonic_ms",
                 "rounds_completed"}
 STATUS_FIELDS = ("status", "stop_reason", "rounds_completed")
+UNITS = {"cpu": "iterations", "ram": "bytes_copied",
+         "network": "loopback_bytes_received", "storage": "bytes_verified"}
 
 
 def number(x):
@@ -30,7 +32,8 @@ def selected(raw, expected, limit):
     check(hashlib.sha256(raw).hexdigest() == expected, "stress evidence differs from selected bytes")
 
 
-def verify(summary, events, summary_digest, events_digest, exit_code, run_id=None, *, expected_duration_secs=None):
+def verify(summary, events, summary_digest, events_digest, exit_code, run_id=None, *,
+           expected_duration_secs=None, expected_workloads=None):
     selected(summary, summary_digest, 16384)
     selected(events, events_digest, MAX_STREAM)
     check(type(exit_code) is int and 0 <= exit_code <= 125, "select a normal process exit code")
@@ -90,12 +93,28 @@ def verify(summary, events, summary_digest, events_digest, exit_code, run_id=Non
               "terminal event ended before the independently selected duration")
         duration_match = {"expected_duration_secs": expected_duration_secs,
                           "duration_evidence": "reached" if reached else "not_reached"}
+    workload_match = {}
+    if expected_workloads is not None:
+        check(type(expected_workloads) in (tuple, list) and 1 <= len(expected_workloads) <= len(UNITS)
+              and all(type(name) is str and name in UNITS for name in expected_workloads)
+              and len(expected_workloads) == len(set(expected_workloads)), "invalid selected workload set")
+        metrics = s.get("workload_metrics")
+        check(type(metrics) is dict and metrics.keys() == set(expected_workloads),
+              "summary workload set differs from the independent selection")
+        for name, row in metrics.items():
+            check(type(row) is dict and row.keys() == {"unit", "count", "measured_ns"}
+                  and row["unit"] == UNITS[name], "invalid workload unit or metric shape")
+            for key in ("count", "measured_ns"):
+                val = row[key]
+                check(type(val) is str and re.fullmatch(r"0|[1-9][0-9]{0,38}", val)
+                      and int(val) < 1 << 128, "invalid exact workload metric")
+        workload_match = {"workload_set_binding": "matched", "expected_workloads": sorted(expected_workloads)}
     return {"schema_version": 1, "kind": "offline_stress_outcome_check", "status": status,
             "stop_reason": reason, "rounds_completed": rounds, "process_exit": exit_code,
             "summary_sha256": summary_digest, "events_sha256": events_digest,
             "workload_correctness": "not_assessed", "device_sampled": False,
             "run_id": run_id, "run_id_binding": "matched" if run_id else "unbound",
-            **duration_match}
+            **duration_match, **workload_match}
 
 
 def main():
@@ -105,11 +124,12 @@ def main():
     cli.add_argument("--exit-code", required=True, type=int)
     cli.add_argument("--run-id", help="independently selected controller run ID")
     cli.add_argument("--expected-duration-secs", type=int, help="independently recorded timed-run duration")
+    cli.add_argument("--expected-workload", action="append", choices=tuple(UNITS))
     a = cli.parse_args()
     try:
         result = verify(read_bounded(a.summary, max_bytes=16384), read_bounded(a.events, max_bytes=MAX_STREAM),
                         a.summary_sha256, a.events_sha256, a.exit_code, a.run_id,
-                        expected_duration_secs=a.expected_duration_secs)
+                        expected_duration_secs=a.expected_duration_secs, expected_workloads=a.expected_workload)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Stress outcome rejected: {exc}\n")
     print(json.dumps(result, sort_keys=True))

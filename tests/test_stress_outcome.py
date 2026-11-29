@@ -84,6 +84,22 @@ class StressOutcome(unittest.TestCase):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "whole second"):
                 self.check(s, e, 0, expected_duration_secs=value)
 
+    def test_bind_workload_metric_names_and_units(self):
+        metrics = {"cpu": {"unit": "iterations", "count": "0", "measured_ns": "0"}}
+        summary = document(workload_metrics=metrics)
+        result = self.check(summary, stream(), expected_workloads=["cpu"])
+        self.assertEqual(result["expected_workloads"], ["cpu"])
+        for selection in (["cpu", "ram"], ["ram"], ["cpu", "cpu"], [], ["unknown"]):
+            with self.subTest(selection=selection), self.assertRaises(ValueError):
+                self.check(summary, stream(), expected_workloads=selection)
+        self.assertEqual(self.check(summary, stream())["status"], "cancelled")
+        metrics["cpu"]["unit"] = "bytes_copied"
+        with self.assertRaisesRegex(ValueError, "workload unit"):
+            self.check(summary, stream(), expected_workloads=["cpu"])
+        metrics["cpu"]["unit"], metrics["cpu"]["count"] = "iterations", True
+        with self.assertRaisesRegex(ValueError, "exact workload metric"):
+            self.check(summary, stream(), expected_workloads=["cpu"])
+
     def test_two_week_progress_budget_accepts_a_complete_bound_stream(self):
         # Model the maximum event count, not a physical two-week soak.
         run = "d" * 32
