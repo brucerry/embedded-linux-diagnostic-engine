@@ -856,7 +856,8 @@ pub(crate) fn run() -> Result<(), String> {
         }
         "ram" => (RAM_OPTIONS, Subject::Ram),
         "storage" if args.first().map_or(false, |role| role == "sata-link") => {
-            let options = Options::parse("storage sata-link", &args[1..], &[("--link", Kind::Text)])?;
+            let options =
+                Options::parse("storage sata-link", &args[1..], &[("--link", Kind::Text)])?;
             return crate::sata_link::run(options.text("--link")?);
         }
         "storage" if args.first().map_or(false, |role| role == "nvme-health") => {
