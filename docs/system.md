@@ -347,6 +347,16 @@ This checks the report structure and preserves observed zero, unavailable
 counters, and an unavailable pool as distinct states. It does not verify
 device identity or allocation capacity.
 
+Exercise the preview, bounded CLI report and offline verifier for one
+explicitly selected pool:
+
+```sh
+python3 -B tests/hub_passive_smoke.py ./eld-engine --hugetlb-size-kib 2048
+```
+
+An observed or unavailable pool can satisfy the evidence path. Neither
+outcome proves allocation capacity, and the smoke does not allocate pages.
+
 ## Passive Linux pressure snapshot
 
 `eld-engine pressure` reads the CPU, memory and I/O files under

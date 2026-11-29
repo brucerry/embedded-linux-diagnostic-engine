@@ -302,6 +302,37 @@ def smoke_selected_block_queue(binary, directory, cap, device):
     print(f"Selected passive block queue evidence correlates: {result['status']} (media and throughput unassessed)")
 
 
+def smoke_selected_hugetlb(binary, directory, cap, size_kib):
+    evidence = Path(directory) / "not-created-by-hugetlb-plan.json"
+    plan = bringup_preview(cap, secrets.token_hex(16), str(evidence), hugetlb_size_kib=size_kib)
+    step, = [row for row in plan["steps"] if row["id"] == "selected_hugetlb_pool"]
+    expected = ["eld-engine", "memory", "hugepages", "--size-kib", str(size_kib)]
+    if (plan["execution"] != "none" or evidence.exists() or step.get("argv") != expected
+            or step.get("counter_unit") != "pages" or step.get("allocation") != "not_assessed"):
+        raise ValueError("HugeTLB command differs from the selected read-only preview")
+    raw = invoke(binary, *expected[1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("HugeTLB report exceeded the output limit")
+    report = Path(directory) / "selected-hugetlb.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_hugetlb_evidence.py"
+    command = [sys.executable, "-B", str(checker), "--report", str(report), "--size-kib",
+               str(size_kib), "--expected-sha256", digest]
+    receipt = parse(invoke(*command))
+    doc = parse(raw)
+    if (receipt["status"] != doc["status"] or receipt["report_sha256"] != digest
+            or receipt["digest_selection"] != "matched" or receipt["counters"] != doc.get("counters", {})
+            or receipt["device_sampled"] is not False or receipt["allocation"] != "not_assessed"):
+        raise ValueError("HugeTLB observation and offline receipt differ")
+    wrong = command.copy()
+    wrong[-3] = "1024" if size_kib == 2048 else "2048"
+    refused = subprocess.run(wrong, capture_output=True, timeout=15)
+    if refused.returncode != 1 or refused.stdout or b"differently selected" not in refused.stderr:
+        raise ValueError("HugeTLB report accepted for a different pool")
+    print(f"Selected passive HugeTLB evidence correlates: {receipt['status']} (allocation unassessed)")
+
+
 def smoke_selected_hwmon_input(binary, directory, cap, sensor, channel, kind):
     if kind not in ("fan", "power", "temperature"):
         raise ValueError("unsupported hwmon input smoke")
@@ -375,7 +406,7 @@ def smoke_selected_voltage(binary, directory, cap, sensor, channel):
 
 def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None,
           voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None,
-          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None):
+          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -527,6 +558,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             smoke_selected_hwmon_input(binary, directory, cap, fan_sensor, fan_channel, "fan")
         if power_sensor is not None:
             smoke_selected_hwmon_input(binary, directory, cap, power_sensor, power_channel, "power")
+        if hugetlb_size_kib is not None:
+            smoke_selected_hugetlb(binary, directory, cap, hugetlb_size_kib)
         if temperature_sensor is not None:
             smoke_selected_hwmon_input(binary, directory, cap, temperature_sensor, temperature_channel, "temperature")
         if voltage_sensor is not None:
@@ -544,6 +577,7 @@ if __name__ == "__main__":
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
     parser.add_argument("--block-queue-device", help="opt in to one known block-device queue profile")
     parser.add_argument("--block-stats-device", help="opt in to one known block-device counter snapshot")
+    parser.add_argument("--hugetlb-size-kib", type=int, help="opt in to one explicitly selected HugeTLB pool")
     parser.add_argument("--temperature-sensor", help="opt in to one known raw hwmon temperature input")
     parser.add_argument("--temperature-channel", type=int)
     parser.add_argument("--power-sensor", help="opt in to one known hwmon instantaneous power input")
@@ -566,4 +600,4 @@ if __name__ == "__main__":
           parsed.thermal_cooling_device, parsed.sata_link, parsed.block_stats_device,
           parsed.voltage_sensor, parsed.voltage_channel, parsed.block_queue_device,
           parsed.fan_sensor, parsed.fan_channel, parsed.power_sensor, parsed.power_channel,
-          parsed.temperature_sensor, parsed.temperature_channel)
+          parsed.temperature_sensor, parsed.temperature_channel, parsed.hugetlb_size_kib)
