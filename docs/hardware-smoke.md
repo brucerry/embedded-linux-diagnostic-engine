@@ -22,6 +22,7 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | Logical I2C adapter label | Verify the selected logical bus, saved stdout digest and exact label status; an absent adapter differs from a registered adapter without a readable label. Do not use this to infer a response from any peripheral. | Separate optional development check with `passive_i2c_adapter_label`; no scanning or traffic. See [adapter label](peripherals.md#read-one-i2c-adapter-label). |
 | hwmon voltage | Bind a selected sensor/channel and digest, preserve signed millivolts and distinguish observed zero from unavailable. | Separate optional development run; see [voltage smoke](#optional-hwmon-voltage-smoke). |
 | Instantaneous hwmon power | Record the documented sensor/channel, binary and device identity, CLI exit status, report digest, and verifier result. Record unavailable separately from an observed zero. | Separate, explicitly selected development run; see [selected power channel](#optional-hwmon-power-check). |
+| HDMI connector observation | Retain the selected DRM connector, raw JSON and capture digest. Distinguish disconnected from unavailable; mode names are advertised, not measured. | Separate optional development run; no mode changes or capture. See [HDMI smoke](#optional-hdmi-connector-smoke). |
 | NVIDIA GPU health | PCIe identity, reported metrics and unsupported fields. Run the synthetic collector-to-CLI check first; it does not establish physical results. | Separate NVIDIA lab host; no active GPU workload in passive smoke. |
 | Local RDMA port labels | Save selected port JSON with a source digest and preserve the outer port status and individual attribute statuses. The offline checker must reject a different port. No claims about switch fabric, physical Ethernet line rate, or throughput. | Separate optional passive run on an approved lab host with a known device and port; see [RDMA port check](network.md#passive-local-rdma-port). |
 | NIC peer and NVMe health | Matching sender and receiver receipts, separate route lookups, counters and measured behavior on an isolated link with a controlled peer; read-only NVMe health from an explicitly identified controller. Check saved SMART page and offline decode digests when a separate capture exists. Storage writes require a dedicated scratch path and separate scope. | Separate fixture run; not a prerequisite for baseline OpenWrt smoke. |
@@ -149,6 +150,33 @@ flag the suite does not select a PCIe device. Passing this check does not prove
 that AER counters are exposed, that no errors occurred, or that PCIe throughput
 was measured. Do not substitute this development test for the frozen OpenWrt
 baseline.
+
+### Optional HDMI connector smoke
+
+On a separately approved Linux host, identify the intended DRM connector
+from the lab setup. Replace the example name and check that the exact Engine
+build advertises `passive_hdmi_connector` with schema 1. Then capture once:
+
+```sh
+work=$(mktemp -d)
+eld-engine hdmi connector --connector card1-HDMI-A-1 > "$work/hdmi.json"
+sha256sum "$work/hdmi.json"
+```
+
+Record the digest at capture time and retain it separately. On the controller,
+use that recorded digest, not a new hash of the received file:
+
+```sh
+python3 -B scripts/check_hdmi_connector.py --report hdmi.json \
+  --connector card1-HDMI-A-1 --expected-sha256 "$RECORDED_SHA256"
+```
+
+The verifier must refuse a different connector or altered bytes. If the
+connector reports `disconnected`, record the observation; if it is
+`unavailable`, don't count that as a hardware pass. Neither outcome verifies
+active timing, HDMI signal quality, or capture delivery. This optional check
+does not replace or expand the frozen OpenWrt smoke test. See the
+[display guide](display.md#hdmi-connector-observations-and-capture-delivery).
 
 ### Optional image label check
 
