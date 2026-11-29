@@ -1,14 +1,16 @@
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from plan_engine_asset import ASSETS, LOADER, asset_preview, staging_preview, verify_selected_binary, verify_selected_release
+from plan_engine_asset import ASSETS, LOADER, open_regular, asset_preview, staging_preview, verify_selected_binary, verify_selected_release
 
 
 def fixture():
@@ -53,6 +55,36 @@ class AssetPreview(unittest.TestCase):
             p.symlink_to(other)
             with self.assertRaises(OSError):
                 verify_selected_binary(p, a)
+
+    def test_local_payload_rejects_name_replacement_during_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "eld-engine-linux-aarch64-musl"
+            raw = b"inert immutable input"
+            path.write_bytes(raw)
+            asset = {"file": path.name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+
+            def switch_after_open(candidate, size):
+                stream, before = open_regular(candidate, size)
+                candidate.rename(root / "held-original")
+                candidate.write_bytes(raw)
+                return stream, before
+
+            with patch("plan_engine_asset.open_regular", side_effect=switch_after_open):
+                with self.assertRaisesRegex(ValueError, "changed while reading"):
+                    verify_selected_binary(path, asset)
+
+    def test_local_payload_cli_does_not_block_on_a_fifo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "eld-engine-linux-aarch64-musl"
+            os.mkfifo(path)
+            script = "import sys; from pathlib import Path; from plan_engine_asset import verify_selected_binary; " \
+                     "p=Path(sys.argv[1]); verify_selected_binary(p, dict(file=p.name, bytes=0, sha256='0'*64))"
+            env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "scripts"))
+            result = subprocess.run([sys.executable, "-B", "-c", script, str(path)], env=env,
+                                    timeout=3, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"expected a bounded regular file", result.stderr)
 
     def test_independent_release_identity_rejects_stale_and_wrong_commit(self):
         data = fixture()
