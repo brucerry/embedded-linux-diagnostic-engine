@@ -158,3 +158,11 @@ not a zero-byte transfer size. The reported rotational flag can be
 configured and is not proof of media type. Use it alongside, not in place
 of, the [kernel counter snapshot](#passive-block-io-counters).
 [Linux block queue ABI](https://docs.kernel.org/block/queue-sysfs.html)
+
+Validate saved queue evidence using the selected device and independently
+recorded file digest:
+
+```sh
+python3 -B scripts/check_block_queue_evidence.py --report block-queue.json \
+  --device nvme0n1 --expected-sha256 "$BLOCK_QUEUE_SHA256"
+```
