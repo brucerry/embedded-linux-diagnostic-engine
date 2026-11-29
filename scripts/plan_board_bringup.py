@@ -4,6 +4,7 @@ import argparse
 import json
 
 from check_cpufreq_policy_evidence import valid_policy
+from check_usb_link_evidence import valid_device as valid_usb_device
 from check_passive_rdma_report import CAPTURE_LIMIT as RDMA_REPORT_LIMIT, NAME as RDMA_NAME
 from check_hub_evidence import (
     EDAC_CONTROLLER, MMC_CARD, NVME_CONTROLLER, PCI_BDF, check, pcie_expectations, read_selected_json, valid_nic_interface,
@@ -24,7 +25,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
-            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None):
+            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -67,6 +68,8 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
               "provide one explicit RDMA device and numeric port")
     if i2c_bus is not None:
         check(type(i2c_bus) is int and 0 <= i2c_bus < 2**32, "invalid requested I2C bus")
+    if usb_device is not None:
+        check(valid_usb_device(usb_device), "invalid requested USB topology device")
     check(type(thp_policy) is bool, "invalid THP policy request")
     check(type(kernel_taint) is bool, "invalid kernel taint request")
     check(type(accelerator_correlation) is bool, "invalid accelerator correlation request")
@@ -214,6 +217,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             step.update(argv=["eld-engine", "i2c", "adapter", "--bus", str(i2c_bus)],
                         scope="standalone_readonly", max_stdout_bytes=4096, bus_probe="not_planned")
         steps.append(step)
+    if usb_device is not None:
+        row = contracts.get("passive_usb_device_link")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "kernel_reported_speed_only")
+        step = {"id": "selected_usb_device_link", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "usb", "link", "--device", usb_device],
+                        scope="standalone_readonly", max_stdout_bytes=4096,
+                        throughput="not_assessed")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -240,6 +253,7 @@ def main():
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
     cli.add_argument("--i2c-adapter-bus", type=int, help="preview a selected logical I2C label")
+    cli.add_argument("--usb-link-device", help="preview a selected read-only USB topology link")
     cli.add_argument("--thp-policy", action="store_true", help="preview read-only global THP settings")
     cli.add_argument("--rdma-device", help="preview one local RDMA port with --rdma-port")
     cli.add_argument("--rdma-port", type=int)
@@ -256,7 +270,7 @@ def main():
                       args.kernel_taint, network_pci_interface=args.network_pci_interface,
                       accelerator_correlation=args.accelerator_correlation, throttle_cpu=args.throttle_cpu,
                       rdma_device=args.rdma_device, rdma_port=args.rdma_port, thp_policy=args.thp_policy,
-                      i2c_bus=args.i2c_adapter_bus)
+                      i2c_bus=args.i2c_adapter_bus, usb_device=args.usb_link_device)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

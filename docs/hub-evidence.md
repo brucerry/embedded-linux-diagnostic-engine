@@ -128,6 +128,15 @@ measurement. See the [local port guide](network.md#passive-local-rdma-port).
 
 ## Selected logical I2C adapter
 
+The bring-up preview accepts `--usb-link-device 1-3.2` only for an explicitly
+selected, canonical non-root USB device and the Engine's
+`passive_usb_device_link` schema 1 capability with scope
+`kernel_reported_speed_only`. It previews a separate, read-only
+`eld-engine usb link --device 1-3.2` command with a 4096-byte stdout budget.
+There is no automatic selection or dispatch, and the snapshot is not a
+throughput measurement. Use `scripts/check_usb_link_evidence.py` to check a
+saved result against the selected device and SHA-256.
+
 The bring-up preview accepts `--i2c-adapter-bus 0` only as an explicitly
 requested, standalone metadata check when the Engine advertises
 `passive_i2c_adapter_label` schema 1 and `logical_adapter_metadata_only`.

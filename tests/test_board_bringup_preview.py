@@ -17,6 +17,31 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_usb_link_requires_explicit_canonical_target_and_compatible_contract(self):
+        def step(device=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", usb_device=device)
+            self.assertEqual(result["execution"], "none")
+            self.assertEqual(result["hardware_availability"], "not_checked")
+            self.assertNotIn("usb", result["passive_plan"]["argv"])
+            return [row for row in result["steps"] if row["id"] == "selected_usb_device_link"]
+
+        self.assertEqual(step(), [])
+        self.assertEqual(step("1-3.2"), [{"id": "selected_usb_device_link", "status": "unsupported"}])
+        cap = {"schema": 1, "scope": "kernel_reported_speed_only"}
+        self.cap["contracts"]["passive_usb_device_link"] = cap
+        planned, = step("1-3.2")
+        self.assertEqual(planned["argv"], ["eld-engine", "usb", "link", "--device", "1-3.2"])
+        self.assertEqual(planned["max_stdout_bytes"], 4096)
+        self.assertEqual(planned["throughput"], "not_assessed")
+        for incompatible in ({"schema": True, "scope": cap["scope"]},
+                             {"schema": 2, "scope": cap["scope"]},
+                             {"schema": 1, "scope": "throughput"}):
+            self.cap["contracts"]["passive_usb_device_link"] = incompatible
+            self.assertEqual(step("1-3.2")[0]["status"], "unsupported")
+        for bad in (True, "usb1", "1-3:1.0", "../1-3", "01-3", "1-0", "1-65536", "1-3\n"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                step(bad)
+
     def test_i2c_preview_requires_exact_metadata_contract_and_selected_bus(self):
         def step(bus=None):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", i2c_bus=bus)
