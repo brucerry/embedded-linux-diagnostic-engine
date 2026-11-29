@@ -17,6 +17,26 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_i2c_preview_requires_exact_metadata_contract_and_selected_bus(self):
+        def step(bus=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", i2c_bus=bus)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("i2c", result["passive_plan"]["argv"])
+            return [row for row in result["steps"] if row["id"] == "selected_i2c_adapter"]
+
+        self.assertEqual(step(), [])
+        self.assertEqual(step(0)[0]["status"], "unsupported")
+        cap = {"schema": 1, "scope": "logical_adapter_metadata_only"}
+        self.cap["contracts"]["passive_i2c_adapter_label"] = cap
+        planned, = step(0)
+        self.assertEqual(planned["argv"], ["eld-engine", "i2c", "adapter", "--bus", "0"])
+        self.assertEqual(planned["bus_probe"], "not_planned")
+        cap["schema"] = True
+        self.assertEqual(step(0)[0]["status"], "unsupported")
+        for bad in (True, -1, 2**32):
+            with self.assertRaises(ValueError):
+                step(bad)
+
     def test_thp_policy_is_opt_in_and_requires_matching_global_scope(self):
         def step(requested=False):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

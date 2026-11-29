@@ -126,6 +126,16 @@ python3 -B scripts/check_passive_rdma_report.py --report rdma.json \
 This is the kernel's local port view, not a throughput or Ethernet rate
 measurement. See the [local port guide](network.md#passive-local-rdma-port).
 
+## Selected logical I2C adapter
+
+The bring-up preview accepts `--i2c-adapter-bus 0` only as an explicitly
+requested, standalone metadata check when the Engine advertises
+`passive_i2c_adapter_label` schema 1 and `logical_adapter_metadata_only`.
+It does not run a command, probe the bus, or determine device identity.
+For a separately approved capture, require successful exit, cap stdout at
+4 KiB and [verify the saved label](peripherals.md#read-one-i2c-adapter-label)
+using the selected bus and independently recorded digest.
+
 ## Global transparent hugepage settings
 
 The bring-up preview lists `eld-engine memory thp-policy` only on an explicit
