@@ -93,6 +93,22 @@ python3 -B scripts/check_network_queue_evidence.py --report queues.json \
 Queue IDs are kernel observations. They do not establish physical queue
 capacity or throughput. A changed or withheld report is not a zero count.
 
+### Group saved queue and PCI observations
+
+On the controller, provide separate digests for both saved reports and one
+independently selected interface:
+
+```sh
+python3 -B scripts/summarize_network_topology.py --interface eth0 \
+    --queues queues.json --queue-sha256 "$QUEUES_SHA256" \
+    --pci-device nic-pci.json --pci-sha256 "$NIC_PCI_SHA256"
+```
+
+This is a label-based summary for display, not proof that both captures came
+from the same device, boot, or instant. Keep authenticated target and capture
+timing outside this summary. It preserves each report's status and does not
+infer link health, throughput, or physical queue capacity.
+
 ## Selected kernel module labels
 
 Select this stdout-only command when the deployed Engine advertises
