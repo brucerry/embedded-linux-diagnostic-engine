@@ -112,3 +112,14 @@ link speed, the libata limit, and the hardware limit separate and reports
 unknown values as unavailable. No disk is opened and no workload, SMART
 transaction or throughput measurement is performed. A Linux link name is
 not a persistent drive identity. [Linux libata ABI](https://github.com/torvalds/linux/blob/v6.8/Documentation/ABI/testing/sysfs-ata)
+
+For a saved report, bind the selected link and independently recorded digest:
+
+```sh
+python3 -B scripts/check_sata_link_evidence.py --report sata-link.json \
+  --link link1 --expected-sha256 "$SATA_LINK_SHA256"
+```
+
+A valid negotiated rate with both limits unavailable is a valid observation.
+Linux can print `<unknown>` for a limit that it cannot express as a supported
+SATA speed. The report does not infer a cause, a zero limit, or a drive fault.
