@@ -118,6 +118,39 @@ class AssetPreview(unittest.TestCase):
                 staging_preview(asset, {**ready, **patch})
 
 class AssetPreviewCli(unittest.TestCase):
+    def test_cli_local_binary_verification_checks_bytes_without_deployment(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            manifest = root / "asset-manifest.json"
+            binary = root / "eld-engine-linux-aarch64-musl"
+            data = b"inert file which must not be executed"
+            binary.write_bytes(data)
+            published = fixture()
+            row = next(x for x in published["assets"] if x["architecture"] == "aarch64")
+            row.update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+            saved = json.dumps(published).encode()
+            manifest.write_bytes(saved)
+            pin = hashlib.sha256(saved).hexdigest()
+            script = Path(__file__).resolve().parents[1] / "scripts" / "plan_engine_asset.py"
+            common = [sys.executable, "-B", str(script), "--manifest", str(manifest),
+                      "--manifest-sha256", pin, "--target-os", "linux",
+                      "--target-arch", "aarch64", "--asset-file", str(binary)]
+            selections = ["--expected-version", "v0.3.0", "--expected-source-commit", "f"*40]
+            no_source = subprocess.run(common, capture_output=True, text=True)
+            self.assertNotEqual(no_source.returncode, 0)
+            self.assertEqual(no_source.stdout, "")
+            good = subprocess.run([*common, *selections], capture_output=True, text=True)
+            self.assertEqual(good.returncode, 0, good.stderr)
+            payload = json.loads(good.stdout)["asset_payload"]
+            self.assertEqual(payload["sha256"], row["sha256"])
+            self.assertEqual(payload["status"], "matches_selected_bytes")
+            self.assertEqual(payload["execution"], "none")
+            self.assertEqual(payload["deployment"], "not_authorized")
+            binary.write_bytes(data[:-1] + b"!")
+            wrong = subprocess.run([*common, *selections], capture_output=True, text=True)
+            self.assertNotEqual(wrong.returncode, 0)
+            self.assertEqual(wrong.stdout, "")
+
     def test_release_identity_checks_cli_fail_closed_before_selection(self):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "manifest.json"

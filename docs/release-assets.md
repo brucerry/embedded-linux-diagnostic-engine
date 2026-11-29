@@ -69,7 +69,11 @@ If the controller selected a particular release, supply both
 `--expected-version "$RELEASE_TAG"` and
 `--expected-source-commit "$SOURCE_COMMIT"`, along with the independently
 selected `--manifest-sha256`. A stale manifest or a different commit is
-rejected even when its schema is valid. A match is metadata consistency,
+rejected even when its schema is valid. If the selected payload is already in
+a private controller workspace, add `--asset-file /path/to/the-selected-asset`
+to verify the expected filename, exact length, and SHA-256 without executing it.
+A link or a file that changes during verification is refused. The check does not
+copy the file to a target or change any permissions. A match is metadata consistency,
 not release provenance, board qualification, or authorization to deploy.
 
 
