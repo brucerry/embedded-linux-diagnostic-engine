@@ -14,6 +14,7 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | Linux CPU, memory and I/O pressure | Preserve unavailable separately from observed zero and CPU `full` as not applicable. The offline checker refuses a series that differs from its approved count or gap. | Separate development build. Two passive samples with a 100 ms gap are enough for scope and report validation, not a performance test. See [pressure series](system.md#bounded-passive-pressure-series). |
 | CPU frequency policy | Scope and digest for the selected policy; record separate driver-reported and hardware frequencies. Unavailable hardware frequency is not zero. | Separate development build with `passive_cpufreq_policy`; see [selected CPU policy](system.md#read-one-cpu-frequency-policy). |
 | Linux powercap inventory | Exact inventory digest and selected powercap zone; preserve inaccessible, unavailable and numerical zero separately. Never raise privileges just to populate the result. | Separate development run on a host that exposes powercap; see [saved powercap inventory](power.md#read-saved-linux-powercap-inventory). |
+| Instantaneous hwmon power | Record the documented sensor/channel, binary and device identity, CLI exit status, report digest, and verifier result. Record unavailable separately from an observed zero. | Separate, explicitly selected development run; see [selected power channel](#optional-hwmon-power-check). |
 | NVIDIA GPU health | PCIe identity, reported metrics and unsupported fields. Run the synthetic collector-to-CLI check first; it does not establish physical results. | Separate NVIDIA lab host; no active GPU workload in passive smoke. |
 | NIC peer and NVMe health | Matching sender and receiver receipts, separate route lookups, counters and measured behavior on an isolated link with a controlled peer; read-only NVMe health from an explicitly identified controller. Check saved SMART page and offline decode digests when a separate capture exists. Storage writes require a dedicated scratch path and separate scope. | Separate fixture run; not a prerequisite for baseline OpenWrt smoke. |
 
@@ -89,3 +90,26 @@ and inspect the JSON status rather than treating exit zero as a match.
 An older capture without the label is incomplete if the profile requires it.
 Never substitute this optional check or a development binary for the
 frozen ARM64 board smoke packet.
+
+
+### Optional hwmon power check
+
+Run this separately from the frozen OpenWrt baseline, only if the board or
+driver documentation identifies an approved sensor and channel. Check the
+Engine capabilities for `passive_hwmon_power` first. If the capability does
+not exist, record not run. Replace these example selectors with the approved
+ones; do not sweep channels to discover readings.
+
+```sh
+work=$(mktemp -d)
+eld-engine hwmon power --sensor hwmon0 --channel 1 > "$work/power.json"
+```
+
+Only after a successful command, record the SHA-256 of the saved stdout on
+the target. Keep that record separately when transferring the report to
+the controller. Check the transferred report with the
+[offline verifier](power.md#read-one-hwmon-power-channel), using the recorded
+digest and exact selectors. Record the verifier status and any reading in
+microwatts. A valid unavailable report confirms the reporting path only;
+it does not establish sensor support or physical power. One observed sample
+does not establish calibration, whole-board power, or a trend.
