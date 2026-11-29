@@ -48,3 +48,17 @@ reading type and either documented RPM spelling, `{rev}/min` or `RPM`.
 Percent and radians per second stay unsupported, not converted. Zero RPM
 is not a cooling verdict. The sensor ID and optional digest select a saved
 record, not a live fan or its physical identity. No control is performed.
+
+## Saved power sensor
+
+```sh
+python3 -B scripts/check_redfish_power_capture.py --capture power-sensor.json \
+  --sensor-id psu1 --expected-sha256 "$CAPTURE_SHA256"
+```
+
+For a saved [Redfish Sensor](https://redfish.dmtf.org/schemas/v1/Sensor.v1_11_0.json)
+response, this accepts only `Power` with unit `W`. It preserves decimal,
+zero, and signed observations exactly as reported and keeps missing or
+unsupported values separate. It does not infer load direction, sensor
+identity, freshness, supply health, or energy use, and never contacts the
+BMC. Verification used synthetic captures only.
