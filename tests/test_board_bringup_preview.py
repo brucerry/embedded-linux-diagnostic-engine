@@ -17,6 +17,30 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_throttle_preview_requires_selected_cpu_and_exact_scope(self):
+        def step(cpu=None):
+            out = preview(self.cap, self.run_id, "/tmp/new-run/result.json", throttle_cpu=cpu)
+            self.assertEqual(out["execution"], "none")
+            self.assertNotIn("throttle", out["passive_plan"]["argv"])
+            return [row for row in out["steps"] if row["id"] == "selected_cpu_throttle"]
+
+        self.assertEqual(step(), [])
+        self.assertEqual(step(0)[0]["status"], "unsupported")
+        row = {"schema": True, "scope": "explicit_logical_cpu_only"}
+        self.cap["contracts"]["passive_cpu_thermal_throttle"] = row
+        self.assertEqual(step(0)[0]["status"], "unsupported")
+        row["schema"] = 1
+        row["scope"] = "all_cpus"
+        self.assertEqual(step(0)[0]["status"], "unsupported")
+        row["scope"] = "explicit_logical_cpu_only"
+        planned, = step(0)
+        self.assertEqual(planned["argv"], ["eld-engine", "thermal", "throttle", "--cpu", "0"])
+        self.assertEqual(planned["max_stdout_bytes"], 4096)
+        self.assertEqual(step(), [])
+        for cpu in (-1, 10_000_000, True, "0"):
+            with self.subTest(cpu=cpu), self.assertRaises(ValueError):
+                step(cpu)
+
     def test_accelerator_preview_is_optional_and_requires_both_exact_contracts(self):
         def step(requested):
             out = preview(self.cap, self.run_id, "/tmp/new-run/result.json", accelerator_correlation=requested)

@@ -123,6 +123,9 @@ python3 -B scripts/check_cpu_throttle_evidence.py --report throttle.json --cpu 0
 ```
 
 An unbound check can help review a file, but it is not an exact evidence match.
+The board bring-up preview accepts `--throttle-cpu 0` to list this as a
+separate check. It does not execute it or add it to the baseline.
+
 Keep unavailable distinct from zero. Show core and package counts separately;
 these are cumulative events, not current throttling. Do not sum package
 counts across logical CPUs, compare numbers across boots, or infer thermal

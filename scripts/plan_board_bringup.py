@@ -22,7 +22,7 @@ def supports(contracts, key, flag, scope=None):
 def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_controller=None,
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
-            network_pci_interface=None, accelerator_correlation=False):
+            network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -55,6 +55,9 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
               "provide bounded pressure series count and gap")
     if cpufreq_policy is not None:
         check(valid_policy(cpufreq_policy), "invalid requested CPU frequency policy")
+    if throttle_cpu is not None:
+        check(type(throttle_cpu) is int and 0 <= throttle_cpu <= 9_999_999,
+              "invalid requested throttle CPU")
     check(type(kernel_taint) is bool, "invalid kernel taint request")
     check(type(accelerator_correlation) is bool, "invalid accelerator correlation request")
     check(type(capabilities) is dict, "unsupported capabilities")
@@ -128,6 +131,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         cpufreq_step.update(argv=["eld-engine", "cpufreq", "policy", "--policy", cpufreq_policy],
                             scope="standalone_readonly", throttling="not_assessed")
     steps.append(cpufreq_step)
+    if throttle_cpu is not None:
+        row = contracts.get("passive_cpu_thermal_throttle")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "explicit_logical_cpu_only")
+        step = {"id": "selected_cpu_throttle", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "thermal", "throttle", "--cpu", str(throttle_cpu)],
+                        scope="standalone_readonly", max_stdout_bytes=4096,
+                        current_throttling="not_assessed")
+        steps.append(step)
     taint = contracts.get("passive_kernel_taint")
     taint_supported = (type(taint) is dict and type(taint.get("schema")) is int
                        and taint["schema"] == 1 and taint.get("scope") == "current_kernel_only")
@@ -187,6 +200,7 @@ def main():
     cli.add_argument("--pressure-series-samples", type=int)
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
+    cli.add_argument("--throttle-cpu", type=int, help="preview one selected CPU throttle snapshot")
     cli.add_argument("--kernel-taint", action="store_true")
     cli.add_argument("--accelerator-correlation", action="store_true")
     args = cli.parse_args()
@@ -197,7 +211,7 @@ def main():
                       args.pcie_health_device, args.pcie_health_sample_ms,
                       args.pressure_series_samples, args.pressure_series_gap_ms, args.cpufreq_policy,
                       args.kernel_taint, network_pci_interface=args.network_pci_interface,
-                      accelerator_correlation=args.accelerator_correlation)
+                      accelerator_correlation=args.accelerator_correlation, throttle_cpu=args.throttle_cpu)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
