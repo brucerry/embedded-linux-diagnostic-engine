@@ -111,6 +111,16 @@ The root hub name and interface names are not accepted as a device
 selection. A disappeared or unsupported device is not a zero-speed link.
 [Linux USB sysfs ABI](https://www.kernel.org/doc/html/v6.0/admin-guide/abi-stable.html)
 
+On the controller, check the saved output against the selected topology
+name and independently recorded digest:
+
+```sh
+python3 -B scripts/check_usb_link_evidence.py --report usb-link.json \
+    --device 1-3.2 --expected-sha256 "$USB_LINK_SHA256"
+```
+
+The checker does not authenticate the device or measure transfer speed.
+
 ## USB bulk loopback
 
 Use an isolated USB fixture with firmware that echoes each bulk OUT transfer onto its bulk IN endpoint. Select the device node, current interface number, and both endpoint addresses explicitly. The interface must be unbound from kernel drivers and expose both bulk endpoints in its current configuration and alternate setting.
