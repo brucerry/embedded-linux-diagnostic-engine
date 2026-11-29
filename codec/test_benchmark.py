@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import unittest
@@ -83,13 +84,15 @@ class FixtureTests(unittest.TestCase):
             Gst = benchmark.load_gstreamer()
         except RuntimeError as error:
             self.skipTest(str(error))
-        names = ("qtdemux", "h264parse", "avdec_h264", "appsink")
+        decoder = os.environ.get("ELD_CODEC_TEST_DECODER", "avdec_h264")
+        self.assertIn(decoder, ("avdec_h264", "openh264dec"))
+        names = ("qtdemux", "h264parse", decoder, "appsink")
         if not all(Gst.ElementFactory.find(name) for name in names):
-            self.skipTest("test-only software H.264 decoder is unavailable")
+            self.skipTest(f"test-only software H.264 decoder {decoder} is unavailable")
         pipeline = Gst.parse_launch(
             "appsrc name=fixture format=bytes stream-type=stream ! "
             "qtdemux ! h264parse ! video/x-h264,stream-format=byte-stream,alignment=au ! "
-            "avdec_h264 name=hardware ! " + benchmark.SINK
+            f"{decoder} name=hardware ! " + benchmark.SINK
         )
         elapsed, latency = benchmark.measure(Gst, pipeline, "decode", benchmark.fixture_bytes(), 3000)
         self.assertGreater(elapsed, 0.0)

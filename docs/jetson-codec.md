@@ -25,3 +25,13 @@ python3 -B -m unittest discover -s codec
 ```
 
 The test suite can run without Jetson hardware. The GStreamer pipeline tests are skipped when their optional parser or decoder plug-ins are unavailable.
+
+The decode fixture defaults to `avdec_h264`. To opt into the OpenH264
+software fixture when `openh264dec` is available:
+
+```sh
+ELD_CODEC_TEST_DECODER=openh264dec python3 -B -m unittest discover -s codec
+```
+
+Both software decoders exercise frame accounting only. Neither option changes
+the production CLI's requirement for an NVIDIA hardware backend.
