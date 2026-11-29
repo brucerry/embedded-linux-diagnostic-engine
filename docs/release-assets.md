@@ -71,6 +71,11 @@ does not discover the device or check the binary contents, release origin,
 or eligibility to deploy; even an unsigned preflight may yield
 `metadata_candidate`. Do not treat that result as authorization.
 
+Add `--manifest-sha256 "$EXPECTED_MANIFEST_SHA256"` to bind the comparison
+to an independently selected manifest. If no digest is provided, the
+reported manifest digest is marked unbound. A byte match is not proof of
+release origin and does not authorize deployment.
+
 Optionally, provide `--staging-facts path/to/observations.json` to evaluate
 facts collected separately for the **actual selected staging directory**:
 

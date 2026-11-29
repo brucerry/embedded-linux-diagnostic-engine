@@ -1,5 +1,6 @@
 """Compare Engine asset metadata with reported target facts. Never deploy."""
 import argparse
+import hashlib
 import json
 import re
 
@@ -104,9 +105,23 @@ def staging_preview(asset, facts):
     return "observed_staging_requirements_met"
 
 
+def selected_manifest(raw, expected_sha256=None):
+    check(type(raw) is bytes and 0 < len(raw) <= MAX_MANIFEST, "invalid manifest byte size")
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected_sha256 is not None:
+        check(type(expected_sha256) is str and re.fullmatch(r"[0-9a-f]{64}", expected_sha256),
+              "expected lowercase manifest SHA-256")
+        check(digest == expected_sha256, "manifest differs from selected SHA-256")
+    return parse(raw), {
+        "sha256": digest,
+        "digest_selection": "matched" if expected_sha256 is not None else "unbound",
+    }
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--manifest", required=True)
+    cli.add_argument("--manifest-sha256", help="independently selected manifest SHA-256")
     cli.add_argument("--target-os", required=True)
     cli.add_argument("--target-arch", required=True)
     cli.add_argument("--glibc")
@@ -115,10 +130,10 @@ def main():
     cli.add_argument("--staging-facts", help="optional JSON observations for the selected staging directory")
     args = cli.parse_args()
     try:
-        raw = read_bounded(args.manifest)
-        check(len(raw) <= MAX_MANIFEST, "manifest exceeds byte limit")
-        result = asset_preview(parse(raw), args.target_os, args.target_arch,
+        manifest, selection = selected_manifest(read_bounded(args.manifest), args.manifest_sha256)
+        result = asset_preview(manifest, args.target_os, args.target_arch,
                                args.glibc, args.loader, args.library)
+        result["manifest"] = selection
         if args.staging_facts:
             raw = read_bounded(args.staging_facts)
             check(len(raw) <= 4096, "staging observations exceed byte limit")
