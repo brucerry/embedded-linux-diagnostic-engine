@@ -11,10 +11,14 @@ WITHHELD = ("unavailable", "inaccessible", "invalid")
 FIELDS = ("type", "cur_state", "max_state")
 
 
+def valid_device(device):
+    return type(device) is str and len(device) <= 21 and re.fullmatch(
+        r"cooling_device(0|[1-9][0-9]{0,6})", device) is not None
+
+
 def verify(raw, device, expected_sha256=None):
     check(type(raw) is bytes and 0 < len(raw) <= 4096, "expected bounded cooling evidence")
-    check(type(device) is str and re.fullmatch(r"cooling_device(0|[1-9][0-9]{0,6})", device),
-          "invalid selected cooling device")
+    check(valid_device(device), "invalid selected cooling device")
     sha = hashlib.sha256(raw).hexdigest()
     if expected_sha256 is not None:
         check(type(expected_sha256) is str and re.fullmatch(r"[0-9a-f]{64}", expected_sha256),

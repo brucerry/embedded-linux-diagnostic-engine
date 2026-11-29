@@ -128,6 +128,14 @@ measurement. See the [local port guide](network.md#passive-local-rdma-port).
 
 ## Selected logical I2C adapter
 
+The bring-up preview accepts `--thermal-cooling-device cooling_device0` for
+one explicitly selected device when the Engine advertises
+`passive_thermal_cooling_state` schema 1 and scope
+`explicit_cooling_device_only`. The read-only standalone command is
+`eld-engine thermal cooling --device cooling_device0`; nothing is dispatched
+by the preview. Use `scripts/check_thermal_cooling_evidence.py` for a saved
+result. The ordinal state is not RPM, airflow or proof of cooling performance.
+
 The bring-up preview accepts `--usb-link-device 1-3.2` only for an explicitly
 selected, canonical non-root USB device and the Engine's
 `passive_usb_device_link` schema 1 capability with scope

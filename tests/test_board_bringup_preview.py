@@ -17,6 +17,31 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_thermal_cooling_preview_is_explicit_and_scope_gated(self):
+        key = "passive_thermal_cooling_state"
+        def thermal(device=None):
+            p = preview(self.cap, self.run_id, "/tmp/new-run/result.json", cooling_device=device)
+            self.assertEqual(p["execution"], "none")
+            self.assertEqual(p["hardware_availability"], "not_checked")
+            self.assertNotIn("cooling", p["passive_plan"]["argv"])
+            return [r for r in p["steps"] if r["id"] == "selected_thermal_cooling_state"]
+
+        self.assertEqual(thermal(), [])
+        self.assertEqual(thermal("cooling_device0")[0]["status"], "unsupported")
+        for row in ({"schema": True, "scope": "explicit_cooling_device_only"},
+                    {"schema": 1, "scope": "thermal_zone"}):
+            self.cap["contracts"][key] = row
+            self.assertNotIn("argv", thermal("cooling_device0")[0])
+        self.cap["contracts"][key] = {"schema": 1, "scope": "explicit_cooling_device_only"}
+        row, = thermal("cooling_device9999999")
+        self.assertEqual(row["argv"], ["eld-engine", "thermal", "cooling", "--device",
+                                       "cooling_device9999999"])
+        self.assertEqual(row["max_stdout_bytes"], 4096)
+        self.assertEqual(row["physical_cooling"], "not_assessed")
+        for bad in (True, "cooling_device00", "cooling_device10000000", "../cooling_device0", "thermal_zone0"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                thermal(bad)
+
     def test_usb_link_requires_explicit_canonical_target_and_compatible_contract(self):
         def step(device=None):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", usb_device=device)
