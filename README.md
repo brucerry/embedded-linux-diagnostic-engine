@@ -77,6 +77,7 @@ Use dedicated fixtures for bus tests. Don't run them against an in-use device, c
 | [SPI](docs/peripherals.md#spi-fixture-throughput) | `eld-engine spi --device /dev/spidev0.0 --loopback` | Dedicated MOSI↔MISO loopback |
 | [GPIO input](docs/peripherals.md#gpio-input-read-latency-chardev-v2) | `eld-engine gpio --chip /dev/gpiochip0 --offset 7 --input-fixture` | Spare input using the GPIO v2 ABI |
 | [IIO input](docs/peripherals.md#iio-raw-input-cadence) | `eld-engine iio --device iio:device0 --channel in_voltage0 --samples 100` | Known sensor channel safe for repeated reads |
+| [USB link speed](docs/peripherals.md#read-one-usb-link-speed) | `eld-engine usb link --device 1-3.2` | Kernel-reported speed of one selected USB device, not throughput |
 | [USB](docs/peripherals.md#usb-bulk-loopback) | `eld-engine usb --device /dev/bus/usb/001/011 --interface 0 --out-endpoint 0x01 --in-endpoint 0x81 --loopback` | Dedicated bulk echo fixture with matching endpoints |
 | [CAN / CAN FD](docs/peripherals.md#classic-can-and-can-fd-peer-fixture) | `eld-engine can receive --interface can0 --tx-id 0x124 --rx-id 0x123 --session 1234abcd --fixture` | Isolated two-node bus; start the receiver, then use the [matching sender](docs/peripherals.md#classic-can-and-can-fd-peer-fixture) |
 | [Camera](docs/display.md#camera-delivery-rate) | `eld-engine camera --device /dev/video0 --frames 60` | Selected V4L2 capture device |

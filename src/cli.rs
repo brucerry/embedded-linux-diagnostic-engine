@@ -380,6 +380,7 @@ fn help() {
                         [--min-width LANES] [--min-speed-gtps GT_PER_SECOND]
   eld-engine pcie throughput --device BDF --fixture
   eld-engine iio --device NAME --channel INPUT [--samples N] [--timeout-ms MS]
+  eld-engine usb link --device 1-3.2
   eld-engine usb --device PATH --interface N --out-endpoint ADDR --in-endpoint ADDR
     --loopback [--bytes N] [--timeout-ms MS]
   eld-engine can send|receive --interface IFACE --tx-id ID --rx-id ID
@@ -532,6 +533,7 @@ fn capabilities() -> String {
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
+            r#""passive_usb_device_link":{{"schema":1,"scope":"kernel_reported_speed_only"}},"#,
             r#""passive_i2c_adapter_label":{{"schema":1,"scope":"logical_adapter_metadata_only"}},"#,
             r#""passive_thp_policy":{{"schema":1,"scope":"global_sysfs_settings_only"}},"#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
@@ -672,6 +674,10 @@ pub(crate) fn run() -> Result<(), String> {
             Options::parse("pressure", args, &[])?;
             crate::pressure::run();
             return Ok(());
+        }
+        "usb" if args.first().map(String::as_str) == Some("link") => {
+            let opts = Options::parse("usb link", &args[1..], &[("--device", Kind::Text)])?;
+            return crate::usb_link::run(opts.text("--device")?);
         }
         "i2c" if args.first().map(String::as_str) == Some("adapter") => {
             let opts = Options::parse(

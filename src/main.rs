@@ -54,6 +54,7 @@ mod thermal_throttle;
 mod thp_policy;
 mod uart;
 mod usb;
+mod usb_link;
 
 use std::process::ExitCode;
 
