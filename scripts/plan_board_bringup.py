@@ -30,7 +30,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
-            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None):
+            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -86,6 +86,12 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         check(type(power_sensor) is str and 6 <= len(power_sensor) <= 12 and HWMON_SENSOR.fullmatch(power_sensor)
               and type(power_channel) is int and 1 <= power_channel <= 32,
               "invalid requested power sensor or channel")
+    temperature_requested = temperature_sensor is not None or temperature_channel is not None
+    if temperature_requested:
+        check(type(temperature_sensor) is str and 6 <= len(temperature_sensor) <= 12
+              and HWMON_SENSOR.fullmatch(temperature_sensor)
+              and type(temperature_channel) is int and 1 <= temperature_channel <= 32,
+              "invalid requested temperature sensor or channel")
     if block_device is not None:
         check(valid_block_device(block_device), "invalid requested block device")
     if block_queue_device is not None:
@@ -324,6 +330,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                               "--channel", str(power_channel)], scope="standalone_readonly",
                         max_stdout_bytes=4096, power_health="not_assessed")
         steps.append(step)
+    if temperature_requested:
+        row = contracts.get("passive_hwmon_temperature")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 2
+                    and row.get("scope") == "explicit_sensor_channel_only" and row.get("unit") == "unknown")
+        step = {"id": "selected_hwmon_temperature", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "hwmon", "temperature", "--sensor", temperature_sensor,
+                              "--channel", str(temperature_channel)], scope="standalone_readonly",
+                        max_stdout_bytes=4096, unit="unknown", thermal_health="not_assessed")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -350,6 +366,8 @@ def main():
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
     cli.add_argument("--i2c-adapter-bus", type=int, help="preview a selected logical I2C label")
+    cli.add_argument("--temperature-sensor", help="preview one raw temperature input with --temperature-channel")
+    cli.add_argument("--temperature-channel", type=int)
     cli.add_argument("--power-sensor", help="preview one power input; use with --power-channel")
     cli.add_argument("--power-channel", type=int)
     cli.add_argument("--fan-sensor", help="preview one fan input; use with --fan-channel")
@@ -382,7 +400,8 @@ def main():
                       block_device=args.block_stats_device, voltage_sensor=args.voltage_sensor,
                       voltage_channel=args.voltage_channel, block_queue_device=args.block_queue_device,
                       fan_sensor=args.fan_sensor, fan_channel=args.fan_channel,
-                      power_sensor=args.power_sensor, power_channel=args.power_channel)
+                      power_sensor=args.power_sensor, power_channel=args.power_channel,
+                      temperature_sensor=args.temperature_sensor, temperature_channel=args.temperature_channel)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

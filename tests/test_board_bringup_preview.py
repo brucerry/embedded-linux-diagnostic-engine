@@ -42,6 +42,29 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             selected("../sda")
 
+    def test_temperature_preview_requires_unit_neutral_v2(self):
+        key = "passive_hwmon_temperature"
+        row = {"schema": 2, "scope": "explicit_sensor_channel_only", "unit": "unknown"}
+
+        def selected(sensor=None, channel=None):
+            out = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                          temperature_sensor=sensor, temperature_channel=channel)
+            self.assertEqual(out["execution"], "none")
+            self.assertNotIn("temperature", out["passive_plan"]["argv"])
+            return [x for x in out["steps"] if x["id"] == "selected_hwmon_temperature"]
+
+        self.assertEqual(selected(), [])
+        for args in (("hwmon2", None), (None, 1), ("hwmon2", 0), ("hwmon2", True), ("../../hwmon2", 1)):
+            with self.assertRaises(ValueError):
+                selected(*args)
+        for bad in ({**row, "schema": 1}, {**row, "unit": "millicelsius"}):
+            self.cap["contracts"][key] = bad
+            self.assertEqual(selected("hwmon2", 1)[0]["status"], "unsupported")
+        self.cap["contracts"][key] = row
+        step, = selected("hwmon2", 1)
+        self.assertEqual(step["argv"], ["eld-engine", "hwmon", "temperature", "--sensor", "hwmon2", "--channel", "1"])
+        self.assertEqual((step["unit"], step["thermal_health"]), ("unknown", "not_assessed"))
+
     def test_power_preview_is_independent_and_requires_microwatts(self):
         contracts = self.cap["contracts"]
         key = "passive_hwmon_power"

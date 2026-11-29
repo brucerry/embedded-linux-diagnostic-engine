@@ -303,9 +303,10 @@ def smoke_selected_block_queue(binary, directory, cap, device):
 
 
 def smoke_selected_hwmon_input(binary, directory, cap, sensor, channel, kind):
-    if kind not in ("fan", "power"):
+    if kind not in ("fan", "power", "temperature"):
         raise ValueError("unsupported hwmon input smoke")
-    expected_state = {"fan": ("rpm", "cooling_health"), "power": ("raw_value", "power_health")}
+    expected_state = {"fan": ("rpm", "cooling_health"), "power": ("raw_value", "power_health"),
+                      "temperature": ("raw_value", "thermal_health")}
     value_key, health_key = expected_state[kind]
     proposed = Path(directory) / f"not-created-by-{kind}-plan.json"
     plan = bringup_preview(cap, secrets.token_hex(16), str(proposed),
@@ -329,7 +330,9 @@ def smoke_selected_hwmon_input(binary, directory, cap, sensor, channel, kind):
             or receipt[value_key] != doc.get("raw_value")
             or receipt["device_sampled"] is not False or receipt["hardware_identity"] != "not_verified"
             or (kind == "fan" and receipt["digest_selection"] != "matched")
-            or (kind == "power" and receipt["unit"] != "microwatt")):
+            or (kind == "power" and receipt["unit"] != "microwatt")
+            or (kind == "temperature" and (receipt["unit"] != "unknown"
+                or receipt["input_schema_version"] != 2 or step.get("unit") != "unknown"))):
         raise ValueError("hwmon observation and offline receipt differ")
     wrong = command.copy()
     wrong[-3] = "2" if channel == 1 else "1"
@@ -372,7 +375,7 @@ def smoke_selected_voltage(binary, directory, cap, sensor, channel):
 
 def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None,
           voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None,
-          power_sensor=None, power_channel=None):
+          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -524,6 +527,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             smoke_selected_hwmon_input(binary, directory, cap, fan_sensor, fan_channel, "fan")
         if power_sensor is not None:
             smoke_selected_hwmon_input(binary, directory, cap, power_sensor, power_channel, "power")
+        if temperature_sensor is not None:
+            smoke_selected_hwmon_input(binary, directory, cap, temperature_sensor, temperature_channel, "temperature")
         if voltage_sensor is not None:
             smoke_selected_voltage(binary, directory, cap, voltage_sensor, voltage_channel)
     print("Engine passive evidence smoke passed (baseline, negotiated options, PCIe/EDAC plan, missing NIC/NVMe, and read windows)")
@@ -539,6 +544,8 @@ if __name__ == "__main__":
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
     parser.add_argument("--block-queue-device", help="opt in to one known block-device queue profile")
     parser.add_argument("--block-stats-device", help="opt in to one known block-device counter snapshot")
+    parser.add_argument("--temperature-sensor", help="opt in to one known raw hwmon temperature input")
+    parser.add_argument("--temperature-channel", type=int)
     parser.add_argument("--power-sensor", help="opt in to one known hwmon instantaneous power input")
     parser.add_argument("--power-channel", type=int)
     parser.add_argument("--fan-sensor", help="opt in to one known hwmon fan sensor")
@@ -552,8 +559,11 @@ if __name__ == "__main__":
         parser.error("--fan-sensor and --fan-channel must be used together")
     if (parsed.power_sensor is None) != (parsed.power_channel is None):
         parser.error("--power-sensor and --power-channel must be used together")
+    if (parsed.temperature_sensor is None) != (parsed.temperature_channel is None):
+        parser.error("--temperature-sensor and --temperature-channel must be used together")
     smoke(parsed.engine.resolve(strict=True),
           parsed.pcie_health_device, parsed.cpufreq_policy, parsed.usb_link_device,
           parsed.thermal_cooling_device, parsed.sata_link, parsed.block_stats_device,
           parsed.voltage_sensor, parsed.voltage_channel, parsed.block_queue_device,
-          parsed.fan_sensor, parsed.fan_channel, parsed.power_sensor, parsed.power_channel)
+          parsed.fan_sensor, parsed.fan_channel, parsed.power_sensor, parsed.power_channel,
+          parsed.temperature_sensor, parsed.temperature_channel)
