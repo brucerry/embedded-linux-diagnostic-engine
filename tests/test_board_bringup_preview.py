@@ -17,6 +17,33 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_voltage_preview_requires_both_selectors_and_exact_unit(self):
+        key = "passive_hwmon_voltage"
+        def selected(sensor=None, channel=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           voltage_sensor=sensor, voltage_channel=channel)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("voltage", plan["passive_plan"]["argv"])
+            return [r for r in plan["steps"] if r["id"] == "selected_hwmon_voltage"]
+
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected("hwmon0", 0)[0]["status"], "unsupported")
+        for schema, unit in ((True, "millivolt"), (1, "volt")):
+            self.cap["contracts"][key] = {"schema": schema, "unit": unit,
+                                           "scope": "explicit_sensor_channel_only"}
+            self.assertNotIn("argv", selected("hwmon0", 0)[0])
+        self.cap["contracts"][key] = {"schema": 1, "unit": "millivolt",
+                                       "scope": "explicit_sensor_channel_only"}
+        row, = selected("hwmon0", 0)
+        self.assertEqual(row["argv"], ["eld-engine", "hwmon", "voltage", "--sensor",
+                                       "hwmon0", "--channel", "0"])
+        self.assertEqual(row["rail_health"], "not_assessed")
+        self.assertEqual(row["max_stdout_bytes"], 4096)
+        for sensor, channel in (("hwmon0", None), (None, 0), ("hwmon01", 0),
+                                ("../hwmon0", 0), ("hwmon0", True), ("hwmon0", 33)):
+            with self.subTest(sensor=sensor, channel=channel), self.assertRaises(ValueError):
+                selected(sensor, channel)
+
     def test_block_counter_preview_requires_explicit_selection_and_capability(self):
         key = "passive_block_io_counters"
         def selected(device=None):

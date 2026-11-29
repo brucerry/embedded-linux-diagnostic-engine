@@ -128,6 +128,12 @@ measurement. See the [local port guide](network.md#passive-local-rdma-port).
 
 ## Selected logical I2C adapter
 
+Use `--voltage-sensor hwmon0 --voltage-channel 0` to preview a separately
+selected read-only voltage observation. The saved capabilities must advertise
+`passive_hwmon_voltage` schema 1, scope `explicit_sensor_channel_only`, and
+unit `millivolt`. The preview never dispatches the command and does not
+identify a rail or judge power health. See [voltage evidence](power.md#read-one-hwmon-voltage-channel).
+
 The preview accepts `--block-stats-device nvme0n1` only for an explicitly
 selected kernel name and a captured `passive_block_io_counters` schema 1
 capability with scope `block_layer_counters_only`. It emits the separate
