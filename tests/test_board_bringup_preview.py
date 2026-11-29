@@ -17,6 +17,27 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_thp_policy_is_opt_in_and_requires_matching_global_scope(self):
+        def step(requested=False):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             thp_policy=requested)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("thp-policy", result["passive_plan"]["argv"])
+            return [row for row in result["steps"] if row["id"] == "global_thp_policy"]
+
+        self.assertEqual(step(), [])
+        self.assertEqual(step(True)[0]["status"], "unsupported")
+        cap = {"schema": 1, "scope": "all_allocations"}
+        self.cap["contracts"]["passive_thp_policy"] = cap
+        self.assertEqual(step(True)[0]["status"], "unsupported")
+        cap["scope"] = "global_sysfs_settings_only"
+        planned, = step(True)
+        self.assertEqual(planned["argv"], ["eld-engine", "memory", "thp-policy"])
+        self.assertEqual(planned["max_stdout_bytes"], 4096)
+        self.assertEqual(planned["allocation"], "not_assessed")
+        with self.assertRaises(ValueError):
+            step(1)
+
     def test_rdma_preview_requires_both_explicit_selectors_and_compatible_contract(self):
         def step(device=None, port=None):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

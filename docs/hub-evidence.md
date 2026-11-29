@@ -126,6 +126,16 @@ python3 -B scripts/check_passive_rdma_report.py --report rdma.json \
 This is the kernel's local port view, not a throughput or Ethernet rate
 measurement. See the [local port guide](network.md#passive-local-rdma-port).
 
+## Global transparent hugepage settings
+
+The bring-up preview lists `eld-engine memory thp-policy` only on an explicit
+`--thp-policy` request and when `passive_thp_policy` advertises schema 1 and
+`global_sysfs_settings_only`. It does not execute the command. For separately
+authorized capture, require successful exit, cap stdout at 4 KiB, and verify
+the saved file against its source digest with the
+[THP checker](system.md#read-the-global-thp-policy). Do not infer allocation or
+per-process behavior from these settings.
+
 ## Selected CPU thermal throttle snapshot
 
 When `contracts.passive_cpu_thermal_throttle` advertises schema 1 and
