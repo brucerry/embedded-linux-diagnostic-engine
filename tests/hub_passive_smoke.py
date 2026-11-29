@@ -183,7 +183,35 @@ def smoke_selected_usb(binary, directory, cap, device):
     print(f"Selected passive USB link evidence correlates: {result['status']} (throughput not measured)")
 
 
-def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None):
+def smoke_selected_cooling(binary, directory, cap, device):
+    evidence = Path(directory) / "not-created-by-cooling-plan.json"
+    plan = bringup_preview(cap, secrets.token_hex(16), str(evidence), cooling_device=device)
+    step, = [row for row in plan["steps"] if row["id"] == "selected_thermal_cooling_state"]
+    if (plan["execution"] != "none" or evidence.exists() or step["status"] != "planned"
+            or step["argv"] != ["eld-engine", "thermal", "cooling", "--device", device]):
+        raise ValueError("cooling check is unsupported or differs from the selected plan")
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("cooling report exceeded the planned output size")
+    report = Path(directory) / "selected-thermal-cooling.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_thermal_cooling_evidence.py"
+    command = [sys.executable, "-B", str(checker), "--report", str(report), "--device",
+               device, "--expected-sha256", digest]
+    result = parse(invoke(*command))
+    if (result["device"] != device or result["digest_selection"] != "matched"
+            or result["cooling_health"] != "not_assessed" or result["throttling"] != "not_assessed"):
+        raise ValueError("unexpected cooling report scope")
+    bad = command.copy()
+    bad[-3] = "cooling_device1" if device == "cooling_device0" else "cooling_device0"
+    rejected = subprocess.run(bad, capture_output=True, timeout=15)
+    if rejected.returncode != 1 or rejected.stdout or b"wrong cooling report schema or device" not in rejected.stderr:
+        raise ValueError("cooling report accepted a different selected device")
+    print(f"Selected passive ordinal cooling evidence correlates: {result['status']} (physical cooling not measured)")
+
+
+def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -323,6 +351,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None)
             smoke_selected_cpufreq(binary, directory, cap, cpufreq_policy)
         if usb_device is not None:
             smoke_selected_usb(binary, directory, cap, usb_device)
+        if cooling_device is not None:
+            smoke_selected_cooling(binary, directory, cap, cooling_device)
     print("Engine passive evidence smoke passed (baseline, negotiated options, PCIe/EDAC plan, missing NIC/NVMe, and read windows)")
 
 
@@ -332,6 +362,7 @@ if __name__ == "__main__":
     parser.add_argument("--pcie-health-device", help="opt in to one known local BDF; no auto-pick")
     parser.add_argument("--cpufreq-policy", help="opt in to one known local policy; no auto-pick")
     parser.add_argument("--usb-link-device", help="opt in to one known local USB topology device")
+    parser.add_argument("--thermal-cooling-device", help="opt in to one known cooling-device state")
     parsed = parser.parse_args()
     smoke(parsed.engine.resolve(strict=True),
-          parsed.pcie_health_device, parsed.cpufreq_policy, parsed.usb_link_device)
+          parsed.pcie_health_device, parsed.cpufreq_policy, parsed.usb_link_device, parsed.thermal_cooling_device)

@@ -13,6 +13,7 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | PCIe window and counter comparison | Observer-specific increments or explicit non-comparable status. Record `counter_coverage`: exit 0 can mean comparable records with all counters unavailable. CI distinguishes that case from observed zero and covers changed boot/device/binding and counter decreases. Never induce hardware errors, reset, or rebind during passive smoke. | Separate development build; use `--sample-ms` for a passive window or two opt-in saved snapshots for offline comparison. |
 | Linux CPU, memory and I/O pressure | Preserve unavailable separately from observed zero and CPU `full` as not applicable. The offline checker refuses a series that differs from its approved count or gap. | Separate development build. Two passive samples with a 100 ms gap are enough for scope and report validation, not a performance test. See [pressure series](system.md#bounded-passive-pressure-series). |
 | Global Transparent Huge Pages settings | Compare the selected kernel labels against the command output; independently bind the saved report digest. Preserve a missing attribute separately. This does not measure allocations or set policy. | Separate optional run with `passive_thp_policy`; see [THP check](system.md#read-the-global-thp-policy). |
+| Thermal cooling state | Match the selected device and report digest; distinguish unavailable fields and ordinal current/max state. No RPM, airflow or throttling conclusion. | Separate optional development run; see [cooling-state smoke](#optional-cooling-state-smoke). |
 | CPU frequency policy | Scope and digest for the selected policy; record separate driver-reported and hardware frequencies. Unavailable hardware frequency is not zero. | Separate development build with `passive_cpufreq_policy`; see [selected CPU policy](system.md#read-one-cpu-frequency-policy). |
 | Linux powercap inventory | Exact inventory digest and selected powercap zone; preserve inaccessible, unavailable and numerical zero separately. Never raise privileges just to populate the result. | Separate development run on a host that exposes powercap; see [saved powercap inventory](power.md#read-saved-linux-powercap-inventory). |
 | USB connection speed | Keep the selected topology ID, report digest, and exact observation status. Reject a different ID or digest. Link speed is not measured throughput. | Separate optional development run; no USB endpoint traffic. See [selected USB link smoke](#optional-usb-link-smoke). |
@@ -48,6 +49,22 @@ only if the deployed Engine advertises the matching capability. It does not
 run the command or schedule a PCIe follow-up. This option is separate from
 `--network-interface` and its sampled link health window. See the
 [PCI mapping evidence contract](hub-evidence.md#selected-interface-pci-mapping).
+
+### Optional cooling-state smoke
+
+On a separately approved Linux host with a known cooling device, pass its
+canonical name explicitly:
+
+```sh
+python3 -B tests/hub_passive_smoke.py /absolute/path/to/eld-engine \
+  --thermal-cooling-device cooling_device0
+```
+
+This adds one read-only ordinal state observation to the passive development
+suite. The captured capability must match and the saved report must bind to
+the selected device and digest; the verifier must reject a different device.
+The status is reported explicitly even when unavailable. This does not
+evaluate physical cooling, change state, or replace the frozen board baseline.
 
 ### Optional USB link smoke
 
