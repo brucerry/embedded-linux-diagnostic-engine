@@ -128,6 +128,13 @@ measurement. See the [local port guide](network.md#passive-local-rdma-port).
 
 ## Selected logical I2C adapter
 
+The bring-up preview accepts `--sata-link link1` for one explicitly selected
+libata link when the captured Engine advertises `passive_sata_link_speed`
+schema 1 and scope `libata_sysfs_attributes_only`. The standalone command
+is `eld-engine storage sata-link --link link1`; the preview does not run it.
+Validate saved output with the [SATA evidence checker](storage.md#passive-sata-link-speed).
+Negotiated speed is not throughput or drive health.
+
 The bring-up preview accepts `--thermal-cooling-device cooling_device0` for
 one explicitly selected device when the Engine advertises
 `passive_thermal_cooling_state` schema 1 and scope
