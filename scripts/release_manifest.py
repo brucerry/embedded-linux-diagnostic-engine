@@ -62,9 +62,11 @@ def glibc_floor(report):
     start = re.search(r"^Version needs section\b", report, re.MULTILINE)
     if not start:
         return None
-    names = re.findall(r"\bName: GLIBC_([0-9]+(?:\.[0-9]+)+)\b", report[start.start():])
+    names = re.findall(r"\bName: GLIBC_(\S+)", report[start.start():])
     if not names:
         return None
+    require(all(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", v) for v in names),
+            "unsupported nonnumeric glibc requirement; cannot establish a direct symbol floor")
     return ".".join(str(n) for n in max(tuple(int(n) for n in v.split(".")) for v in names))
 
 

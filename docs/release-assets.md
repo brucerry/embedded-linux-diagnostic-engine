@@ -19,7 +19,9 @@ the intended Rust target and build libc, and the inspected CPU, OS target,
 linkage, interpreter, and direct library needs. The static AArch64 binary
 requires no dynamic runtime libc; the x86-64 asset needs glibc.
 `min_direct_glibc` is the highest directly referenced glibc symbol version, not
-a guarantee that all runtime libraries, drivers, or permissions are available.
+a guarantee that all runtime libraries, drivers, or permissions are available. A nonnumeric glibc
+version requirement needs separate review; the manifest tool rejects it
+rather than report a possibly incomplete floor.
 
 The verifier compares canonical bytes and recomputes the binary facts. It does
 not prove who built the assets, that the assets came from the stated commit, or

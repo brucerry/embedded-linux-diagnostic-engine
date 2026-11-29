@@ -21,6 +21,12 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(MANIFEST.glibc_floor(report), "2.34")
         self.assertIsNone(MANIFEST.glibc_floor("Name: GLIBC_3.0"))
 
+    def test_unmapped_glibc_requirements_cannot_be_silently_ignored(self):
+        report = "Version needs section '.gnu.version_r':\n  Name: GLIBC_2.34\n"
+        for tag in ("PRIVATE", "ABI_DT_RELR", "2.34-shadow"):
+            with self.subTest(tag=tag), self.assertRaisesRegex(ValueError, "nonnumeric glibc"):
+                MANIFEST.glibc_floor(report + f"  Name: GLIBC_{tag}\n")
+
     def test_canonical_ordering_and_unchanged_manifest(self):
         data = MANIFEST.canonical({"b": 2, "a": 1})
         self.assertEqual(data, b'{\n  "a": 1,\n  "b": 2\n}\n')
