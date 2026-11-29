@@ -7,6 +7,7 @@ import tempfile
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location(
     "check_hub_evidence", Path(__file__).resolve().parents[1] / "scripts/check_hub_evidence.py"
@@ -670,6 +671,22 @@ class Evidence(unittest.TestCase):
             target.write_bytes(b" " * (m.MAX_BYTES + 1))
             with self.assertRaises(ValueError):
                 m.read_bounded(target)
+
+    def test_reader_refuses_same_bytes_at_a_replaced_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "selected"
+            replacement = Path(temp) / "replacement"
+            target.write_bytes(b"{}")
+            replacement.write_bytes(b"{}")
+            real_stat = m.os.stat
+
+            def after_read(path, *, follow_symlinks):
+                replacement.replace(target)
+                return real_stat(path, follow_symlinks=follow_symlinks)
+
+            with patch.object(m.os, "stat", side_effect=after_read):
+                with self.assertRaisesRegex(ValueError, "selected path changed"):
+                    m.read_bounded(target)
 
 
 if __name__ == "__main__":

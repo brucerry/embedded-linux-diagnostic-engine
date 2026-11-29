@@ -48,6 +48,11 @@ def check_evidence_path(path):
           "expected a normalized safe absolute evidence path")
 
 
+def file_identity(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns)
+
+
 def read_bounded(path):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
@@ -56,9 +61,10 @@ def read_bounded(path):
               "expected a bounded nonempty regular file")
         data = stream.read(MAX_BYTES + 1)
         after = os.fstat(stream.fileno())
-        check(len(data) == before.st_size == after.st_size
-              and before.st_mtime_ns == after.st_mtime_ns
-              and before.st_ctime_ns == after.st_ctime_ns, "file changed while reading")
+        check(len(data) == before.st_size and file_identity(before) == file_identity(after),
+              "file changed while reading")
+        named = os.stat(path, follow_symlinks=False)
+        check(file_identity(named) == file_identity(after), "selected path changed while reading")
         return data
 
 

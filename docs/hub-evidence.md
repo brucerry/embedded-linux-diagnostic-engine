@@ -15,6 +15,10 @@ correlation. This contract does not imply Hub GUI support or a deployment grant.
    Match the token, report type and observation to the command output. Store a
    hash of the original file, an authenticated device/session association, and
    the controller receipt time independently of the device's wall clock.
+   Keep retrieved files in a controller-owned directory. The reference reader
+   rejects final-component symlinks and detectable file replacement during
+   its read; this does not authenticate the device or secure an untrusted
+   directory.
 4. Keep metric states as reported. Unavailable, invalid, inaccessible and an
    observed zero convey different information. NUMA memory sizes and pressure
    totals are decimal strings and must not round through floating point.
