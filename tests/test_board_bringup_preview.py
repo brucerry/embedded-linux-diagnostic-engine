@@ -42,6 +42,27 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             selected("../sda")
 
+    def test_hdmi_preview_explicit_selected_only(self):
+        name = "card1-HDMI-A-1"
+        key = "passive_hdmi_connector"
+
+        def selected(selector=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", hdmi_connector=selector)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("hdmi", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == "selected_hdmi_connector"]
+
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected(name)[0]["status"], "unsupported")
+        self.cap["contracts"][key] = {"schema": True, "scope": "selected_drm_attributes_only"}
+        self.assertEqual(selected(name)[0]["status"], "unsupported")
+        self.cap["contracts"][key]["schema"] = 1
+        step, = selected(name)
+        self.assertEqual(step["argv"], ["eld-engine", "hdmi", "connector", "--connector", name])
+        self.assertEqual((step["max_stdout_bytes"], step["active_timing"]), (8192, "not_assessed"))
+        with self.assertRaisesRegex(ValueError, "invalid requested HDMI"):
+            selected("../card1-HDMI-A-1")
+
     def test_pcie_locality_preview_is_explicit_and_not_a_measurement(self):
         key = "passive_pcie_locality"
         def selected(device=None):

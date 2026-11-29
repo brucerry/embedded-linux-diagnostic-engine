@@ -27,6 +27,11 @@ schema-1 JSON object to stdout and does not create Markdown or PDF files.
 Choose the connector explicitly. The result distinguishes an observed
 disconnected connector from unavailable, inaccessible, invalid or changed
 attributes. Advertised mode names are not active timing or signal proof.
+The controller's `scripts/plan_board_bringup.py --hdmi-connector NAME`
+previews this separate read-only command when the stored capabilities
+advertise schema 1 of `passive_hdmi_connector`. It does not execute it
+or include it in default qualification.
+
 On the controller, bind the saved JSON to the selected connector and an
 independently recorded digest:
 
