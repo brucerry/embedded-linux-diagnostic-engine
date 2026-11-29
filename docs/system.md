@@ -202,6 +202,16 @@ python3 -B scripts/check_hwmon_fan_evidence.py --report fan.json --sensor hwmon0
 An optional independently recorded SHA-256 binds the exact report bytes.
 This does not authenticate the device or assess cooling health.
 
+To verify the planner, Engine output, and offline receipt for one selected
+channel on a development machine, run the optional smoke:
+
+```sh
+python3 -B tests/hub_passive_smoke.py ./eld-engine --fan-sensor hwmon0 --fan-channel 1
+```
+
+An unavailable channel exercises the reporting path only; it is not a fan or
+cooling qualification. A measured zero remains a separate observation.
+
 ## Read one thermal cooling device
 
 ```sh
