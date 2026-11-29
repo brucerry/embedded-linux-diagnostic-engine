@@ -54,3 +54,11 @@ channels start at zero. The read-only JSON preserves signed millivolts
 as emitted by the driver and distinguishes an observed zero from an
 unavailable channel. It does not scale a board-specific divider, identify
 a rail, or judge power health. [Linux hwmon voltage ABI](https://docs.kernel.org/hwmon/sysfs-interface.html#voltages)
+
+To validate saved stdout without reading the device, use an independently
+recorded digest and the selected sensor and channel:
+
+```sh
+python3 -B scripts/check_hwmon_voltage_evidence.py --report voltage.json \
+  --sensor hwmon0 --channel 0 --expected-sha256 "$VOLTAGE_SHA256"
+```
