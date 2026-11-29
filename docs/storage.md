@@ -19,6 +19,17 @@ It does not read serial numbers, SMART or media-error logs, open raw devices,
 change controller state, or benchmark storage. A live controller state does
 not certify drive health.
 
+To validate the saved status on a controller machine, retain the selected
+NVMe name and independently recorded capture digest:
+
+```sh
+python3 -B scripts/check_nvme_controller_evidence.py --report nvme.json \
+  --controller nvme0 --expected-sha256 "$RECORDED_SHA256"
+```
+
+An unavailable observation can pass file validation. The kernel controller
+name is not a persistent physical identity or a SMART result.
+
 ## Decode a previously captured SMART log
 
 `eld-engine storage nvme-smart-decode < captured-smart-log.bin` reads exactly
