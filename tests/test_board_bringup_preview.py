@@ -17,6 +17,30 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_block_counter_preview_requires_explicit_selection_and_capability(self):
+        key = "passive_block_io_counters"
+        def selected(device=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", block_device=device)
+            self.assertEqual(plan["execution"], "none")
+            self.assertEqual(plan["hardware_availability"], "not_checked")
+            self.assertNotIn("block-stats", plan["passive_plan"]["argv"])
+            return [row for row in plan["steps"] if row["id"] == "selected_block_io_counters"]
+
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected("nvme0n1")[0]["status"], "unsupported")
+        for schema, scope in ((True, "block_layer_counters_only"), (1, "throughput")):
+            self.cap["contracts"][key] = {"schema": schema, "scope": scope}
+            self.assertNotIn("argv", selected("nvme0n1")[0])
+        self.cap["contracts"][key] = {"schema": 1, "scope": "block_layer_counters_only"}
+        row, = selected("nvme0n1")
+        self.assertEqual(row["argv"], ["eld-engine", "storage", "block-stats", "--device", "nvme0n1"])
+        self.assertEqual(row["max_stdout_bytes"], 4096)
+        self.assertEqual(row["throughput"], "not_assessed")
+        self.assertEqual(row["device_continuity"], "not_assessed")
+        for bad in (True, "/dev/sda", "../sda", "-a", "a" * 33):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                selected(bad)
+
     def test_sata_preview_is_explicit_and_selects_readonly_command(self):
         key = "passive_sata_link_speed"
         def selected(link=None):

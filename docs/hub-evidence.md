@@ -128,6 +128,14 @@ measurement. See the [local port guide](network.md#passive-local-rdma-port).
 
 ## Selected logical I2C adapter
 
+The preview accepts `--block-stats-device nvme0n1` only for an explicitly
+selected kernel name and a captured `passive_block_io_counters` schema 1
+capability with scope `block_layer_counters_only`. It emits the separate
+read-only command `eld-engine storage block-stats --device nvme0n1`
+without running it. A saved digest verifies the selected report, not drive
+identity or continuity across captures. This is one snapshot, not measured
+throughput. See [block I/O counters](storage.md#passive-block-io-counters).
+
 The bring-up preview accepts `--sata-link link1` for one explicitly selected
 libata link when the captured Engine advertises `passive_sata_link_speed`
 schema 1 and scope `libata_sysfs_attributes_only`. The standalone command
