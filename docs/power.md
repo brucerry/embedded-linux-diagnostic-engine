@@ -42,3 +42,15 @@ Choose the actual zone and use a separately recorded inventory digest.
 A missing or truncated observation is not proof that the device lacks the
 zone. The checker does not sum parent and child readings, calculate watts
 from energy, infer power health, or read or change hardware settings.
+
+## Read one hwmon voltage channel
+
+```sh
+eld-engine hwmon voltage --sensor hwmon0 --channel 0
+```
+
+Choose a sensor and channel identified by the board or driver. Voltage
+channels start at zero. The read-only JSON preserves signed millivolts
+as emitted by the driver and distinguishes an observed zero from an
+unavailable channel. It does not scale a board-specific divider, identify
+a rail, or judge power health. [Linux hwmon voltage ABI](https://docs.kernel.org/hwmon/sysfs-interface.html#voltages)

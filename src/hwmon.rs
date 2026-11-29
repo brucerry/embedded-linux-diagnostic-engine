@@ -1,4 +1,4 @@
-//! Read one explicitly selected hwmon temperature, fan-speed, or power attribute.
+//! Read one explicitly selected hwmon temperature, fan-speed, power, or voltage attribute.
 use crate::pcie_health::json_string;
 use crate::sysfs::{attribute_status, bounded_text};
 use std::{fs, os::unix::fs::MetadataExt, path::Path};
@@ -18,6 +18,7 @@ pub(crate) enum Reading {
     Temperature,
     Fan,
     Power,
+    Voltage,
 }
 
 fn report(
@@ -27,8 +28,15 @@ fn report(
     channel: u64,
     reading: Reading,
 ) -> Result<String, String> {
-    if !valid_sensor(sensor) || !(1..=32).contains(&channel) {
-        return Err("expected an explicit hwmon index and channel 1–32".to_owned());
+    let minimum = if matches!(reading, Reading::Voltage) {
+        0
+    } else {
+        1
+    };
+    if !valid_sensor(sensor) || !(minimum..=32).contains(&channel) {
+        return Err(format!(
+            "expected an explicit hwmon index and channel {minimum}–32"
+        ));
     }
     let entry = index.join(sensor);
     let identify = || {
@@ -47,6 +55,7 @@ fn report(
         Reading::Temperature => (2, "hwmon_temperature", "temp", "unknown"),
         Reading::Fan => (1, "hwmon_fan", "fan", "rpm"),
         Reading::Power => (1, "hwmon_power", "power", "microwatt"),
+        Reading::Voltage => (1, "hwmon_voltage", "in", "millivolt"),
     };
     let base = |status| {
         format!(
@@ -59,7 +68,9 @@ fn report(
     };
     let value = bounded_text(&initial.0.join(format!("{attr}{channel}_input"))).and_then(|raw| {
         let canonical = match reading {
-            Reading::Temperature | Reading::Power => raw.parse::<i64>().map(|v| v.to_string()),
+            Reading::Temperature | Reading::Power | Reading::Voltage => {
+                raw.parse::<i64>().map(|v| v.to_string())
+            }
             Reading::Fan => raw.parse::<u64>().map(|v| v.to_string()),
         }
         .map_err(|_| "invalid")?;
@@ -94,6 +105,28 @@ pub(crate) fn run(sensor: &str, channel: u64, reading: Reading) -> Result<(), St
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn voltage_accepts_channel_zero_and_preserves_signed_millivolts() {
+        let root = std::env::temp_dir().join(format!("eld-hwmon-voltage-{}", std::process::id()));
+        let index = root.join("class/hwmon");
+        let devices = root.join("devices");
+        let sensor = devices.join("hwmon0");
+        fs::create_dir_all(&index).unwrap();
+        fs::create_dir_all(&sensor).unwrap();
+        symlink(&sensor, index.join("hwmon0")).unwrap();
+        let path = sensor.join("in0_input");
+        let observe = || report(&index, &devices, "hwmon0", 0, Reading::Voltage).unwrap();
+        fs::write(&path, "-12000\n").unwrap();
+        assert!(observe().contains(r#""raw_value":"-12000","unit":"millivolt""#));
+        fs::write(&path, "0\n").unwrap();
+        assert!(observe().contains(r#""raw_value":"0","unit":"millivolt""#));
+        assert!(report(&index, &devices, "hwmon0", 0, Reading::Fan).is_err());
+        assert!(report(&index, &devices, "hwmon0", 33, Reading::Voltage).is_err());
+        fs::remove_file(&path).unwrap();
+        assert!(observe().contains(r#""status":"unavailable""#));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn selected_channel_keeps_zero_and_refuses_aliases_and_invalid_values() {
