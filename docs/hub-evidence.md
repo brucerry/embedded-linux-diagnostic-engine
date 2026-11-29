@@ -108,10 +108,16 @@ python3 -B scripts/summarize_network_topology.py --interface eth0 \
     --pci-device nic-pci.json --pci-sha256 "$NIC_PCI_SHA256"
 ```
 
-This is a label-based summary for display, not proof that both captures came
+Add `--binding driver.json --binding-sha256 "$DRIVER_SHA256"` to include a
+separately captured `eld-engine network driver --interface eth0` report.
+The checker refuses a different interface or digest and emits no partial
+summary. When the optional report is not supplied, the driver field is absent;
+an accepted report with `no_backing_device` is a distinct observation.
+
+This is a label-based summary for display, not proof that the captures came
 from the same device, boot, or instant. Keep authenticated target and capture
 timing outside this summary. It preserves each report's status and does not
-infer link health, throughput, or physical queue capacity.
+infer link health, firmware, throughput, or physical queue capacity.
 
 ## Selected local RDMA port
 
