@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from plan_engine_asset import ASSETS, LOADER, asset_preview, staging_preview, verify_selected_release
+from plan_engine_asset import ASSETS, LOADER, asset_preview, staging_preview, verify_selected_binary, verify_selected_release
 
 
 def fixture():
@@ -35,6 +35,24 @@ class AssetPreview(unittest.TestCase):
         self.assertEqual(result["provenance"], "not_verified")
         self.assertEqual(result["deployment"], "not_authorized")
         self.assertEqual(result["qualification"], "not_declared")
+
+    def test_local_payload_matches_bytes_only_and_rejects_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "eld-engine-linux-aarch64-musl"
+            other = Path(tmp) / "target-data"
+            raw = b"inert diagnostic input"
+            a = {"file": p.name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+            p.write_bytes(raw)
+            r = verify_selected_binary(p, a)
+            self.assertEqual((r["status"], r["execution"], r["deployment"]),
+                             ("matches_selected_bytes", "none", "not_authorized"))
+            p.write_bytes(raw[:-1] + b"x")
+            with self.assertRaises(ValueError):
+                verify_selected_binary(p, a)
+            p.rename(other)
+            p.symlink_to(other)
+            with self.assertRaises(OSError):
+                verify_selected_binary(p, a)
 
     def test_independent_release_identity_rejects_stale_and_wrong_commit(self):
         data = fixture()

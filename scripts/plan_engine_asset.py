@@ -2,10 +2,12 @@
 import argparse
 import hashlib
 import json
+import os
+from pathlib import Path
 import re
 
 from check_hub_evidence import check, parse, read_bounded
-from release_manifest import MAX_ASSET, MAX_MANIFEST, TARGETS
+from release_manifest import MAX_ASSET, MAX_MANIFEST, TARGETS, identity, open_regular
 
 ASSETS = {arch: (name, triple, libc) for name, arch, triple, libc, _ in TARGETS}
 LOADER = "/lib64/ld-linux-x86-64.so.2"
@@ -131,12 +133,33 @@ def verify_selected_release(manifest, expected_version, expected_commit):
           "manifest differs from selected release version or source commit")
 
 
+def verify_selected_binary(path, asset):
+    """Match selected local bytes without executing, staging, or granting provenance."""
+    check(asset is not None, "no compatible metadata candidate for local binary")
+    path = Path(path)
+    check(path.name == asset["file"], "local binary name differs from selected asset")
+    stream, before = open_regular(path, MAX_ASSET)
+    with stream:
+        check(before.st_size == asset["bytes"], "local binary length differs from selected asset")
+        sha, n = hashlib.sha256(), 0
+        while data := stream.read(1024 * 1024):
+            n += len(data)
+            check(n <= before.st_size, "local binary grew while reading")
+            sha.update(data)
+        check(n == before.st_size and identity(before) == identity(os.fstat(stream.fileno()))
+              == identity(path.lstat()), "local binary changed while reading")
+        check(sha.hexdigest() == asset["sha256"], "local binary digest differs from selected asset")
+    return {"status": "matches_selected_bytes", "bytes": n, "sha256": sha.hexdigest(),
+            "execution": "none", "provenance": "not_verified", "deployment": "not_authorized"}
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--manifest", required=True)
     cli.add_argument("--manifest-sha256", help="independently selected manifest SHA-256")
     cli.add_argument("--expected-version", help="independently selected release tag, paired with commit")
     cli.add_argument("--expected-source-commit", help="independently selected exact 40-digit commit")
+    cli.add_argument("--asset-file", help="optionally read and verify the exact local candidate bytes")
     cli.add_argument("--target-os", required=True)
     cli.add_argument("--target-arch", required=True)
     cli.add_argument("--glibc")
@@ -149,6 +172,8 @@ def main():
         cli.error("--expected-version and --expected-source-commit must be used together")
     if args.expected_source_commit and args.manifest_sha256 is None:
         cli.error("release selection requires --manifest-sha256")
+    if args.asset_file is not None and args.expected_source_commit is None:
+        cli.error("--asset-file requires an independently selected release, source, and manifest digest")
     if args.staging_facts_sha256 is not None and args.staging_facts is None:
         cli.error("--staging-facts-sha256 requires --staging-facts")
     try:
@@ -159,6 +184,8 @@ def main():
         result = asset_preview(manifest, args.target_os, args.target_arch,
                                args.glibc, args.loader, args.library)
         result["manifest"] = selection
+        if args.asset_file is not None:
+            result["asset_payload"] = verify_selected_binary(args.asset_file, result["asset"])
         if args.staging_facts:
             facts, selection = selected_input(read_bounded(args.staging_facts),
                                               args.staging_facts_sha256, 4096,
