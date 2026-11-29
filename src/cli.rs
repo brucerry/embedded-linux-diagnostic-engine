@@ -354,6 +354,7 @@ fn help() {
   eld-engine cpu [--duration-ms MS]
   eld-engine ram [--duration-ms MS] [--buffer-kib KIB]
   eld-engine ram edac --controller mc0 [--sample-ms MS | --location DIMM_OR_RANK]
+  eld-engine storage block-queue --device nvme0n1
   eld-engine storage block-stats --device nvme0n1
   eld-engine storage sata-link --link link1
   eld-engine storage nvme-health --controller nvme0
@@ -536,6 +537,7 @@ fn capabilities() -> String {
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
+            r#""passive_block_queue_profile":{{"schema":1,"scope":"selected_queue_attributes_only"}},"#,
             r#""passive_block_io_counters":{{"schema":1,"scope":"block_layer_counters_only"}},"#,
             r#""passive_sata_link_speed":{{"schema":1,"scope":"libata_sysfs_attributes_only"}},"#,
             r#""passive_usb_device_link":{{"schema":1,"scope":"kernel_reported_speed_only"}},"#,
@@ -864,6 +866,10 @@ pub(crate) fn run() -> Result<(), String> {
             );
         }
         "ram" => (RAM_OPTIONS, Subject::Ram),
+        "storage" if args.first().map_or(false, |role| role == "block-queue") => {
+            let options = Options::parse("storage block-queue", &args[1..], &[("--device", Kind::Text)])?;
+            return crate::block_stats::run_profile(options.text("--device")?);
+        }
         "storage" if args.first().map_or(false, |role| role == "block-stats") => {
             let options = Options::parse(
                 "storage block-stats",

@@ -144,3 +144,17 @@ independently recorded digest and the selected device:
 python3 -B scripts/check_block_stats_evidence.py --report block-stats.json \
   --device nvme0n1 --expected-sha256 "$BLOCK_STATS_SHA256"
 ```
+
+## Passive block queue profile
+
+```sh
+eld-engine storage block-queue --device nvme0n1
+```
+
+Reads selected queue geometry and rotational flag from Linux sysfs without
+opening the drive. Logical and physical block sizes and minimum/optimal I/O
+sizes are separate byte measurements. A zero I/O-size hint is unavailable,
+not a zero-byte transfer size. The reported rotational flag can be
+configured and is not proof of media type. Use it alongside, not in place
+of, the [kernel counter snapshot](#passive-block-io-counters).
+[Linux block queue ABI](https://docs.kernel.org/block/queue-sysfs.html)
