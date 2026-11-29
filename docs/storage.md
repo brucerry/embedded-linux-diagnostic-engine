@@ -136,3 +136,11 @@ so saved JSON can preserve large values; sector counts use 512-byte units
 regardless of drive block size. Older 11- and 15-field layouts omit newer
 counters instead of reporting zero. These are not a workload, observed
 throughput, or disk-health result. [Linux block statistics](https://docs.kernel.org/block/stat.html)
+
+To validate a captured snapshot without reading a device, compare it with an
+independently recorded digest and the selected device:
+
+```sh
+python3 -B scripts/check_block_stats_evidence.py --report block-stats.json \
+  --device nvme0n1 --expected-sha256 "$BLOCK_STATS_SHA256"
+```
