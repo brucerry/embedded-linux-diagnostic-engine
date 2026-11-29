@@ -62,3 +62,18 @@ zero, and signed observations exactly as reported and keeps missing or
 unsupported values separate. It does not infer load direction, sensor
 identity, freshness, supply health, or energy use, and never contacts the
 BMC. Verification used synthetic captures only.
+
+## Saved power-supply metrics
+
+If the saved JSON is a
+[Redfish PowerSupplyMetrics resource](https://redfish.dmtf.org/schemas/v1/PowerSupplyMetrics.v1_2_0.json)
+rather than a Sensor, read its input and output watt excerpts separately:
+
+```sh
+python3 -B scripts/check_redfish_psu_metrics.py --capture psu-metrics.json \
+  --metrics-id metrics --expected-sha256 "$CAPTURE_SHA256"
+```
+
+Select the expected resource ID and the previously recorded capture digest.
+This does not follow sensor links, assume simultaneous measurements, compute
+efficiency, or authenticate the physical supply.
