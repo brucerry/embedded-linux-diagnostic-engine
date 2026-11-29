@@ -100,6 +100,31 @@ class AssetPreview(unittest.TestCase):
                 staging_preview(asset, {**ready, **patch})
 
 class AssetPreviewCli(unittest.TestCase):
+    def test_release_identity_checks_cli_fail_closed_before_selection(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "manifest.json"
+            raw = json.dumps(fixture()).encode()
+            path.write_bytes(raw)
+            digest = hashlib.sha256(raw).hexdigest()
+            script = Path(__file__).resolve().parents[1] / "scripts" / "plan_engine_asset.py"
+            base = [sys.executable, "-B", str(script), "--manifest", str(path),
+                    "--target-os", "linux", "--target-arch", "aarch64"]
+            pin = ["--manifest-sha256", digest]
+            identity = ["--expected-version", "v0.3.0", "--expected-source-commit", "f"*40]
+            good = subprocess.run([*base, *pin, *identity], capture_output=True, text=True)
+            self.assertEqual(good.returncode, 0, good.stderr)
+            result = json.loads(good.stdout)
+            self.assertEqual(result["manifest"]["release_selection"], "matched")
+            self.assertEqual(result["status"], "metadata_candidate")
+            self.assertEqual(result["deployment"], "not_authorized")
+            for args in (identity, [*pin, *identity[:2]], [*pin, *identity[:3], "a"*40],
+                         [*pin, "--expected-version", "v0.2.1", *identity[2:]],
+                         ["--manifest-sha256", "0"*64, *identity]):
+                with self.subTest(args=args):
+                    bad = subprocess.run([*base, *args], capture_output=True, text=True)
+                    self.assertNotEqual(bad.returncode, 0)
+                    self.assertEqual(bad.stdout, "")
+
     def test_staged_facts_and_manifest_bound_as_separate_cli_inputs(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

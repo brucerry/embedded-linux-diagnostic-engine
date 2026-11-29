@@ -65,6 +65,14 @@ python3 scripts/plan_engine_asset.py --manifest eld-engine-release-manifest.json
   --target-os linux --target-arch aarch64
 ```
 
+If the controller selected a particular release, supply both
+`--expected-version "$RELEASE_TAG"` and
+`--expected-source-commit "$SOURCE_COMMIT"`, along with the independently
+selected `--manifest-sha256`. A stale manifest or a different commit is
+rejected even when its schema is valid. A match is metadata consistency,
+not release provenance, board qualification, or authorization to deploy.
+
+
 An x86-64 comparison also requires the observed `--glibc`, `--loader`, and
 a repeated `--library` for each confirmed direct dependency. The preview
 does not discover the device or check the binary contents, release origin,
