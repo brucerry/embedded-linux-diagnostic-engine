@@ -105,17 +105,21 @@ def staging_preview(asset, facts):
     return "observed_staging_requirements_met"
 
 
-def selected_manifest(raw, expected_sha256=None):
-    check(type(raw) is bytes and 0 < len(raw) <= MAX_MANIFEST, "invalid manifest byte size")
+def selected_input(raw, expected_sha256, maximum, label):
+    check(type(raw) is bytes and 0 < len(raw) <= maximum, f"invalid {label} byte size")
     digest = hashlib.sha256(raw).hexdigest()
     if expected_sha256 is not None:
         check(type(expected_sha256) is str and re.fullmatch(r"[0-9a-f]{64}", expected_sha256),
-              "expected lowercase manifest SHA-256")
-        check(digest == expected_sha256, "manifest differs from selected SHA-256")
+              f"expected lowercase {label} SHA-256")
+        check(digest == expected_sha256, f"{label} differs from selected SHA-256")
     return parse(raw), {
         "sha256": digest,
         "digest_selection": "matched" if expected_sha256 is not None else "unbound",
     }
+
+
+def selected_manifest(raw, expected_sha256=None):
+    return selected_input(raw, expected_sha256, MAX_MANIFEST, "manifest")
 
 
 def main():
@@ -128,16 +132,21 @@ def main():
     cli.add_argument("--loader")
     cli.add_argument("--library", action="append", default=[])
     cli.add_argument("--staging-facts", help="optional JSON observations for the selected staging directory")
+    cli.add_argument("--staging-facts-sha256", help="independently selected staging observation SHA-256")
     args = cli.parse_args()
+    if args.staging_facts_sha256 is not None and args.staging_facts is None:
+        cli.error("--staging-facts-sha256 requires --staging-facts")
     try:
         manifest, selection = selected_manifest(read_bounded(args.manifest), args.manifest_sha256)
         result = asset_preview(manifest, args.target_os, args.target_arch,
                                args.glibc, args.loader, args.library)
         result["manifest"] = selection
         if args.staging_facts:
-            raw = read_bounded(args.staging_facts)
-            check(len(raw) <= 4096, "staging observations exceed byte limit")
-            result["staging_status"] = staging_preview(result["asset"], parse(raw))
+            facts, selection = selected_input(read_bounded(args.staging_facts),
+                                              args.staging_facts_sha256, 4096,
+                                              "staging observations")
+            result["staging_status"] = staging_preview(result["asset"], facts)
+            result["staging_facts"] = selection
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"invalid asset metadata: {exc}\n")
     print(json.dumps(result, sort_keys=True))

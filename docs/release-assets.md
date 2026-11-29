@@ -79,6 +79,11 @@ release origin and does not authorize deployment.
 Optionally, provide `--staging-facts path/to/observations.json` to evaluate
 facts collected separately for the **actual selected staging directory**:
 
+Supply `--staging-facts-sha256 "$EXPECTED_STAGING_SHA256"` to bind those
+observations separately from the manifest. A matching digest does not
+authenticate the machine or prove that the directory has not changed.
+
+
 ```json
 {"private": true, "writable": true, "mount_executable": true, "available_bytes": 16777216}
 ```
