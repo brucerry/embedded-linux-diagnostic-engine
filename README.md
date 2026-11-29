@@ -59,6 +59,7 @@ These commands do not generate test traffic or write to the selected device.
 | [Saved NIC driver information](docs/network.md#offline-driver-and-firmware-labels) | `eld-engine network driver-info-decode < captured-driver-info.bin` | Driver and optional firmware labels from a saved capture only |
 | [RDMA port](docs/network.md#passive-local-rdma-port) | `eld-engine fabric rdma-port --device mlx5_0 --port 1` | Selected local port state and kernel-reported rate, not measured throughput |
 | [NVMe controller](docs/storage.md#passive-nvme-controller-status) | `eld-engine storage nvme-health --controller nvme0` | Controller state, transport, model, and firmware; not a live SMART read |
+| [Block I/O counters](docs/storage.md#passive-block-io-counters) | `eld-engine storage block-stats --device nvme0n1` | Kernel statistics for one selected block device; no I/O workload |
 | [SATA link](docs/storage.md#passive-sata-link-speed) | `eld-engine storage sata-link --link link1` | Negotiated speed and driver/hardware limits when Linux exposes them; not disk throughput |
 | [eMMC](docs/storage.md#passive-mmc-wear-observations) | `eld-engine storage mmc-health --card mmc0:0001` | Cached wear indicators when the driver exposes them; not SD card support |
 | [HDMI output](docs/display.md#hdmi-connector-observations-and-capture-delivery) | `eld-engine hdmi status --connector card0-HDMI-A-1` | Connection and advertised modes, not active signal timing |

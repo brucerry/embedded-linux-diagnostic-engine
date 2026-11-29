@@ -123,3 +123,16 @@ python3 -B scripts/check_sata_link_evidence.py --report sata-link.json \
 A valid negotiated rate with both limits unavailable is a valid observation.
 Linux can print `<unknown>` for a limit that it cannot express as a supported
 SATA speed. The report does not infer a cause, a zero limit, or a drive fault.
+
+## Passive block I/O counters
+
+```sh
+eld-engine storage block-stats --device nvme0n1
+```
+
+Choose a device name in `/sys/block`. This reads one kernel-maintained
+counter snapshot without opening the block device. Counts are decimal strings
+so saved JSON can preserve large values; sector counts use 512-byte units
+regardless of drive block size. Older 11- and 15-field layouts omit newer
+counters instead of reporting zero. These are not a workload, observed
+throughput, or disk-health result. [Linux block statistics](https://docs.kernel.org/block/stat.html)

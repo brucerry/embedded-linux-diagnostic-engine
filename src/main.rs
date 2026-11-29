@@ -5,6 +5,7 @@ macro_rules! report_line {
 mod accelerator;
 mod accelerator_interfaces;
 mod accelerator_telemetry;
+mod block_stats;
 mod camera;
 mod can;
 mod cli;
