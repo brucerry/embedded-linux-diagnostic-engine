@@ -40,6 +40,19 @@ class CorrelationTest(unittest.TestCase):
         self.inventory.update(status="partial", unresolved_entries=1)
         self.assertEqual(self.run_check()["relationship"], "insufficient_scan_coverage")
 
+    def test_withheld_parent_is_not_negative_evidence(self):
+        row = self.interfaces["drm_render"]["registrations"][0]
+        row["pci_function"] = None
+        for status in ("unavailable", "inaccessible", "invalid", "changed"):
+            with self.subTest(status=status):
+                row["parent_status"] = status
+                result = self.run_check()
+                self.assertEqual(result["registration_scan_status"]["drm_render"], "observed")
+                self.assertEqual(result["relationship"], "insufficient_scan_coverage")
+        self.interfaces["compute_accel"]["registrations"] = [
+            dict(name="accel0", parent_status="observed", pci_function=self.bdf)]
+        self.assertEqual(self.run_check()["relationship"], "address_listed_in_both")
+
     def test_duplicate_inventory_refused(self):
         self.inventory["candidates"] *= 2
         with self.assertRaises(ValueError):

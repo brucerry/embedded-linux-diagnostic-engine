@@ -55,7 +55,10 @@ def correlate(inventory, inventory_sha, interfaces, interfaces_sha, bdf, nvidia=
     count = sum(map(len, matched.values()))
     if selected_class and count:
         relation = "address_listed_in_both"
-    elif status == "observed" and all(coverage[k]["status"] == "observed" for k in matched):
+    elif (status == "observed"
+          and all(coverage[k]["status"] == "observed" for k in matched)
+          and all(entry["parent_status"] == "observed"
+                  for k in matched for entry in raw[k]["registrations"])):
         relation = "not_listed_in_both"
     else:
         relation = "insufficient_scan_coverage"
