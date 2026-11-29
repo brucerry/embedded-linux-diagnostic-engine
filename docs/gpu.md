@@ -235,4 +235,6 @@ python3 -B scripts/correlate_accelerator_pci.py \
 A match means the same address was listed in both reports, not that the scans
 were simultaneous or that the GPU is healthy. A missing match with partial
 or withheld scan coverage is inconclusive. Integrated accelerators can
-register a Linux interface without a PCI address.
+register a Linux interface without a PCI address. A PCI-shaped parent whose
+registry entry is missing or points elsewhere is not a confirmed non-PCI
+parent; the capture marks that relationship unavailable or invalid.

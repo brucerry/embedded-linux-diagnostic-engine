@@ -65,36 +65,40 @@ fn registration(
     }
     let parent_at = first.0.join("device");
     let parent = link(&parent_at, devices);
-    let relation = if let Ok(parent) = &parent {
-        parent
+    let relation = |parent: &(PathBuf, u64, u64)| -> Result<Option<String>, &'static str> {
+        let id = parent
             .0
             .file_name()
             .and_then(|v| v.to_str())
-            .and_then(|v| pcie::bdf(v).ok().filter(|id| id == v))
-            .filter(|id| {
-                inventory::pci_entry(pci, devices, id)
-                    .ok()
-                    .flatten()
-                    .as_ref()
-                    == Some(parent)
-            })
-    } else {
-        None
+            .and_then(|v| pcie::bdf(v).ok().filter(|id| id == v));
+        match id {
+            None => Ok(None),
+            Some(id) => match inventory::pci_entry(pci, devices, &id)? {
+                Some(entry) if &entry == parent => Ok(Some(id)),
+                Some(_) => Err("invalid"),
+                None => Err("unavailable"),
+            },
+        }
     };
+    let pci_before = parent.as_ref().map_err(|status| *status).and_then(relation);
     if link(&at, devices)? != first {
         return Err("changed");
     }
-    let parent_status = if link(&parent_at, devices) != parent {
-        "changed"
+    let parent_again = link(&parent_at, devices);
+    let pci_again = parent_again
+        .as_ref()
+        .map_err(|status| *status)
+        .and_then(relation);
+    let (parent_status, bdf) = if parent_again != parent || pci_again != pci_before {
+        ("changed", "null".to_owned())
     } else {
-        parent
-            .as_ref()
-            .map_or_else(|status| *status, |_| "observed")
-    };
-    let bdf = if parent_status == "observed" {
-        relation.map_or_else(|| "null".to_owned(), |v| format!(r#""{v}""#))
-    } else {
-        "null".to_owned()
+        match pci_before {
+            Ok(value) => (
+                "observed",
+                value.map_or_else(|| "null".to_owned(), |v| format!(r#""{v}""#)),
+            ),
+            Err(status) => (status, "null".to_owned()),
+        }
     };
     Ok(format!(
         r#"{{"name":"{name}","parent_status":"{parent_status}","pci_function":{bdf}}}"#
@@ -220,10 +224,14 @@ mod tests {
             r#""name":"renderD128","parent_status":"observed","pci_function":"0000:00:02.0""#
         ));
         assert!(observed
-            .contains(r#""name":"renderD129","parent_status":"observed","pci_function":null"#));
+            .contains(r#""name":"renderD129","parent_status":"invalid","pci_function":null"#));
         assert!(
             observed.contains(r#""name":"accel0","parent_status":"observed","pci_function":null"#)
         );
+        fs::remove_file(pci.join("0000:00:02.0")).unwrap();
+        let missing_pci = render(&class_drm, &class_accel, &devices, &pci);
+        assert!(missing_pci
+            .contains(r#""name":"renderD128","parent_status":"unavailable","pci_function":null"#));
         assert!(!observed.contains("renderD130"));
         assert!(observed.contains(
             r#""drm_render":{"status":"partial","scan_capped":false,"unresolved_entries":1"#
