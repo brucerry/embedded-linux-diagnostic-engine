@@ -40,6 +40,7 @@ These commands do not generate test traffic or write to the selected device.
 | [Linux powercap](docs/power.md#read-saved-linux-powercap-inventory) | `eld-engine inventory` | Kernel-reported zone counters and optional power readings; not a health verdict |
 | [Board, CPU, memory, thermal](docs/system.md#read-host-resource-inventory) | `eld-engine inventory` | Board and kernel metadata, resources, and available thermal and error counters |
 | [hwmon temperature](docs/system.md#read-one-hwmon-temperature-channel) | `eld-engine hwmon temperature --sensor hwmon0 --channel 1` | One selected raw temperature-channel reading, without assuming units |
+| [hwmon instantaneous power](docs/power.md#read-one-hwmon-power-channel) | `eld-engine hwmon power --sensor hwmon0 --channel 1` | Kernel-reported microwatts from one selected channel |
 | [hwmon fan speed](docs/system.md#read-one-hwmon-fan-channel) | `eld-engine hwmon fan --sensor hwmon0 --channel 1` | RPM from one selected tachometer channel |
 | [Thermal cooling state](docs/system.md#read-one-thermal-cooling-device) | `eld-engine thermal cooling --device cooling_device0` | Current and maximum cooling state on one selected device |
 | [CPU thermal throttle events](docs/system.md#read-cpu-thermal-throttle-events) | `eld-engine thermal throttle --cpu 0` | Selected logical CPU’s core and package event counters where exposed |

@@ -11,6 +11,23 @@ power, set current limits, or contact a raw I2C device. Missing metrics
 remain unavailable, not zero.
 [Kernel driver ABI](https://docs.kernel.org/hwmon/ina3221.html)
 
+## Read one hwmon power channel
+
+`eld-engine hwmon power --sensor hwmon0 --channel 1` reads only the selected
+`power1_input` attribute. Select the actual sensor and channel using the board
+or driver documentation. The reading is a signed decimal string in
+microwatts. Missing input is not zero, and the tool does not substitute a
+power average, calculate whole-board draw, or change any controls. Driver
+reads may still access the selected hardware.
+
+```sh
+python3 -B scripts/check_hwmon_power_evidence.py --report power.json \
+  --sensor hwmon0 --channel 1 --expected-sha256 "$RECORDED_STDOUT_SHA256"
+```
+
+The verifier checks source bytes against the selected digest, sensor and
+channel, not hardware identity. [Linux hwmon power ABI](https://docs.kernel.org/hwmon/sysfs-interface.html#power)
+
 ## Read saved Linux powercap inventory
 
 `eld-engine inventory` may include powercap energy counters and power
