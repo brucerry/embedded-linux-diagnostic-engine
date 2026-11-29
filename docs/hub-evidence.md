@@ -374,6 +374,8 @@ The preview refuses absent capability; with `--plan` the verifier also matches
 each expected BDF and ID pair in order. Other board profiles remain outside
 this reference plan.
 
+### Summarize independent saved runs
+
 For a small offline interoperability demo, `scripts/summarize_hub_evidence.py`
 groups up to eight previously retrieved, correlated report pairs by
 caller-selected host labels. It does not discover devices or authenticate
@@ -381,6 +383,19 @@ those labels. It counts named PCIe expectation states per host only. The
 same BDF on two hosts is not the same device. A report with no expectation
 rows is not a pass. Keep each original report and its digest; do not use a
 demo summary to trigger remediation.
+
+On a controller where both stdout and evidence were retrieved separately:
+
+```sh
+python3 -B scripts/summarize_hub_evidence.py \
+    --run target-a "$RUN_A" a.evidence.json a.stdout.json \
+    --run target-b "$RUN_B" b.evidence.json b.stdout.json
+```
+
+Use a distinct run ID for each invocation. Keep the labels and run IDs in the
+controller's records, not inferred from the report filenames. A swapped
+stdout or reused run ID is rejected rather than silently attributed to
+another target. The summary's `source_identity` remains `not_verified`.
 
 The `pressure_series` capability supports a short passive comparison window.
 Use `--include-system-health --pressure-series-samples N --pressure-series-gap-ms MS`
