@@ -42,6 +42,32 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             selected("../sda")
 
+    def test_power_preview_is_independent_and_requires_microwatts(self):
+        contracts = self.cap["contracts"]
+        key = "passive_hwmon_power"
+        row = {"schema": 1, "scope": "explicit_sensor_channel_only", "unit": "microwatt"}
+
+        def selected(**selection):
+            r = preview(self.cap, self.run_id, "/tmp/new-run/result.json", **selection)
+            self.assertEqual(r["execution"], "none")
+            self.assertNotIn("power", r["passive_plan"]["argv"])
+            return [x for x in r["steps"] if x["id"] == "selected_hwmon_power"]
+
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected(fan_sensor="hwmon0", fan_channel=1), [])
+        args = {"power_sensor": "hwmon0", "power_channel": 1}
+        self.assertEqual(selected(**args)[0]["status"], "unsupported")
+        contracts[key] = {**row, "unit": "watt"}
+        self.assertEqual(selected(**args)[0]["status"], "unsupported")
+        contracts[key] = row
+        step, = selected(**args)
+        self.assertEqual(step["argv"], ["eld-engine", "hwmon", "power", "--sensor", "hwmon0", "--channel", "1"])
+        self.assertEqual((step["max_stdout_bytes"], step["power_health"]), (4096, "not_assessed"))
+        for invalid in (dict(power_sensor="hwmon0"), {**args, "power_channel": 0},
+                        {**args, "power_sensor": "../../hwmon0"}, {**args, "power_channel": True}):
+            with self.assertRaises(ValueError):
+                selected(**invalid)
+
     def test_fan_preview_requires_explicit_pair_and_rpm_contract(self):
         def selected(sensor=None, channel=None):
             r = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
