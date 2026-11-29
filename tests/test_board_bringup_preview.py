@@ -42,6 +42,27 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             selected("../sda")
 
+    def test_pcie_locality_preview_is_explicit_and_not_a_measurement(self):
+        key = "passive_pcie_locality"
+        def selected(device=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie_locality_device=device)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("locality", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == "selected_pcie_locality"]
+
+        self.assertEqual(selected(), [])
+        for malformed in ("01:00.0", "../0000:01:00.0", "0000:01:00.8", True):
+            with self.assertRaises(ValueError):
+                selected(malformed)
+        device = "0000:01:00.0"
+        self.assertEqual(selected(device)[0]["status"], "unsupported")
+        self.cap["contracts"][key] = {"schema": 1, "scope": "all_functions"}
+        self.assertEqual(selected(device)[0]["status"], "unsupported")
+        self.cap["contracts"][key]["scope"] = "explicit_pci_function_only"
+        step, = selected(device)
+        self.assertEqual(step["argv"], ["eld-engine", "pcie", "locality", "--device", device])
+        self.assertEqual((step["latency"], step["measured_affinity"]), ("not_assessed", "not_assessed"))
+
     def test_kernel_module_preview_is_explicit_and_not_binary_identity(self):
         key = "passive_kernel_module_labels"
         def selected(module=None):
