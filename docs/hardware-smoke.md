@@ -16,6 +16,7 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | Thermal cooling state | Match the selected device and report digest; distinguish unavailable fields and ordinal current/max state. No RPM, airflow or throttling conclusion. | Separate optional development run; see [cooling-state smoke](#optional-cooling-state-smoke). |
 | CPU frequency policy | Scope and digest for the selected policy; record separate driver-reported and hardware frequencies. Unavailable hardware frequency is not zero. | Separate development build with `passive_cpufreq_policy`; see [selected CPU policy](system.md#read-one-cpu-frequency-policy). |
 | Linux powercap inventory | Exact inventory digest and selected powercap zone; preserve inaccessible, unavailable and numerical zero separately. Never raise privileges just to populate the result. | Separate development run on a host that exposes powercap; see [saved powercap inventory](power.md#read-saved-linux-powercap-inventory). |
+| SATA negotiated link speed | Preserve the three independent fields and their statuses. Bind the saved report to one selected topology link and digest. | Separate optional development run; see [SATA link smoke](#optional-sata-link-smoke). |
 | USB connection speed | Keep the selected topology ID, report digest, and exact observation status. Reject a different ID or digest. Link speed is not measured throughput. | Separate optional development run; no USB endpoint traffic. See [selected USB link smoke](#optional-usb-link-smoke). |
 | Logical I2C adapter label | Verify the selected logical bus, saved stdout digest and exact label status; an absent adapter differs from a registered adapter without a readable label. Do not use this to infer a response from any peripheral. | Separate optional development check with `passive_i2c_adapter_label`; no scanning or traffic. See [adapter label](peripherals.md#read-one-i2c-adapter-label). |
 | Instantaneous hwmon power | Record the documented sensor/channel, binary and device identity, CLI exit status, report digest, and verifier result. Record unavailable separately from an observed zero. | Separate, explicitly selected development run; see [selected power channel](#optional-hwmon-power-check). |
@@ -49,6 +50,21 @@ only if the deployed Engine advertises the matching capability. It does not
 run the command or schedule a PCIe follow-up. This option is separate from
 `--network-interface` and its sampled link health window. See the
 [PCI mapping evidence contract](hub-evidence.md#selected-interface-pci-mapping).
+
+### Optional SATA link smoke
+
+On a separately approved Linux host, select a known topology link:
+
+```sh
+python3 -B tests/hub_passive_smoke.py /absolute/path/to/eld-engine \
+  --sata-link link1
+```
+
+This adds one read-only libata link snapshot to the passive development
+suite. The saved output must match the independently digested capture
+and the selected link; a different link must be rejected. Unknown limits
+remain unavailable. No throughput test or disk command is run.
+This does not replace the frozen OpenWrt baseline.
 
 ### Optional cooling-state smoke
 
