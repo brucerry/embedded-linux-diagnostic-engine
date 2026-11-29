@@ -149,7 +149,41 @@ def smoke_selected_cpufreq(binary, directory, cap, policy):
     print(f"Selected CPU frequency evidence correlated: {checked['status']} (not a health verdict)")
 
 
-def smoke(binary, pcie_health_device=None, cpufreq_policy=None):
+def smoke_selected_usb(binary, directory, cap, device):
+    evidence = Path(directory) / "not-created-by-usb-plan.json"
+    plan = bringup_preview(cap, secrets.token_hex(16), str(evidence), usb_device=device)
+    step, = [row for row in plan["steps"] if row["id"] == "selected_usb_device_link"]
+    if (plan["execution"] != "none" or evidence.exists() or step["status"] != "planned"
+            or step["argv"] != ["eld-engine", "usb", "link", "--device", device]):
+        raise ValueError("USB check is unsupported or differs from the selected plan")
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("USB report exceeded the planned output size")
+    report = Path(directory) / "selected-usb-link.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_usb_link_evidence.py"
+    argv = [sys.executable, "-B", str(checker), "--report", str(report), "--device",
+            device, "--expected-sha256", digest]
+    result = parse(invoke(*argv))
+    if (result["device"] != device or result["physical_identity_verified"] is not False
+            or result["throughput_measured"] is not False):
+        raise ValueError("unexpected USB report scope")
+    for changed in ("device", "digest"):
+        negative = argv.copy()
+        if changed == "device":
+            negative[-3] = "2-1" if device == "1-1" else "1-1"
+        else:
+            negative[-1] = ("0" if digest[0] != "0" else "1") + digest[1:]
+        rejected = subprocess.run(negative, capture_output=True, timeout=15)
+        expected = (b"unexpected report or device" if changed == "device"
+                    else b"report differs from selected SHA-256")
+        if rejected.returncode != 1 or rejected.stdout or expected not in rejected.stderr:
+            raise ValueError(f"USB report accepted a different {changed}")
+    print(f"Selected passive USB link evidence correlates: {result['status']} (throughput not measured)")
+
+
+def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -287,6 +321,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None):
             smoke_selected_pcie(binary, directory, cap, pcie_health_device)
         if cpufreq_policy is not None:
             smoke_selected_cpufreq(binary, directory, cap, cpufreq_policy)
+        if usb_device is not None:
+            smoke_selected_usb(binary, directory, cap, usb_device)
     print("Engine passive evidence smoke passed (baseline, negotiated options, PCIe/EDAC plan, missing NIC/NVMe, and read windows)")
 
 
@@ -295,5 +331,7 @@ if __name__ == "__main__":
     parser.add_argument("engine", type=Path, help="trusted locally built Engine executable")
     parser.add_argument("--pcie-health-device", help="opt in to one known local BDF; no auto-pick")
     parser.add_argument("--cpufreq-policy", help="opt in to one known local policy; no auto-pick")
+    parser.add_argument("--usb-link-device", help="opt in to one known local USB topology device")
     parsed = parser.parse_args()
-    smoke(parsed.engine.resolve(strict=True), parsed.pcie_health_device, parsed.cpufreq_policy)
+    smoke(parsed.engine.resolve(strict=True),
+          parsed.pcie_health_device, parsed.cpufreq_policy, parsed.usb_link_device)

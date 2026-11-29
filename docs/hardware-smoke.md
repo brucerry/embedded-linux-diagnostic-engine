@@ -15,6 +15,7 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | Global Transparent Huge Pages settings | Compare the selected kernel labels against the command output; independently bind the saved report digest. Preserve a missing attribute separately. This does not measure allocations or set policy. | Separate optional run with `passive_thp_policy`; see [THP check](system.md#read-the-global-thp-policy). |
 | CPU frequency policy | Scope and digest for the selected policy; record separate driver-reported and hardware frequencies. Unavailable hardware frequency is not zero. | Separate development build with `passive_cpufreq_policy`; see [selected CPU policy](system.md#read-one-cpu-frequency-policy). |
 | Linux powercap inventory | Exact inventory digest and selected powercap zone; preserve inaccessible, unavailable and numerical zero separately. Never raise privileges just to populate the result. | Separate development run on a host that exposes powercap; see [saved powercap inventory](power.md#read-saved-linux-powercap-inventory). |
+| USB connection speed | Keep the selected topology ID, report digest, and exact observation status. Reject a different ID or digest. Link speed is not measured throughput. | Separate optional development run; no USB endpoint traffic. See [selected USB link smoke](#optional-usb-link-smoke). |
 | Logical I2C adapter label | Verify the selected logical bus, saved stdout digest and exact label status; an absent adapter differs from a registered adapter without a readable label. Do not use this to infer a response from any peripheral. | Separate optional development check with `passive_i2c_adapter_label`; no scanning or traffic. See [adapter label](peripherals.md#read-one-i2c-adapter-label). |
 | Instantaneous hwmon power | Record the documented sensor/channel, binary and device identity, CLI exit status, report digest, and verifier result. Record unavailable separately from an observed zero. | Separate, explicitly selected development run; see [selected power channel](#optional-hwmon-power-check). |
 | NVIDIA GPU health | PCIe identity, reported metrics and unsupported fields. Run the synthetic collector-to-CLI check first; it does not establish physical results. | Separate NVIDIA lab host; no active GPU workload in passive smoke. |
@@ -47,6 +48,24 @@ only if the deployed Engine advertises the matching capability. It does not
 run the command or schedule a PCIe follow-up. This option is separate from
 `--network-interface` and its sampled link health window. See the
 [PCI mapping evidence contract](hub-evidence.md#selected-interface-pci-mapping).
+
+### Optional USB link smoke
+
+On a separately approved Linux host with a known USB device, select its
+canonical topology ID explicitly. Replace the example ID and binary path:
+
+```sh
+python3 -B tests/hub_passive_smoke.py /absolute/path/to/eld-engine \
+  --usb-link-device 1-3.2
+```
+
+This adds one read-only link-speed snapshot to the passive development
+suite. The preview must advertise the exact capability, the saved report
+must match the requested ID and digest, and wrong-ID and wrong-digest
+checks must fail. The harness reports unavailable states explicitly;
+an evidence check is not a claim that an arbitrary physical USB link
+was observed. No bandwidth test or automatic USB selection is done.
+This is not part of the frozen OpenWrt baseline.
 
 ### Optional PCIe plan/evidence smoke
 
