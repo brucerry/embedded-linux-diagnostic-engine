@@ -42,6 +42,29 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             selected("../sda")
 
+    def test_fan_preview_requires_explicit_pair_and_rpm_contract(self):
+        def selected(sensor=None, channel=None):
+            r = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                        fan_sensor=sensor, fan_channel=channel)
+            self.assertEqual(r["execution"], "none")
+            self.assertNotIn("fan", r["passive_plan"]["argv"])
+            return [x for x in r["steps"] if x["id"] == "selected_hwmon_fan"]
+
+        self.assertEqual(selected(), [])
+        for args in [("hwmon0", None), (None, 1), ("hwmon0", 0), ("hwmon0", True),
+                     ("../hwmon0", 1), ("hwmon0", 33), ("hwmon00", 1)]:
+            with self.assertRaises(ValueError, msg=str(args)):
+                selected(*args)
+        self.assertEqual(selected("hwmon0", 1)[0]["status"], "unsupported")
+        row = {"schema": 1, "scope": "explicit_sensor_channel_only", "unit": "rpm"}
+        self.cap["contracts"]["passive_hwmon_fan"] = row
+        step, = selected("hwmon0", 32)
+        self.assertEqual(step["argv"], ["eld-engine", "hwmon", "fan", "--sensor", "hwmon0", "--channel", "32"])
+        self.assertEqual((step["max_stdout_bytes"], step["cooling_health"]), (4096, "not_assessed"))
+        for key, value in [("schema", True), ("unit", "hertz"), ("scope", "all")]:
+            self.cap["contracts"]["passive_hwmon_fan"] = {**row, key: value}
+            self.assertEqual(selected("hwmon0", 1)[0]["status"], "unsupported")
+
     def test_voltage_preview_requires_both_selectors_and_exact_unit(self):
         key = "passive_hwmon_voltage"
         def selected(sensor=None, channel=None):
