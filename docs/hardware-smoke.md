@@ -151,6 +151,21 @@ that AER counters are exposed, that no errors occurred, or that PCIe throughput
 was measured. Do not substitute this development test for the frozen OpenWrt
 baseline.
 
+### Optional RDMA port smoke
+
+On a separately approved host, replace the device and port below with
+the known test fixture's values:
+
+```sh
+python3 -B tests/hub_passive_smoke.py /path/to/eld-engine --rdma-device mlx5_0 --rdma-port 1
+```
+
+The smoke test requires the matching capability, checks the selected
+read-only command, and binds its saved output to the supplied port and
+digest. An unavailable port is a negative-path test, not physical fabric
+qualification. The check sends no network traffic and does not measure
+throughput or Ethernet line rate. It is not in the frozen board baseline.
+
 ### Optional HDMI connector smoke
 
 On a separately approved Linux host, identify the intended DRM connector

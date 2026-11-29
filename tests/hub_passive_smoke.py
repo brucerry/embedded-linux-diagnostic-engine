@@ -183,6 +183,40 @@ def smoke_selected_usb(binary, directory, cap, device):
     print(f"Selected passive USB link evidence correlates: {result['status']} (throughput not measured)")
 
 
+def smoke_selected_rdma(binary, directory, cap, device, port):
+    output = Path(directory) / "not-created-by-rdma-plan.json"
+    os_preview = bringup_preview(cap, secrets.token_hex(16), str(output),
+                                 rdma_device=device, rdma_port=port)
+    step, = [row for row in os_preview["steps"] if row["id"] == "selected_rdma_port"]
+    selected = ["eld-engine", "fabric", "rdma-port", "--device", device, "--port", str(port)]
+    if (os_preview["execution"] != "none" or output.exists() or step["status"] != "planned"
+            or step["argv"] != selected or step["scope"] != "standalone_readonly"):
+        raise ValueError("RDMA check is unsupported or differs from the selected plan")
+    raw = invoke(binary, *selected[1:])
+    if not 0 < len(raw) <= step["max_stdout_bytes"]:
+        raise ValueError("RDMA report exceeded the planned output size")
+    report = Path(directory) / "selected-rdma-port.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_passive_rdma_report.py"
+    args = [sys.executable, "-B", str(checker), "--report", str(report), "--device",
+            device, "--port", str(port), "--expected-sha256", digest]
+    result = parse(invoke(*args))
+    if (result["selection"] != {"device": device, "port": port}
+            or result["report_sha256"] != digest or result["throughput_measured"] is not False
+            or result["ethernet_line_rate"] != "not_assessed"):
+        raise ValueError("unexpected RDMA receipt scope")
+    for index, value, expected in (
+            (-3, str(2 if port == 1 else 1), b"differs from expected selection"),
+            (-1, ("0" if digest[0] != "0" else "1") + digest[1:], b"differs from expected SHA-256")):
+        alternate = args.copy()
+        alternate[index] = value
+        refused = subprocess.run(alternate, capture_output=True, timeout=15)
+        if refused.returncode != 1 or refused.stdout or expected not in refused.stderr:
+            raise ValueError("RDMA report accepted a different port or digest")
+    print(f"Selected passive RDMA port evidence correlates: {result['status']} (no fabric traffic)")
+
+
 def smoke_selected_hdmi(binary, directory, cap, connector):
     evidence = Path(directory) / "not-created-by-hdmi-plan.json"
     preview = bringup_preview(cap, secrets.token_hex(16), str(evidence), hdmi_connector=connector)
@@ -501,7 +535,8 @@ def smoke_selected_voltage(binary, directory, cap, sensor, channel):
 
 def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None,
           voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None,
-          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None):
+          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None,
+          rdma_device=None, rdma_port=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -641,6 +676,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             smoke_selected_cpufreq(binary, directory, cap, cpufreq_policy)
         if usb_device is not None:
             smoke_selected_usb(binary, directory, cap, usb_device)
+        if rdma_device is not None or rdma_port is not None:
+            smoke_selected_rdma(binary, directory, cap, rdma_device, rdma_port)
         if hdmi_connector is not None:
             smoke_selected_hdmi(binary, directory, cap, hdmi_connector)
         if cooling_device is not None:
@@ -674,6 +711,8 @@ if __name__ == "__main__":
     parser.add_argument("--pcie-health-device", help="opt in to one known local BDF; no auto-pick")
     parser.add_argument("--cpufreq-policy", help="opt in to one known local policy; no auto-pick")
     parser.add_argument("--usb-link-device", help="opt in to one known local USB topology device")
+    parser.add_argument("--rdma-device", help="opt in to one known local RDMA device")
+    parser.add_argument("--rdma-port", type=int, help="explicit port of --rdma-device")
     parser.add_argument("--hdmi-connector", help="opt in to one known HDMI connector; no auto-pick")
     parser.add_argument("--thermal-cooling-device", help="opt in to one known cooling-device state")
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
@@ -691,6 +730,8 @@ if __name__ == "__main__":
     parser.add_argument("--voltage-sensor", help="opt in to one known hwmon voltage sensor")
     parser.add_argument("--voltage-channel", type=int)
     parsed = parser.parse_args()
+    if (parsed.rdma_device is None) != (parsed.rdma_port is None):
+        parser.error("--rdma-device and --rdma-port must be used together")
     if (parsed.voltage_sensor is None) != (parsed.voltage_channel is None):
         parser.error("--voltage-sensor and --voltage-channel must be used together")
     if (parsed.fan_sensor is None) != (parsed.fan_channel is None):
@@ -705,4 +746,4 @@ if __name__ == "__main__":
           parsed.voltage_sensor, parsed.voltage_channel, parsed.block_queue_device,
           parsed.fan_sensor, parsed.fan_channel, parsed.power_sensor, parsed.power_channel,
           parsed.temperature_sensor, parsed.temperature_channel, parsed.hugetlb_size_kib, parsed.kernel_module,
-          parsed.pcie_locality_device, parsed.hdmi_connector)
+          parsed.pcie_locality_device, parsed.hdmi_connector, parsed.rdma_device, parsed.rdma_port)
