@@ -109,6 +109,25 @@ from the same device, boot, or instant. Keep authenticated target and capture
 timing outside this summary. It preserves each report's status and does not
 infer link health, throughput, or physical queue capacity.
 
+## Selected CPU thermal throttle snapshot
+
+When `contracts.passive_cpu_thermal_throttle` advertises schema 1 and
+`explicit_logical_cpu_only`, use an operator-selected logical CPU, for
+example `["thermal", "throttle", "--cpu", "0"]`. Require successful command
+exit and cap stdout at 4 KiB. Record its digest on the source and pass that
+digest to the controller check:
+
+```sh
+python3 -B scripts/check_cpu_throttle_evidence.py --report throttle.json --cpu 0 \
+    --expected-sha256 "$THROTTLE_SHA256"
+```
+
+An unbound check can help review a file, but it is not an exact evidence match.
+Keep unavailable distinct from zero. Show core and package counts separately;
+these are cumulative events, not current throttling. Do not sum package
+counts across logical CPUs, compare numbers across boots, or infer thermal
+health. Authenticate the target separately. See the [CPU throttle guide](system.md#read-cpu-thermal-throttle-events).
+
 ## Selected kernel module labels
 
 Select this stdout-only command when the deployed Engine advertises
