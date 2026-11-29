@@ -20,6 +20,7 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | SATA negotiated link speed | Preserve the three independent fields and their statuses. Bind the saved report to one selected topology link and digest. | Separate optional development run; see [SATA link smoke](#optional-sata-link-smoke). |
 | USB connection speed | Keep the selected topology ID, report digest, and exact observation status. Reject a different ID or digest. Link speed is not measured throughput. | Separate optional development run; no USB endpoint traffic. See [selected USB link smoke](#optional-usb-link-smoke). |
 | Logical I2C adapter label | Verify the selected logical bus, saved stdout digest and exact label status; an absent adapter differs from a registered adapter without a readable label. Do not use this to infer a response from any peripheral. | Separate optional development check with `passive_i2c_adapter_label`; no scanning or traffic. See [adapter label](peripherals.md#read-one-i2c-adapter-label). |
+| hwmon voltage | Bind a selected sensor/channel and digest, preserve signed millivolts and distinguish observed zero from unavailable. | Separate optional development run; see [voltage smoke](#optional-hwmon-voltage-smoke). |
 | Instantaneous hwmon power | Record the documented sensor/channel, binary and device identity, CLI exit status, report digest, and verifier result. Record unavailable separately from an observed zero. | Separate, explicitly selected development run; see [selected power channel](#optional-hwmon-power-check). |
 | NVIDIA GPU health | PCIe identity, reported metrics and unsupported fields. Run the synthetic collector-to-CLI check first; it does not establish physical results. | Separate NVIDIA lab host; no active GPU workload in passive smoke. |
 | Local RDMA port labels | Save selected port JSON with a source digest and preserve the outer port status and individual attribute statuses. The offline checker must reject a different port. No claims about switch fabric, physical Ethernet line rate, or throughput. | Separate optional passive run on an approved lab host with a known device and port; see [RDMA port check](network.md#passive-local-rdma-port). |
@@ -51,6 +52,20 @@ only if the deployed Engine advertises the matching capability. It does not
 run the command or schedule a PCIe follow-up. This option is separate from
 `--network-interface` and its sampled link health window. See the
 [PCI mapping evidence contract](hub-evidence.md#selected-interface-pci-mapping).
+
+### Optional hwmon voltage smoke
+
+On a separately approved host, select the known sensor and channel:
+
+```sh
+python3 -B tests/hub_passive_smoke.py /absolute/path/to/eld-engine \
+  --voltage-sensor hwmon0 --voltage-channel 0
+```
+
+This adds one selected read-only sample. The saved output must match the
+selected sensor/channel and digest; a wrong channel must be refused.
+No rail mapping, scaling or power-health claim is made. This is not part
+of the frozen OpenWrt baseline.
 
 ### Optional block counter smoke
 

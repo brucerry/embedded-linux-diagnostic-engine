@@ -269,7 +269,39 @@ def smoke_selected_block_stats(binary, directory, cap, device):
     print(f"Selected passive block stats evidence correlates: {result['status']} (throughput not measured)")
 
 
-def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None):
+def smoke_selected_voltage(binary, directory, cap, sensor, channel):
+    evidence = Path(directory) / "not-created-by-voltage-plan.json"
+    plan = bringup_preview(cap, secrets.token_hex(16), str(evidence),
+                           voltage_sensor=sensor, voltage_channel=channel)
+    step, = [row for row in plan["steps"] if row["id"] == "selected_hwmon_voltage"]
+    if (plan["execution"] != "none" or evidence.exists() or step["status"] != "planned"
+            or step["argv"] != ["eld-engine", "hwmon", "voltage", "--sensor", sensor,
+                                "--channel", str(channel)]):
+        raise ValueError("voltage check is unsupported or differs from the selected plan")
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("voltage report exceeded the planned output size")
+    report = Path(directory) / "selected-hwmon-voltage.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_hwmon_voltage_evidence.py"
+    command = [sys.executable, "-B", str(checker), "--report", str(report), "--sensor", sensor,
+               "--channel", str(channel), "--expected-sha256", digest]
+    result = parse(invoke(*command))
+    if (result["sensor"] != sensor or result["channel"] != channel
+            or result["report_sha256"] != digest or result["unit"] != "millivolt"
+            or result["rail_health"] != "not_assessed"):
+        raise ValueError("unexpected voltage report scope")
+    bad = command.copy()
+    bad[-3] = "1" if channel == 0 else "0"
+    rejected = subprocess.run(bad, capture_output=True, timeout=15)
+    if rejected.returncode != 1 or rejected.stdout or b"differs from selected sensor or channel" not in rejected.stderr:
+        raise ValueError("voltage report accepted a different channel")
+    print(f"Selected passive hwmon voltage evidence correlates: {result['status']} (rail health not assessed)")
+
+
+def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None,
+          voltage_sensor=None, voltage_channel=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -415,6 +447,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             smoke_selected_sata(binary, directory, cap, sata_link)
         if block_device is not None:
             smoke_selected_block_stats(binary, directory, cap, block_device)
+        if voltage_sensor is not None:
+            smoke_selected_voltage(binary, directory, cap, voltage_sensor, voltage_channel)
     print("Engine passive evidence smoke passed (baseline, negotiated options, PCIe/EDAC plan, missing NIC/NVMe, and read windows)")
 
 
@@ -427,7 +461,12 @@ if __name__ == "__main__":
     parser.add_argument("--thermal-cooling-device", help="opt in to one known cooling-device state")
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
     parser.add_argument("--block-stats-device", help="opt in to one known block-device counter snapshot")
+    parser.add_argument("--voltage-sensor", help="opt in to one known hwmon voltage sensor")
+    parser.add_argument("--voltage-channel", type=int)
     parsed = parser.parse_args()
+    if (parsed.voltage_sensor is None) != (parsed.voltage_channel is None):
+        parser.error("--voltage-sensor and --voltage-channel must be used together")
     smoke(parsed.engine.resolve(strict=True),
           parsed.pcie_health_device, parsed.cpufreq_policy, parsed.usb_link_device,
-          parsed.thermal_cooling_device, parsed.sata_link, parsed.block_stats_device)
+          parsed.thermal_cooling_device, parsed.sata_link, parsed.block_stats_device,
+          parsed.voltage_sensor, parsed.voltage_channel)
