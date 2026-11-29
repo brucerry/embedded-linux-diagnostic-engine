@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from correlate_accelerator_pci import correlate
+from test_nvidia_capture_evidence import fixture
 
 
 class CorrelationTest(unittest.TestCase):
@@ -23,9 +24,9 @@ class CorrelationTest(unittest.TestCase):
                                   dict(bdf=self.bdf, kind="display_controller", vendor={}, device={},
                                        driver_binding={}, **{"class": "030000"})])
 
-    def run_check(self):
+    def run_check(self, *nvidia):
         a, b = (json.dumps(x).encode() for x in (self.inventory, self.interfaces))
-        return correlate(a, hashlib.sha256(a).hexdigest(), b, hashlib.sha256(b).hexdigest(), self.bdf)
+        return correlate(a, hashlib.sha256(a).hexdigest(), b, hashlib.sha256(b).hexdigest(), self.bdf, *nvidia)
 
     def test_matching_address_not_health_or_simultaneity(self):
         r = self.run_check()
@@ -43,3 +44,25 @@ class CorrelationTest(unittest.TestCase):
         self.inventory["candidates"] *= 2
         with self.assertRaises(ValueError):
             self.run_check()
+
+    def test_nvidia_capture_requires_selected_vendor_address_and_digest(self):
+        selected = self.inventory["candidates"][0]
+        selected["vendor"] = {"status": "observed", "value": "10de"}
+        capture = json.dumps({**fixture(), "bdf": self.bdf}).encode()
+        digest = hashlib.sha256(capture).hexdigest()
+        r = self.run_check(capture, digest)
+        self.assertEqual(r["nvidia_capture"]["relationship"], "same_bdf_and_inventory_vendor")
+        self.assertEqual(r["nvidia_capture"]["hardware_authenticity"], "not_verified")
+        self.assertEqual(r["nvidia_capture"]["same_driver_load"], "not_established")
+        self.assertEqual(r["health"], "not_assessed")
+        with self.assertRaisesRegex(ValueError, "selected PCI|expected SHA-256"):
+            self.run_check(capture + b" ", digest)
+        with self.assertRaisesRegex(ValueError, "together"):
+            self.run_check(capture)
+        wrong = json.dumps({**fixture(), "bdf": "0000:02:00.0"}).encode()
+        with self.assertRaisesRegex(ValueError, "expected selection"):
+            self.run_check(wrong, hashlib.sha256(wrong).hexdigest())
+        for vendor in ({"status": "observed", "value": "8086"}, {"status": "unavailable"}):
+            selected["vendor"] = vendor
+            with self.assertRaisesRegex(ValueError, "NVIDIA vendor ID"):
+                self.run_check(capture, digest)

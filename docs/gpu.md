@@ -88,6 +88,13 @@ selected BDF, offline scope and exact integer ranges. It preserves the
 reading states, but does not authenticate the GPU, confirm that the
 collector ran, or establish ECC continuity.
 
+To include the saved NVML decode in an existing three-way offline
+comparison, add `--nvidia-report nvml.json --nvidia-sha256 "$NVML_SHA256"`
+to `scripts/correlate_accelerator_pci.py`. The separately saved inventory
+must report NVIDIA vendor ID `10de` at the selected BDF, and the decode
+must name that BDF. This checks consistency of the inputs, not the GPU's
+identity, the collector's authenticity, or a continuous driver load.
+
 Treat volatile ECC totals as snapshots. They reset on driver load, which can
 happen more than once per Linux boot. A matching GPU and boot, or a higher
 later total, does not establish continuity. Only compute a difference if
