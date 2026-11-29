@@ -285,6 +285,15 @@ process's behavior, or cover per-size settings. They do not read or change
 the reserved HugeTLB pool. The command does not modify settings or add load.
 [Linux THP settings](https://docs.kernel.org/admin-guide/mm/transhuge.html)
 
+To validate a saved report on a controller, supply the independently
+recorded SHA-256. This verifies the bytes and structure, not the target or
+actual allocations.
+
+```sh
+python3 -B scripts/check_thp_policy_evidence.py --report thp.json \
+    --expected-sha256 "$THP_SHA256"
+```
+
 ## Read a selected HugeTLB pool
 
 ```sh
