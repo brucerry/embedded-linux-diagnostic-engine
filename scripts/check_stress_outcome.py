@@ -30,7 +30,7 @@ def selected(raw, expected, limit):
     check(hashlib.sha256(raw).hexdigest() == expected, "stress evidence differs from selected bytes")
 
 
-def verify(summary, events, summary_digest, events_digest, exit_code, run_id=None):
+def verify(summary, events, summary_digest, events_digest, exit_code, run_id=None, *, expected_duration_secs=None):
     selected(summary, summary_digest, 16384)
     selected(events, events_digest, MAX_STREAM)
     check(type(exit_code) is int and 0 <= exit_code <= 125, "select a normal process exit code")
@@ -80,11 +80,22 @@ def verify(summary, events, summary_digest, events_digest, exit_code, run_id=Non
     check(tuple(v[k] for k in STATUS_FIELDS) == tuple(s[k] for k in STATUS_FIELDS)
           and number(s.get("elapsed_monotonic_ms")) and v["elapsed_monotonic_ms"] <= s["elapsed_monotonic_ms"],
           "summary and terminal event disagree")
+    duration_match = {}
+    if expected_duration_secs is not None:
+        check(type(expected_duration_secs) is int and 1 <= expected_duration_secs <= 1209600,
+              "expected duration must be a whole second from 1 through 1209600")
+        check(target is None, "expected duration supplied for a fixed-round run")
+        reached = v["elapsed_monotonic_ms"] >= expected_duration_secs * 1000
+        check(reason != "duration_limit" or reached,
+              "terminal event ended before the independently selected duration")
+        duration_match = {"expected_duration_secs": expected_duration_secs,
+                          "duration_evidence": "reached" if reached else "not_reached"}
     return {"schema_version": 1, "kind": "offline_stress_outcome_check", "status": status,
             "stop_reason": reason, "rounds_completed": rounds, "process_exit": exit_code,
             "summary_sha256": summary_digest, "events_sha256": events_digest,
             "workload_correctness": "not_assessed", "device_sampled": False,
-            "run_id": run_id, "run_id_binding": "matched" if run_id else "unbound"}
+            "run_id": run_id, "run_id_binding": "matched" if run_id else "unbound",
+            **duration_match}
 
 
 def main():
@@ -93,10 +104,12 @@ def main():
         cli.add_argument("--" + key, required=True)
     cli.add_argument("--exit-code", required=True, type=int)
     cli.add_argument("--run-id", help="independently selected controller run ID")
+    cli.add_argument("--expected-duration-secs", type=int, help="independently recorded timed-run duration")
     a = cli.parse_args()
     try:
-        result = verify(read_bounded(a.summary), read_bounded(a.events), a.summary_sha256,
-                        a.events_sha256, a.exit_code, a.run_id)
+        result = verify(read_bounded(a.summary, max_bytes=16384), read_bounded(a.events, max_bytes=MAX_STREAM),
+                        a.summary_sha256, a.events_sha256, a.exit_code, a.run_id,
+                        expected_duration_secs=a.expected_duration_secs)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Stress outcome rejected: {exc}\n")
     print(json.dumps(result, sort_keys=True))

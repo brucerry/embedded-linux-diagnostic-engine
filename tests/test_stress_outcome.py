@@ -25,10 +25,10 @@ def stream(status="cancelled", reason="stdin_closed", rounds=1):
 
 
 class StressOutcome(unittest.TestCase):
-    def check(self, summary, events, exit_code=1, run_id=None):
+    def check(self, summary, events, exit_code=1, run_id=None, **opts):
         raw_s = json.dumps(summary).encode()
         raw_e = b"".join(json.dumps(row).encode() + b"\n" for row in events)
-        return verify(raw_s, raw_e, sha256(raw_s).hexdigest(), sha256(raw_e).hexdigest(), exit_code, run_id)
+        return verify(raw_s, raw_e, sha256(raw_s).hexdigest(), sha256(raw_e).hexdigest(), exit_code, run_id, **opts)
 
     def test_completed_and_cancelled_remain_distinct(self):
         self.assertEqual(self.check(document(), stream())["status"], "cancelled")
@@ -66,6 +66,24 @@ class StressOutcome(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different run"):
             self.check(summary, events, run_id=run)
 
+    def test_bind_timed_outcome_to_expected_duration(self):
+        s = document(status="completed", stop_reason="duration_limit",
+                     target_rounds=None, elapsed_monotonic_ms=5001)
+        e = stream("completed", "duration_limit")
+        e[-1]["elapsed_monotonic_ms"] = 4999
+        with self.assertRaisesRegex(ValueError, "ended before"):
+            self.check(s, e, 0, expected_duration_secs=5)
+        e[-1]["elapsed_monotonic_ms"] = 5000
+        self.assertEqual(self.check(s, e, 0, expected_duration_secs=5)["duration_evidence"], "reached")
+        c = document(target_rounds=None)
+        self.assertEqual(self.check(c, stream(), expected_duration_secs=5)["duration_evidence"],
+                         "not_reached")
+        with self.assertRaisesRegex(ValueError, "fixed-round"):
+            self.check(document(), stream(), expected_duration_secs=5)
+        for value in (0, True, 1209601):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "whole second"):
+                self.check(s, e, 0, expected_duration_secs=value)
+
     def test_two_week_progress_budget_accepts_a_complete_bound_stream(self):
         # Model the maximum event count, not a physical two-week soak.
         run = "d" * 32
@@ -80,7 +98,7 @@ class StressOutcome(unittest.TestCase):
                    for i in range(1, max_progress + 1)]
         events.append(event(max_progress + 1, "finish", elapsed, max_progress,
                             status="completed", stop_reason="duration_limit", run_id=run))
-        result = self.check(summary, events, 0, run)
+        result = self.check(summary, events, 0, run, expected_duration_secs=1209600)
         self.assertEqual(result["rounds_completed"], max_progress)
         self.assertEqual(result["run_id_binding"], "matched")
 
