@@ -390,6 +390,7 @@ fn help() {
   eld-engine can send|receive --interface IFACE --tx-id ID --rx-id ID
     --session HEX --fixture [--fd] [--frames N] [--timeout-ms MS]
   eld-engine hdmi status --connector NAME
+  eld-engine hdmi connector --connector NAME
   eld-engine hdmi capture --device PATH --fixture [--frames N] [--timeout-ms MS]
   eld-engine stress auto [--test cpu|ram|network|storage] [--rounds N | --duration TIME | --duration-secs SEC]
     [--duration-ms MS] [--buffer-kib KIB]
@@ -524,6 +525,7 @@ fn capabilities() -> String {
             r#""passive_rdma_port":{{"schema":1,"scope":"explicit_local_port_only"}},"#,
             r#""passive_pcie_locality":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
             r#""passive_accelerator_inventory":{{"schema":1,"scope":"pci_class_metadata_only"}},"#,
+            r#""passive_hdmi_connector":{{"schema":1,"scope":"selected_drm_attributes_only"}}, "#,
             r#""passive_accelerator_interfaces":{{"schema":1,"scope":"kernel_registration_only"}},"#,
             r#""passive_pcie_health":{{"schema":1,"max_sample_wait_ms":2000}},"#,
             r#""passive_edac_health":{{"schema":1,"flag":"--edac-controller","scope":"selected_snapshot"}},"#,
@@ -1169,7 +1171,7 @@ fn run_can(args: &[String]) -> Result<(), String> {
 fn run_hdmi(args: &[String]) -> Result<(), String> {
     let (command, args) = args
         .split_first()
-        .ok_or("expected 'hdmi status' or 'hdmi capture'")?;
+        .ok_or("expected 'hdmi status', 'hdmi connector', or 'hdmi capture'")?;
     if help_requested(args) {
         help();
         return Ok(());
@@ -1180,11 +1182,15 @@ fn run_hdmi(args: &[String]) -> Result<(), String> {
             identify(Subject::HdmiStatus);
             hdmi::status(options.text("--connector")?)
         }
+        "connector" => {
+            let options = Options::parse("hdmi connector", args, HDMI_STATUS_OPTIONS)?;
+            hdmi::connector(options.text("--connector")?)
+        }
         "capture" => run_camera(
             Options::parse("hdmi capture", args, HDMI_CAPTURE_OPTIONS)?,
             true,
         ),
-        _ => Err("expected 'hdmi status' or 'hdmi capture'".into()),
+        _ => Err("expected 'hdmi status', 'hdmi connector', or 'hdmi capture'".into()),
     }
 }
 

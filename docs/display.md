@@ -21,6 +21,13 @@ The delivery rate and interval standard deviation use monotonic userspace dequeu
 
 `hdmi status` reads the explicit DRM sysfs connector's connection status, encoder state, and advertised mode names. Those attributes do not expose active timing. The command does not set display modes. [Linux DRM connector attributes](https://github.com/torvalds/linux/blob/v6.12/drivers/gpu/drm/drm_sysfs.c)
 
+For controllers that need structured evidence, run
+`eld-engine hdmi connector --connector card0-HDMI-A-1`. This emits one
+schema-1 JSON object to stdout and does not create Markdown or PDF files.
+Choose the connector explicitly. The result distinguishes an observed
+disconnected connector from unavailable, inaccessible, invalid or changed
+attributes. Advertised mode names are not active timing or signal proof.
+
 `hdmi capture` uses the camera streaming benchmark on an explicitly identified, dedicated HDMI capture device. The result covers delivery rate and jitter at that device. Output-to-capture latency requires a synchronized stimulus and reference. Verification used simulated V4L2 transactions and inert connector attributes. Physical video and HDMI results remain unverified.
 
 V4L2 ABI checks passed with native Linux and the OpenWrt AArch64 and Jetson SDK headers. The Jetson Linux 39.2.2 unit tests exercised mock multi-plane queueing, dequeue, and cleanup under QEMU user mode. OpenWrt 25.12.6 AArch64 and 24.10.8 MIPS32 packages built successfully, and CLI smoke tests in matching userspaces checked device and fixture rejection, including the explicit 32-bit capture error.
