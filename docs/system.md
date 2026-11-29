@@ -31,6 +31,16 @@ correctly. The command does not load modules, read module parameters, or scan
 other modules. Start with a module name already observed in a
 [PCIe driver binding](pcie.md). [Linux sysfs module ABI](https://github.com/torvalds/linux/blob/master/Documentation/ABI/stable/sysfs-module)
 
+Use the optional development smoke to check the command preview and
+digest-bound receipt for one named module:
+
+```sh
+python3 -B tests/hub_passive_smoke.py ./eld-engine --kernel-module xhci_pci
+```
+
+A missing module or missing labels exercise the reporting path, not module
+operation. The smoke never loads a module.
+
 ## Read the running kernel taint flags
 
 `eld-engine kernel taint` reads the Linux kernel's diagnostic bitmask. It

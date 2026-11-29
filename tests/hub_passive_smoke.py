@@ -302,6 +302,38 @@ def smoke_selected_block_queue(binary, directory, cap, device):
     print(f"Selected passive block queue evidence correlates: {result['status']} (media and throughput unassessed)")
 
 
+def smoke_selected_kernel_module(binary, directory, cap, module):
+    evidence = Path(directory) / "not-created-by-module-plan.json"
+    plan = bringup_preview(cap, secrets.token_hex(16), str(evidence), kernel_module=module)
+    step, = [row for row in plan["steps"] if row["id"] == "selected_kernel_module_labels"]
+    argv = ["eld-engine", "kernel", "module", "--name", module]
+    if plan["execution"] != "none" or evidence.exists() or step.get("argv") != argv:
+        raise ValueError("kernel module command differs from the selected preview")
+    raw = invoke(binary, *argv[1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("kernel module report exceeded the output limit")
+    report = Path(directory) / "selected-module-labels.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_kernel_module_evidence.py"
+    command = [sys.executable, "-B", str(checker), "--report", str(report), "--module",
+               module, "--expected-sha256", digest]
+    receipt = parse(invoke(*command))
+    doc = parse(raw)
+    labels = {k: doc[k] for k in ("version", "source_checksum") if k in doc}
+    if (receipt["status"] != doc["status"] or receipt["report_sha256"] != digest
+            or receipt["fields"] != labels or receipt["device_sampled"] is not False
+            or receipt["module_binary_identity"] != "not_verified"
+            or receipt["device_firmware"] != "not_assessed"):
+        raise ValueError("module label observation and offline receipt differ")
+    wrong = command.copy()
+    wrong[-3] = "xhci_hcd" if module == "xhci_pci" else "xhci_pci"
+    refused = subprocess.run(wrong, capture_output=True, timeout=15)
+    if refused.returncode != 1 or refused.stdout or b"different module" not in refused.stderr:
+        raise ValueError("module receipt accepted a different selector")
+    print(f"Selected passive module labels correlate: {receipt['status']} (binary identity unverified)")
+
+
 def smoke_selected_hugetlb(binary, directory, cap, size_kib):
     evidence = Path(directory) / "not-created-by-hugetlb-plan.json"
     plan = bringup_preview(cap, secrets.token_hex(16), str(evidence), hugetlb_size_kib=size_kib)
@@ -406,7 +438,7 @@ def smoke_selected_voltage(binary, directory, cap, sensor, channel):
 
 def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None,
           voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None,
-          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None):
+          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -558,6 +590,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             smoke_selected_hwmon_input(binary, directory, cap, fan_sensor, fan_channel, "fan")
         if power_sensor is not None:
             smoke_selected_hwmon_input(binary, directory, cap, power_sensor, power_channel, "power")
+        if kernel_module is not None:
+            smoke_selected_kernel_module(binary, directory, cap, kernel_module)
         if hugetlb_size_kib is not None:
             smoke_selected_hugetlb(binary, directory, cap, hugetlb_size_kib)
         if temperature_sensor is not None:
@@ -577,6 +611,7 @@ if __name__ == "__main__":
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
     parser.add_argument("--block-queue-device", help="opt in to one known block-device queue profile")
     parser.add_argument("--block-stats-device", help="opt in to one known block-device counter snapshot")
+    parser.add_argument("--kernel-module", help="opt in to one explicitly selected kernel-module label set")
     parser.add_argument("--hugetlb-size-kib", type=int, help="opt in to one explicitly selected HugeTLB pool")
     parser.add_argument("--temperature-sensor", help="opt in to one known raw hwmon temperature input")
     parser.add_argument("--temperature-channel", type=int)
@@ -600,4 +635,4 @@ if __name__ == "__main__":
           parsed.thermal_cooling_device, parsed.sata_link, parsed.block_stats_device,
           parsed.voltage_sensor, parsed.voltage_channel, parsed.block_queue_device,
           parsed.fan_sensor, parsed.fan_channel, parsed.power_sensor, parsed.power_channel,
-          parsed.temperature_sensor, parsed.temperature_channel, parsed.hugetlb_size_kib)
+          parsed.temperature_sensor, parsed.temperature_channel, parsed.hugetlb_size_kib, parsed.kernel_module)
