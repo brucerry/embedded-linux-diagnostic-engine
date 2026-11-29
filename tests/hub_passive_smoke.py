@@ -183,6 +183,38 @@ def smoke_selected_usb(binary, directory, cap, device):
     print(f"Selected passive USB link evidence correlates: {result['status']} (throughput not measured)")
 
 
+def smoke_selected_hdmi(binary, directory, cap, connector):
+    evidence = Path(directory) / "not-created-by-hdmi-plan.json"
+    preview = bringup_preview(cap, secrets.token_hex(16), str(evidence), hdmi_connector=connector)
+    step, = [row for row in preview["steps"] if row["id"] == "selected_hdmi_connector"]
+    if (preview["execution"] != "none" or evidence.exists() or step["status"] != "planned"
+            or step["argv"] != ["eld-engine", "hdmi", "connector", "--connector", connector]):
+        raise ValueError("HDMI check is unsupported or differs from the selected plan")
+    raw = invoke(binary, *step["argv"][1:])
+    if not 0 < len(raw) <= step["max_stdout_bytes"]:
+        raise ValueError("HDMI report exceeded the planned output size")
+    report = Path(directory) / "selected-hdmi-connector.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_hdmi_connector.py"
+    argv = [sys.executable, "-B", str(checker), "--report", str(report), "--connector",
+            connector, "--expected-sha256", digest]
+    receipt = parse(invoke(*argv))
+    if (receipt["connector"] != connector or receipt["report_sha256"] != digest
+            or receipt["active_timing"] != "not_assessed" or receipt["device_sampled"] is not False):
+        raise ValueError("unexpected HDMI receipt scope")
+    other = "card0-HDMI-A-1" if connector != "card0-HDMI-A-1" else "card0-HDMI-A-2"
+    for index, value, expected in (
+            (-3, other, b"differs from selected HDMI connector"),
+            (-1, ("0" if digest[0] != "0" else "1") + digest[1:], b"differs from expected SHA-256")):
+        alternate = argv.copy()
+        alternate[index] = value
+        bad = subprocess.run(alternate, timeout=15, capture_output=True)
+        if bad.returncode != 1 or bad.stdout or expected not in bad.stderr:
+            raise ValueError("HDMI report accepted inconsistent selection")
+    print(f"Selected passive HDMI connector evidence correlates: {receipt['status']} (timing not measured)")
+
+
 def smoke_selected_cooling(binary, directory, cap, device):
     evidence = Path(directory) / "not-created-by-cooling-plan.json"
     plan = bringup_preview(cap, secrets.token_hex(16), str(evidence), cooling_device=device)
@@ -469,7 +501,7 @@ def smoke_selected_voltage(binary, directory, cap, sensor, channel):
 
 def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None,
           voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None,
-          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None):
+          power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -609,6 +641,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             smoke_selected_cpufreq(binary, directory, cap, cpufreq_policy)
         if usb_device is not None:
             smoke_selected_usb(binary, directory, cap, usb_device)
+        if hdmi_connector is not None:
+            smoke_selected_hdmi(binary, directory, cap, hdmi_connector)
         if cooling_device is not None:
             smoke_selected_cooling(binary, directory, cap, cooling_device)
         if sata_link is not None:
@@ -640,6 +674,7 @@ if __name__ == "__main__":
     parser.add_argument("--pcie-health-device", help="opt in to one known local BDF; no auto-pick")
     parser.add_argument("--cpufreq-policy", help="opt in to one known local policy; no auto-pick")
     parser.add_argument("--usb-link-device", help="opt in to one known local USB topology device")
+    parser.add_argument("--hdmi-connector", help="opt in to one known HDMI connector; no auto-pick")
     parser.add_argument("--thermal-cooling-device", help="opt in to one known cooling-device state")
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
     parser.add_argument("--block-queue-device", help="opt in to one known block-device queue profile")
@@ -670,4 +705,4 @@ if __name__ == "__main__":
           parsed.voltage_sensor, parsed.voltage_channel, parsed.block_queue_device,
           parsed.fan_sensor, parsed.fan_channel, parsed.power_sensor, parsed.power_channel,
           parsed.temperature_sensor, parsed.temperature_channel, parsed.hugetlb_size_kib, parsed.kernel_module,
-          parsed.pcie_locality_device)
+          parsed.pcie_locality_device, parsed.hdmi_connector)

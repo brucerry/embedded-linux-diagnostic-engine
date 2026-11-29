@@ -175,7 +175,10 @@ The verifier must refuse a different connector or altered bytes. If the
 connector reports `disconnected`, record the observation; if it is
 `unavailable`, don't count that as a hardware pass. Neither outcome verifies
 active timing, HDMI signal quality, or capture delivery. This optional check
-does not replace or expand the frozen OpenWrt smoke test. See the
+does not replace or expand the frozen OpenWrt smoke test. To exercise the
+preview-to-verifier path in one local development run, use
+`python3 -B tests/hub_passive_smoke.py /path/to/eld-engine --hdmi-connector card1-HDMI-A-1`.
+See the
 [display guide](display.md#hdmi-connector-observations-and-capture-delivery).
 
 ### Optional image label check
