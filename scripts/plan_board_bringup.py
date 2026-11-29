@@ -6,8 +6,7 @@ import re
 
 from check_block_stats_evidence import valid_device as valid_block_device
 from check_cpufreq_policy_evidence import valid_policy
-from check_hwmon_temperature_evidence import SENSOR as HWMON_SENSOR
-from check_hwmon_voltage_evidence import valid_selection as valid_voltage_selection
+from check_hwmon_voltage_evidence import valid_selection as valid_hwmon_zero_based_selection
 from check_sata_link_evidence import valid_link as valid_sata_link
 from check_thermal_cooling_evidence import valid_device as valid_cooling_device
 from check_usb_link_evidence import valid_device as valid_usb_device
@@ -74,25 +73,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
               "provide one explicit RDMA device and numeric port")
     if i2c_bus is not None:
         check(type(i2c_bus) is int and 0 <= i2c_bus < 2**32, "invalid requested I2C bus")
-    voltage_requested = voltage_sensor is not None or voltage_channel is not None
-    if voltage_requested:
-        check(valid_voltage_selection(voltage_sensor, voltage_channel), "invalid requested voltage sensor or channel")
-    fan_requested = fan_sensor is not None or fan_channel is not None
-    if fan_requested:
-        check(type(fan_sensor) is str and 6 <= len(fan_sensor) <= 12 and HWMON_SENSOR.fullmatch(fan_sensor)
-              and type(fan_channel) is int and 1 <= fan_channel <= 32,
-              "invalid requested fan sensor or channel")
-    power_requested = power_sensor is not None or power_channel is not None
-    if power_requested:
-        check(type(power_sensor) is str and 6 <= len(power_sensor) <= 12 and HWMON_SENSOR.fullmatch(power_sensor)
-              and type(power_channel) is int and 1 <= power_channel <= 32,
-              "invalid requested power sensor or channel")
-    temperature_requested = temperature_sensor is not None or temperature_channel is not None
-    if temperature_requested:
-        check(type(temperature_sensor) is str and 6 <= len(temperature_sensor) <= 12
-              and HWMON_SENSOR.fullmatch(temperature_sensor)
-              and type(temperature_channel) is int and 1 <= temperature_channel <= 32,
-              "invalid requested temperature sensor or channel")
+    hwmon_inputs = (
+        ("voltage", voltage_sensor, voltage_channel, 1, "millivolt", "rail_health"),
+        ("fan", fan_sensor, fan_channel, 1, "rpm", "cooling_health"),
+        ("power", power_sensor, power_channel, 1, "microwatt", "power_health"),
+        ("temperature", temperature_sensor, temperature_channel, 2, "unknown", "thermal_health"),
+    )
+    requested_hwmon = [row for row in hwmon_inputs if row[1] is not None or row[2] is not None]
+    for name, sensor, channel, *_ in requested_hwmon:
+        check(valid_hwmon_zero_based_selection(sensor, channel) and (name == "voltage" or channel != 0),
+              f"invalid requested {name} sensor or channel")
     if hugetlb_size_kib is not None:
         check(type(hugetlb_size_kib) is int and 1 <= hugetlb_size_kib <= 1 << 30
               and not (hugetlb_size_kib & (hugetlb_size_kib - 1)), "invalid requested HugeTLB page size")
@@ -309,46 +299,17 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=4096,
                         media_type="not_assessed", throughput="not_assessed")
         steps.append(step)
-    if voltage_requested:
-        row = contracts.get("passive_hwmon_voltage")
-        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
-                    and row.get("scope") == "explicit_sensor_channel_only"
-                    and row.get("unit") == "millivolt")
-        step = {"id": "selected_hwmon_voltage", "status": "planned" if selected else "unsupported"}
+    for name, sensor, channel, schema, unit, health in requested_hwmon:
+        row = contracts.get(f"passive_hwmon_{name}")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == schema
+                    and row.get("scope") == "explicit_sensor_channel_only" and row.get("unit") == unit)
+        step = {"id": f"selected_hwmon_{name}", "status": "planned" if selected else "unsupported"}
         if selected:
-            step.update(argv=["eld-engine", "hwmon", "voltage", "--sensor", voltage_sensor,
-                              "--channel", str(voltage_channel)], scope="standalone_readonly",
-                        max_stdout_bytes=4096, rail_health="not_assessed")
-        steps.append(step)
-    if fan_requested:
-        row = contracts.get("passive_hwmon_fan")
-        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
-                    and row.get("scope") == "explicit_sensor_channel_only" and row.get("unit") == "rpm")
-        step = {"id": "selected_hwmon_fan", "status": "planned" if selected else "unsupported"}
-        if selected:
-            step.update(argv=["eld-engine", "hwmon", "fan", "--sensor", fan_sensor,
-                              "--channel", str(fan_channel)], scope="standalone_readonly",
-                        max_stdout_bytes=4096, cooling_health="not_assessed")
-        steps.append(step)
-    if power_requested:
-        row = contracts.get("passive_hwmon_power")
-        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
-                    and row.get("scope") == "explicit_sensor_channel_only" and row.get("unit") == "microwatt")
-        step = {"id": "selected_hwmon_power", "status": "planned" if selected else "unsupported"}
-        if selected:
-            step.update(argv=["eld-engine", "hwmon", "power", "--sensor", power_sensor,
-                              "--channel", str(power_channel)], scope="standalone_readonly",
-                        max_stdout_bytes=4096, power_health="not_assessed")
-        steps.append(step)
-    if temperature_requested:
-        row = contracts.get("passive_hwmon_temperature")
-        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 2
-                    and row.get("scope") == "explicit_sensor_channel_only" and row.get("unit") == "unknown")
-        step = {"id": "selected_hwmon_temperature", "status": "planned" if selected else "unsupported"}
-        if selected:
-            step.update(argv=["eld-engine", "hwmon", "temperature", "--sensor", temperature_sensor,
-                              "--channel", str(temperature_channel)], scope="standalone_readonly",
-                        max_stdout_bytes=4096, unit="unknown", thermal_health="not_assessed")
+            step.update(argv=["eld-engine", "hwmon", name, "--sensor", sensor, "--channel", str(channel)],
+                        scope="standalone_readonly", max_stdout_bytes=4096)
+            step[health] = "not_assessed"
+            if name == "temperature":
+                step["unit"] = unit
         steps.append(step)
     if hugetlb_size_kib is not None:
         row = contracts.get("passive_hugetlb_pool")
