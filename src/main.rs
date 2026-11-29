@@ -18,6 +18,7 @@ mod hdmi;
 mod hugepage_pool;
 mod hwmon;
 mod i2c;
+mod i2c_adapter;
 mod iio;
 mod ina3221;
 mod inventory;

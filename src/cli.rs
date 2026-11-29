@@ -366,6 +366,7 @@ fn help() {
   eld-engine network peer-server|peer-client --bind IP --peer IP --port N
     --session HEX [--size-mib MIB] [--pings N] [--timeout-ms MS] [--peer-receipt]
   eld-engine uart --device PATH --loopback [--bytes N] [--timeout-ms MS]
+  eld-engine i2c adapter --bus 0
   eld-engine i2c --adapter PATH --address ADDR --fixture
     [--read-bytes N] [--samples N] [--timeout-ms MS]
   eld-engine spi --device PATH --loopback [--bytes N] [--timeout-ms MS]
@@ -531,6 +532,7 @@ fn capabilities() -> String {
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
+            r#""passive_i2c_adapter_label":{{"schema":1,"scope":"logical_adapter_metadata_only"}},"#,
             r#""passive_thp_policy":{{"schema":1,"scope":"global_sysfs_settings_only"}},"#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
             r#""passive_thermal_cooling_state":{{"schema":1,"scope":"explicit_cooling_device_only"}},"#,
@@ -669,6 +671,16 @@ pub(crate) fn run() -> Result<(), String> {
         "pressure" => {
             Options::parse("pressure", args, &[])?;
             crate::pressure::run();
+            return Ok(());
+        }
+        "i2c" if args.first().map(String::as_str) == Some("adapter") => {
+            let opts = Options::parse(
+                "i2c adapter",
+                &args[1..],
+                &[("--bus", Number(0, u64::from(u32::MAX)))],
+            )?;
+            let bus = opts.number("--bus").ok_or("i2c adapter requires --bus")?;
+            crate::i2c_adapter::run(bus as u32);
             return Ok(());
         }
         "fabric" if args.first().map(String::as_str) == Some("rdma-port") => {

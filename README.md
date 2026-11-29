@@ -72,6 +72,7 @@ Use dedicated fixtures for bus tests. Don't run them against an in-use device, c
 | [Storage](docs/storage.md#storage) | `eld-engine storage --dir /tmp --size-mib 4` | Writable scratch space with 4 MiB free; use a mounted test volume to measure storage rather than RAM-backed `/tmp` |
 | [TCP](docs/network.md#tcp-loopback) | `eld-engine network --size-mib 4` | Local loopback only; [peer mode](docs/network.md#tcp-peer-throughput-and-round-trip-latency) for a separate lab link |
 | [UART](docs/peripherals.md#uart-loopback) | `eld-engine uart --device /dev/ttyUSB0 --loopback` | Dedicated serial loopback, not a console |
+| [I²C adapter label](docs/peripherals.md#read-one-i2c-adapter-label) | `eld-engine i2c adapter --bus 0` | Registered logical adapter metadata only, no traffic |
 | [I²C](docs/peripherals.md#i2c-fixture-read-latency) | `eld-engine i2c --adapter /dev/i2c-1 --address 0x48 --fixture --read-bytes 2` | Isolated fixture that supports those reads |
 | [SPI](docs/peripherals.md#spi-fixture-throughput) | `eld-engine spi --device /dev/spidev0.0 --loopback` | Dedicated MOSI↔MISO loopback |
 | [GPIO input](docs/peripherals.md#gpio-input-read-latency-chardev-v2) | `eld-engine gpio --chip /dev/gpiochip0 --offset 7 --input-fixture` | Spare input using the GPIO v2 ABI |

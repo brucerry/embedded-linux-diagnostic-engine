@@ -18,6 +18,20 @@ The result is verified payload bytes per second over the loopback, including bot
 
 The UART implementation uses the Linux tty ABI for x86, x86-64, Arm, AArch64, and MIPS32 targets with glibc or musl. Other Linux targets return an explicit UART error before accessing a device. [Linux device numbers](https://docs.kernel.org/admin-guide/devices.html) · [Generic kernel termios ABI](https://github.com/torvalds/linux/blob/v6.12/include/uapi/asm-generic/termbits.h) · [MIPS kernel termios ABI](https://github.com/torvalds/linux/blob/v6.12/arch/mips/include/uapi/asm/termbits.h)
 
+## Read one I2C adapter label
+
+```sh
+eld-engine i2c adapter --bus 0
+```
+
+Select a Linux logical bus number from your board's documentation. The
+command reads only the registered adapter's sysfs label; it does not scan
+addresses, open `/dev/i2c-*`, or send traffic. Logical numbers may belong
+to a controller or a mux channel. A label doesn't prove that any peripheral
+is connected or responsive. A missing adapter and a registered adapter with
+an unavailable label are reported separately.
+[Linux I2C sysfs layout](https://docs.kernel.org/i2c/i2c-sysfs.html)
+
 ## I2C fixture read latency
 
 Use a dedicated adapter and a fixture documented to support standalone reads of the selected length at the selected address. Reads can have side effects, including consuming queued data, clearing status, or advancing a device pointer. Choose an isolated fixture without equipment that relies on that device state.
