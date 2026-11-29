@@ -30,7 +30,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
-            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None):
+            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -92,6 +92,9 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
               and HWMON_SENSOR.fullmatch(temperature_sensor)
               and type(temperature_channel) is int and 1 <= temperature_channel <= 32,
               "invalid requested temperature sensor or channel")
+    if hugetlb_size_kib is not None:
+        check(type(hugetlb_size_kib) is int and 1 <= hugetlb_size_kib <= 1 << 30
+              and not (hugetlb_size_kib & (hugetlb_size_kib - 1)), "invalid requested HugeTLB page size")
     if block_device is not None:
         check(valid_block_device(block_device), "invalid requested block device")
     if block_queue_device is not None:
@@ -340,6 +343,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                               "--channel", str(temperature_channel)], scope="standalone_readonly",
                         max_stdout_bytes=4096, unit="unknown", thermal_health="not_assessed")
         steps.append(step)
+    if hugetlb_size_kib is not None:
+        row = contracts.get("passive_hugetlb_pool")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "explicit_page_size_only")
+        step = {"id": "selected_hugetlb_pool", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "memory", "hugepages", "--size-kib", str(hugetlb_size_kib)],
+                        scope="standalone_readonly", max_stdout_bytes=8192,
+                        counter_unit="pages", allocation="not_assessed")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -366,6 +379,7 @@ def main():
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
     cli.add_argument("--i2c-adapter-bus", type=int, help="preview a selected logical I2C label")
+    cli.add_argument("--hugetlb-size-kib", type=int, help="preview one explicitly selected HugeTLB pool")
     cli.add_argument("--temperature-sensor", help="preview one raw temperature input with --temperature-channel")
     cli.add_argument("--temperature-channel", type=int)
     cli.add_argument("--power-sensor", help="preview one power input; use with --power-channel")
@@ -401,7 +415,8 @@ def main():
                       voltage_channel=args.voltage_channel, block_queue_device=args.block_queue_device,
                       fan_sensor=args.fan_sensor, fan_channel=args.fan_channel,
                       power_sensor=args.power_sensor, power_channel=args.power_channel,
-                      temperature_sensor=args.temperature_sensor, temperature_channel=args.temperature_channel)
+                      temperature_sensor=args.temperature_sensor, temperature_channel=args.temperature_channel,
+                      hugetlb_size_kib=args.hugetlb_size_kib)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

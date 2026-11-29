@@ -42,6 +42,26 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             selected("../sda")
 
+    def test_hugetlb_preview_requires_a_selected_power_of_two(self):
+        key = "passive_hugetlb_pool"
+        def selected(size=None):
+            out = preview(self.cap, self.run_id, "/tmp/new-run/result.json", hugetlb_size_kib=size)
+            self.assertEqual(out["execution"], "none")
+            self.assertNotIn("hugepages", out["passive_plan"]["argv"])
+            return [v for v in out["steps"] if v["id"] == "selected_hugetlb_pool"]
+
+        self.assertEqual(selected(), [])
+        for bad in (True, "2048", 0, 2047, 1 << 31):
+            with self.assertRaises(ValueError):
+                selected(bad)
+        self.assertEqual(selected(2048)[0]["status"], "unsupported")
+        self.cap["contracts"][key] = {"schema": 1, "scope": "all_pools"}
+        self.assertEqual(selected(2048)[0]["status"], "unsupported")
+        self.cap["contracts"][key]["scope"] = "explicit_page_size_only"
+        step, = selected(2048)
+        self.assertEqual(step["argv"], ["eld-engine", "memory", "hugepages", "--size-kib", "2048"])
+        self.assertEqual((step["counter_unit"], step["allocation"]), ("pages", "not_assessed"))
+
     def test_temperature_preview_requires_unit_neutral_v2(self):
         key = "passive_hwmon_temperature"
         row = {"schema": 2, "scope": "explicit_sensor_channel_only", "unit": "unknown"}
