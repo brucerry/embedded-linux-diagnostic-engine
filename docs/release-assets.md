@@ -135,3 +135,25 @@ python3 -B scripts/check_preflight_archive.py --archive engine-preflight.tar \
 The checker does not extract or execute any member. Matching archive and
 member bytes is not signature verification, deployment approval, or a
 hardware compatibility result.
+
+## Controller integration: separate checks before any deployment
+
+A controller such as Hub can preview the asset without connecting to the
+target. Keep these outcomes separate:
+
+| Check | Positive observation | Do not infer from it |
+| --- | --- | --- |
+| Release source | The controller can reach the configured source, and the selected release is public, complete, and accessible | That the board has internet access or can be reached over SSH |
+| Asset selection | The manifest matches the independently selected release tag, source commit and digest; its declared ABI fits the reported target | Trusted provenance, all transitive runtime compatibility, or board qualification |
+| Controller file | The exact selected local filename, size and SHA-256 match | That the bytes were transferred, or that the target bytes match |
+| Target staging | An authenticated target reports a private writable executable destination with measured free space | That local staging or target runtime execution has succeeded |
+
+When an online source is unavailable, a separately verified, deliberately
+selected local copy is a possible controller input. It is not an automatic
+upgrade or a substitute for checking the exact bytes and target. Results
+from `plan_engine_asset.py` never authorize writes or execution. A future
+controller deployment needs its own explicit action, separately verified
+target identity, transfer support, on-device digest check, and a rollback
+path. Do not require the target to expose a public service or have internet
+access. Do not automatically downgrade the transfer method when its secure
+implementation is unavailable.
