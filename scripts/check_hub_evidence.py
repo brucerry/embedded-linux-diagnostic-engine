@@ -53,13 +53,14 @@ def file_identity(info):
             info.st_mtime_ns, info.st_ctime_ns)
 
 
-def read_bounded(path):
+def read_bounded(path, *, max_bytes=MAX_BYTES):
+    check(type(max_bytes) is int and 0 < max_bytes <= MAX_BYTES, "invalid read limit")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         before = os.fstat(stream.fileno())
-        check(stat.S_ISREG(before.st_mode) and 0 < before.st_size <= MAX_BYTES,
+        check(stat.S_ISREG(before.st_mode) and 0 < before.st_size <= max_bytes,
               "expected a bounded nonempty regular file")
-        data = stream.read(MAX_BYTES + 1)
+        data = stream.read(max_bytes + 1)
         after = os.fstat(stream.fileno())
         check(len(data) == before.st_size and file_identity(before) == file_identity(after),
               "file changed while reading")

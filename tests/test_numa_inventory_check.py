@@ -2,10 +2,12 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from check_numa_inventory import verify
+from check_hub_evidence import read_bounded
+from check_numa_inventory import CAP, verify
 
 
 def capture(nodes):
@@ -33,3 +35,17 @@ class NumaInventoryCheck(unittest.TestCase):
             verify(raw + b" ", digest)
         with self.assertRaisesRegex(ValueError, "node count"):
             verify(*capture({"status": "observed", "value": []}))
+
+
+    def test_bounded_capture_read_rejects_oversize_file_and_symlink(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "capture"
+            path.write_bytes(b"x" * (CAP + 1))
+            with self.assertRaisesRegex(ValueError, "bounded"):
+                read_bounded(path, max_bytes=CAP)
+            path.write_bytes(b"x" * CAP)
+            self.assertEqual(len(read_bounded(path, max_bytes=CAP)), CAP)
+            alias = Path(work) / "symlink"
+            alias.symlink_to(path)
+            with self.assertRaises(OSError):
+                read_bounded(alias, max_bytes=CAP)

@@ -29,7 +29,7 @@ def main():
     cli.add_argument("--expected-sha256", required=True)
     args = cli.parse_args()
     try:
-        out = verify(read_bounded(args.report), args.expected_sha256)
+        out = verify(read_bounded(args.report, max_bytes=CAP), args.expected_sha256)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"NUMA inventory rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
