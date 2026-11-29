@@ -166,3 +166,14 @@ recorded file digest:
 python3 -B scripts/check_block_queue_evidence.py --report block-queue.json \
   --device nvme0n1 --expected-sha256 "$BLOCK_QUEUE_SHA256"
 ```
+
+
+For a development smoke test on an explicitly selected local device:
+
+```sh
+python3 -B tests/hub_passive_smoke.py ./eld-engine --block-queue-device nvme0n1
+```
+
+The smoke test checks the recommended command, stdout size and receipt, then
+rejects a different device or digest. It never opens the disk, runs a disk
+workload, or adds this check to the default passive suite.

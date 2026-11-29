@@ -269,6 +269,39 @@ def smoke_selected_block_stats(binary, directory, cap, device):
     print(f"Selected passive block stats evidence correlates: {result['status']} (throughput not measured)")
 
 
+def smoke_selected_block_queue(binary, directory, cap, device):
+    evidence = Path(directory) / "not-created-by-block-queue-plan.json"
+    plan = bringup_preview(cap, secrets.token_hex(16), str(evidence), block_queue_device=device)
+    step, = [row for row in plan["steps"] if row["id"] == "selected_block_queue_profile"]
+    if (plan["execution"] != "none" or evidence.exists() or step["status"] != "planned"
+            or step["argv"] != ["eld-engine", "storage", "block-queue", "--device", device]):
+        raise ValueError("block queue check is unsupported or differs from the selected plan")
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("block queue report exceeded the output size")
+    report = Path(directory) / "selected-block-queue.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_block_queue_evidence.py"
+    command = [sys.executable, "-B", str(checker), "--report", str(report), "--device",
+               device, "--expected-sha256", digest]
+    result = parse(invoke(*command))
+    if (result["device"] != device or result["report_sha256"] != digest
+            or result["media_type"] != "not_assessed" or result["throughput"] != "not_assessed"
+            or result["hardware_identity"] != "not_verified"):
+        raise ValueError("unexpected block queue report scope")
+    for idx, value, error in (
+        (-3, "sdb" if device == "sda" else "sda", b"wrong block queue report scope or device"),
+        (-1, ("1" if digest.startswith("0") else "0") + digest[1:], b"report differs from selected SHA-256"),
+    ):
+        bad = command.copy()
+        bad[idx] = value
+        refused = subprocess.run(bad, capture_output=True, timeout=15)
+        if refused.returncode != 1 or refused.stdout or error not in refused.stderr:
+            raise ValueError("block queue report accepted against a mismatched selection or digest")
+    print(f"Selected passive block queue evidence correlates: {result['status']} (media and throughput unassessed)")
+
+
 def smoke_selected_voltage(binary, directory, cap, sensor, channel):
     evidence = Path(directory) / "not-created-by-voltage-plan.json"
     plan = bringup_preview(cap, secrets.token_hex(16), str(evidence),
@@ -301,7 +334,7 @@ def smoke_selected_voltage(binary, directory, cap, sensor, channel):
 
 
 def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None,
-          voltage_sensor=None, voltage_channel=None):
+          voltage_sensor=None, voltage_channel=None, block_queue_device=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -447,6 +480,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             smoke_selected_sata(binary, directory, cap, sata_link)
         if block_device is not None:
             smoke_selected_block_stats(binary, directory, cap, block_device)
+        if block_queue_device is not None:
+            smoke_selected_block_queue(binary, directory, cap, block_queue_device)
         if voltage_sensor is not None:
             smoke_selected_voltage(binary, directory, cap, voltage_sensor, voltage_channel)
     print("Engine passive evidence smoke passed (baseline, negotiated options, PCIe/EDAC plan, missing NIC/NVMe, and read windows)")
@@ -460,6 +495,7 @@ if __name__ == "__main__":
     parser.add_argument("--usb-link-device", help="opt in to one known local USB topology device")
     parser.add_argument("--thermal-cooling-device", help="opt in to one known cooling-device state")
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
+    parser.add_argument("--block-queue-device", help="opt in to one known block-device queue profile")
     parser.add_argument("--block-stats-device", help="opt in to one known block-device counter snapshot")
     parser.add_argument("--voltage-sensor", help="opt in to one known hwmon voltage sensor")
     parser.add_argument("--voltage-channel", type=int)
@@ -469,4 +505,4 @@ if __name__ == "__main__":
     smoke(parsed.engine.resolve(strict=True),
           parsed.pcie_health_device, parsed.cpufreq_policy, parsed.usb_link_device,
           parsed.thermal_cooling_device, parsed.sata_link, parsed.block_stats_device,
-          parsed.voltage_sensor, parsed.voltage_channel)
+          parsed.voltage_sensor, parsed.voltage_channel, parsed.block_queue_device)
