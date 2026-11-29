@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from plan_engine_asset import ASSETS, LOADER, asset_preview, staging_preview
+from plan_engine_asset import ASSETS, LOADER, asset_preview, staging_preview, verify_selected_release
 
 
 def fixture():
@@ -35,6 +35,13 @@ class AssetPreview(unittest.TestCase):
         self.assertEqual(result["provenance"], "not_verified")
         self.assertEqual(result["deployment"], "not_authorized")
         self.assertEqual(result["qualification"], "not_declared")
+
+    def test_independent_release_identity_rejects_stale_and_wrong_commit(self):
+        data = fixture()
+        verify_selected_release(data, "v0.3.0", "f" * 40)
+        for version, commit in (("v0.2.9", "f" * 40), ("v0.3.0", "a" * 40), ("v0.3.0", "ffff")):
+            with self.assertRaises(ValueError):
+                verify_selected_release(data, version, commit)
 
     def test_dynamic_requires_confirmed_facts_and_numeric_floor(self):
         data = fixture()

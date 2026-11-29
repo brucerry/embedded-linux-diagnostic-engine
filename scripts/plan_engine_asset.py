@@ -122,10 +122,21 @@ def selected_manifest(raw, expected_sha256=None):
     return selected_input(raw, expected_sha256, MAX_MANIFEST, "manifest")
 
 
+def verify_selected_release(manifest, expected_version, expected_commit):
+    check(type(expected_version) is str and 1 <= len(expected_version) <= 64,
+          "invalid independently selected release version")
+    check(type(expected_commit) is str and re.fullmatch(r"[0-9a-f]{40}", expected_commit),
+          "expected independently selected full source commit")
+    check(manifest.get("version") == expected_version and manifest.get("source_commit") == expected_commit,
+          "manifest differs from selected release version or source commit")
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--manifest", required=True)
     cli.add_argument("--manifest-sha256", help="independently selected manifest SHA-256")
+    cli.add_argument("--expected-version", help="independently selected release tag, paired with commit")
+    cli.add_argument("--expected-source-commit", help="independently selected exact 40-digit commit")
     cli.add_argument("--target-os", required=True)
     cli.add_argument("--target-arch", required=True)
     cli.add_argument("--glibc")
@@ -134,10 +145,17 @@ def main():
     cli.add_argument("--staging-facts", help="optional JSON observations for the selected staging directory")
     cli.add_argument("--staging-facts-sha256", help="independently selected staging observation SHA-256")
     args = cli.parse_args()
+    if (args.expected_version is None) != (args.expected_source_commit is None):
+        cli.error("--expected-version and --expected-source-commit must be used together")
+    if args.expected_source_commit and args.manifest_sha256 is None:
+        cli.error("release selection requires --manifest-sha256")
     if args.staging_facts_sha256 is not None and args.staging_facts is None:
         cli.error("--staging-facts-sha256 requires --staging-facts")
     try:
         manifest, selection = selected_manifest(read_bounded(args.manifest), args.manifest_sha256)
+        if args.expected_source_commit is not None:
+            verify_selected_release(manifest, args.expected_version, args.expected_source_commit)
+            selection["release_selection"] = "matched"
         result = asset_preview(manifest, args.target_os, args.target_arch,
                                args.glibc, args.loader, args.library)
         result["manifest"] = selection
