@@ -48,6 +48,9 @@ jobs:
           python3 -B tests/tegrastats_capture_smoke.py ./target/release/eld-engine
           python3 -B tests/amdgpu_ras_capture_smoke.py ./target/release/eld-engine
 
+      - name: Verify explicit passive selectors preserve unavailable
+        run: python3 -B tests/optional_absence_smoke.py ./target/release/eld-engine
+
       - name: Check optional codec fixture logic
         run: python3 -B -m unittest discover -s codec
 
