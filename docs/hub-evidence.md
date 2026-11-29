@@ -661,7 +661,11 @@ manifest may contain no rows if none have arrived yet. Counts distinguish
 `no_capture`, unavailable, not assessed, and the explicit PCIe requirement
 pass/fail outcomes. A capture for an unlisted board or with the wrong exact
 profile or Engine digest is refused. These counts describe only the selected
-evidence, not production yield or release approval.
+evidence, not production yield or release approval. For reproducible handoffs,
+also add `--expected-manifest-sha256 SHA256` using an independently recorded
+capture-manifest digest. This rejects a different snapshot, even if it
+describes the same board labels. A digest does not establish freshness or
+authenticity on its own.
 
 To preview a passive NIC window, specify both `--network-interface eth0` and
 `--network-sample-ms 1000` to `plan_hub_passive.py`. The selected capture must

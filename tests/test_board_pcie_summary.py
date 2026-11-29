@@ -188,6 +188,16 @@ class BoardPcieSummaryTest(unittest.TestCase):
         output = json.loads(accepted.stdout)
         self.assertEqual([r["evidence_outcome"] for r in output["boards"]],
                          ["pass", "unavailable", "no_capture"])
+        pinned = [*cmd, "--expected-manifest-sha256", hashlib.sha256(capture.read_bytes()).hexdigest()]
+        self.assertEqual(subprocess.run(pinned, cwd=self.path, capture_output=True, check=True,
+                                        timeout=5).stdout, accepted.stdout)
+        original = capture.read_bytes()
+        capture.write_bytes(original + b" ")
+        rejected_manifest = subprocess.run(pinned, cwd=self.path, capture_output=True, timeout=5)
+        self.assertEqual(rejected_manifest.returncode, 1)
+        self.assertFalse(rejected_manifest.stdout)
+        self.assertIn(b"capture manifest differs", rejected_manifest.stderr)
+        capture.write_bytes(original)
         raw = self.path / (a["run_id"] + ".evidence.json")
         raw.write_bytes(raw.read_bytes() + b" ")
         rejected = subprocess.run(cmd, cwd=self.path, capture_output=True, timeout=5)

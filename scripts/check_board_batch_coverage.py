@@ -11,7 +11,7 @@ from summarize_board_pcie import LABEL, summarize, valid_digest
 OUTCOMES = ("pass", "fail", "unavailable", "not_assessed", "no_capture")
 
 
-def verify(manifest_raw, directory, roster_raw, expected_roster_sha256):
+def verify(manifest_raw, directory, roster_raw, expected_roster_sha256, expected_manifest_sha256=None):
     check(type(roster_raw) is bytes and 0 < len(roster_raw) <= 8192, "invalid roster size")
     roster_hash = hashlib.sha256(roster_raw).hexdigest()
     check(valid_digest(expected_roster_sha256) and expected_roster_sha256 == roster_hash,
@@ -31,6 +31,10 @@ def verify(manifest_raw, directory, roster_raw, expected_roster_sha256):
         check(name.casefold() not in seen, "duplicate expected board")
         seen.add(name.casefold())
         expected[name] = board
+    manifest_hash = hashlib.sha256(manifest_raw).hexdigest()
+    if expected_manifest_sha256 is not None:
+        check(valid_digest(expected_manifest_sha256) and expected_manifest_sha256 == manifest_hash,
+              "capture manifest differs from the selected digest")
     manifest = parse(manifest_raw)
     check(type(manifest) is dict and manifest.keys() == {"schema_version", "boards"}
           and type(manifest["schema_version"]) is int and manifest["schema_version"] == 2
@@ -57,7 +61,7 @@ def verify(manifest_raw, directory, roster_raw, expected_roster_sha256):
         result.append({"board": name, "evidence_outcome": status, "run_id": run})
     return {"schema_version": 1, "kind": "offline_pcie_roster_coverage", "counts": counts,
             "boards": result, "roster_sha256": roster_hash,
-            "manifest_sha256": hashlib.sha256(manifest_raw).hexdigest(),
+            "manifest_sha256": manifest_hash,
             "hardware_identity": "not_verified", "manufacturing_yield": "not_assessed"}
 
 
@@ -66,10 +70,13 @@ def main():
     cli.add_argument("--manifest", required=True, type=Path)
     cli.add_argument("--roster", required=True, type=Path)
     cli.add_argument("--expected-roster-sha256", required=True)
+    cli.add_argument("--expected-manifest-sha256",
+                     help="require the exact independently selected capture manifest bytes")
     args = cli.parse_args()
     try:
         out = verify(read_bounded(args.manifest), args.manifest.parent,
-                     read_bounded(args.roster), args.expected_roster_sha256)
+                     read_bounded(args.roster), args.expected_roster_sha256,
+                     args.expected_manifest_sha256)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Board coverage evidence rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
