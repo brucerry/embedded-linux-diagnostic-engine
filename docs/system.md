@@ -131,6 +131,16 @@ capture digest. A verified report records what the device reported; it
 does not verify the unit, sensor calibration, or hardware identity. Older
 development captures carrying a Celsius label are interpreted as raw values.
 
+For the development smoke, explicitly select a known local channel:
+
+```sh
+python3 -B tests/hub_passive_smoke.py ./eld-engine --temperature-sensor hwmon0 --temperature-channel 1
+```
+
+The preview and smoke require schema 2 with an unknown unit. They correlate the
+selected command and digest without interpreting a Celsius value or testing
+thermal health.
+
 ### Inspect one saved thermal zone
 
 ```sh
