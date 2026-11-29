@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_hub_evidence import check, parse, read_bounded  # noqa: E402
-from plan_engine_asset import asset_preview  # noqa: E402
+from plan_engine_asset import asset_preview, version  # noqa: E402
 from release_manifest import MANIFEST, MAX_ASSET, open_regular  # noqa: E402
 
 
@@ -23,6 +23,26 @@ def smoke(directory):
         check(preview["status"] == "metadata_candidate"
               and preview["deployment"] == "not_authorized"
               and preview["execution"] == "none", "unexpected asset preview status")
+        if cpu == "x86_64":
+            # Exercise the direct GLIBC floor from the actual compiled ELF without
+            # requiring a machine with that older runtime.
+            below = list(version(entry["min_direct_glibc"]))
+            for index in (2, 1, 0):
+                if below[index]:
+                    below[index] -= 1
+                    break
+                below[index] = 9999
+            else:
+                raise ValueError("unexpected zero minimum GLIBC version")
+            rejected = asset_preview(manifest, "linux", cpu, ".".join(map(str, below)),
+                                     entry["interpreter"], entry["needed"])
+            check(rejected["status"] == "glibc_below_direct_floor"
+                  and rejected["asset"] is None, "older runtime was not refused")
+            absent = asset_preview(manifest, "linux", cpu, entry["min_direct_glibc"],
+                                   entry["interpreter"],
+                                   [name for name in entry["needed"] if name != "libc.so.6"])
+            check(absent["status"] == "missing_direct_library_confirmation"
+                  and absent["asset"] is None, "unconfirmed GLIBC dependency was not refused")
         result = preview["asset"]
         stream, st = open_regular(directory / result["file"], MAX_ASSET)
         with stream:
