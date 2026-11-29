@@ -9,9 +9,9 @@ import sys
 import tempfile
 
 
-def check_decoder(engine, capture, state):
+def check_decoder(engine, capture, state, run_prefix=()):
     selected = "0000:01:00.0"
-    argv = [engine, "accelerator", "nvidia-health-decode", "--device"]
+    argv = [*run_prefix, engine, "accelerator", "nvidia-health-decode", "--device"]
     # Remove exactly the one line terminator emitted by the C helper.
     literal = capture.removesuffix("\n")
     good = subprocess.run([*argv, selected, "--capture-text", literal],
@@ -55,7 +55,7 @@ def check_decoder(engine, capture, state):
         raise AssertionError("decoder accepted capture from a different BDF")
 
 
-def check(binary, engine=None):
+def check(binary, engine=None, run_prefix=()):
     prefix = "eld_nvml_v1,0000:01:00.0,"
     cases = [
         ("success", "43,130000,9007199254740993,0"),
@@ -67,7 +67,7 @@ def check(binary, engine=None):
     ]
     for state, out in cases:
         result = subprocess.run(
-            [binary, "--device", "00000000:01:00.0"],
+            [*run_prefix, binary, "--device", "00000000:01:00.0"],
             env={**os.environ, "TEST_STATE": state}, capture_output=True, text=True, timeout=3,
         )
         if "private-" in result.stdout + result.stderr:
@@ -76,9 +76,9 @@ def check(binary, engine=None):
         if (result.returncode, result.stdout) != expected:
             raise AssertionError(f"{state}: unexpected result {result}")
         if engine is not None and out is not None:
-            check_decoder(engine, result.stdout, state)
+            check_decoder(engine, result.stdout, state, run_prefix)
     invalid = subprocess.run(
-        [binary, "--device", "0000:01:20.0"], capture_output=True, text=True, timeout=3
+        [*run_prefix, binary, "--device", "0000:01:20.0"], capture_output=True, text=True, timeout=3
     )
     if (invalid.returncode, invalid.stdout) != (2, ""):
         raise AssertionError("invalid BDF was not rejected")
@@ -91,7 +91,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--include-dir", required=True, type=Path, help="official nvml.h directory")
     parser.add_argument("--engine", type=Path, help="trusted eld-engine binary for decoder coverage")
+    parser.add_argument("--qemu-user", type=Path, help="trusted QEMU user-mode executable")
+    parser.add_argument("--guest-sysroot", type=Path, help="matching guest runtime directory")
     args = parser.parse_args()
+    if (args.qemu_user is None) != (args.guest_sysroot is None):
+        parser.error("--qemu-user and --guest-sysroot must be supplied together")
+    run_prefix = ()
+    if args.qemu_user is not None:
+        if not args.qemu_user.is_file() or not os.access(args.qemu_user, os.X_OK):
+            parser.error("--qemu-user must be an executable file")
+        if not args.guest_sysroot.is_dir():
+            parser.error("--guest-sysroot must be a directory")
+        run_prefix = (str(args.qemu_user.resolve()), "-L", str(args.guest_sysroot.resolve()))
     if not (args.include_dir / "nvml.h").is_file():
         parser.error("--include-dir must contain an NVIDIA NVML header")
     root = Path(__file__).resolve().parent.parent
@@ -103,7 +114,7 @@ def main():
              str(root / "tests/nvml_health_fixture.c"), "-o", binary],
             check=True, timeout=30,
         )
-        check(binary, str(args.engine.resolve(strict=True)) if args.engine else None)
+        check(binary, str(args.engine.resolve(strict=True)) if args.engine else None, run_prefix)
 
 
 if __name__ == "__main__":

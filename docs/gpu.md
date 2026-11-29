@@ -107,6 +107,19 @@ The optional `--engine` argument checks the linked synthetic helper output
 through the actual Engine decoder, including BDF refusal, exact ECC counts,
 and unavailable metrics. It still does not load the NVIDIA driver.
 
+To reproduce the ARM64 userspace fixture on a Linux development host, use
+a matching cross compiler, QEMU user executable, and GNU guest sysroot.
+The Engine executable can be the ARM64/musl build:
+
+```sh
+CC=aarch64-linux-gnu-gcc python3 tests/nvml_health_fixture.py \
+  --include-dir "$NVML_INCLUDE_DIR" --qemu-user "$QEMU_AARCH64" \
+  --guest-sysroot "$AARCH64_SYSROOT" --engine "$ARM64_ENGINE"
+```
+
+This exercises the emulated ABI with synthetic readings, not Jetson
+hardware, a real NVIDIA driver, or GPU performance.
+
 ## Offline Jetson GPU sample
 
 If an integrated Jetson GPU has no usable PCI address, decode one saved
