@@ -32,6 +32,16 @@ is connected or responsive. A missing adapter and a registered adapter with
 an unavailable label are reported separately.
 [Linux I2C sysfs layout](https://docs.kernel.org/i2c/i2c-sysfs.html)
 
+On the controller, validate saved stdout against the selected bus and
+independently recorded digest:
+
+```sh
+python3 -B scripts/check_i2c_adapter_evidence.py --report i2c.json --bus 0 \
+    --expected-sha256 "$I2C_SHA256"
+```
+
+This does not prove the device identity or test the bus.
+
 ## I2C fixture read latency
 
 Use a dedicated adapter and a fixture documented to support standalone reads of the selected length at the selected address. Reads can have side effects, including consuming queued data, clearing status, or advancing a device pointer. Choose an isolated fixture without equipment that relies on that device state.
