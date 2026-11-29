@@ -153,3 +153,15 @@ python3 -B scripts/check_pcie_locality_evidence.py \
 
 Optionally pass the independently selected `--expected-sha256`. A matching
 report does not verify hardware identity or infer CPU affinity.
+
+
+For the development smoke, explicitly select a PCI function on the local
+test machine:
+
+```sh
+python3 -B tests/hub_passive_smoke.py ./eld-engine --pcie-locality-device 0000:01:00.0
+```
+
+This checks the preview, read-only evidence, and independently selected report
+digest. An unavailable function exercises the reporting path only, and the
+smoke never measures latency, throughput, or CPU affinity.
