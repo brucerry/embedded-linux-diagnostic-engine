@@ -48,6 +48,8 @@ mkdir -m 700 -- "$out"
 stage="$out/assets"
 mkdir -m 700 -- "$stage"
 export CARGO_TARGET_DIR="$out/cargo-target" RUSTC="$rustc"
+# Keep the packages small without changing the ordinary SDK or developer build.
+export CARGO_PROFILE_RELEASE_STRIP=symbols
 cargo build --release --locked --offline --target x86_64-unknown-linux-gnu --bin eld-engine
 CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$lld" \
 CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS='-C linker-flavor=ld.lld -C link-self-contained=yes' \
