@@ -571,6 +571,27 @@ diagnostic bitmask if the capability is advertised. This is not part of
 `qualify passive`; it neither reads kernel logs nor concludes root cause.
 Verify saved bytes separately using the [kernel taint checker](system.md#read-the-running-kernel-taint-flags).
 
+For a review of multiple explicit, standalone checks, use a saved capabilities
+snapshot from the exact intended Engine binary and a digest selected independently:
+
+```sh
+python3 -B scripts/plan_board_bringup.py \
+  --capabilities capabilities.json --capabilities-sha256 "$CAPABILITIES_SHA256" \
+  --run-id 0123456789abcdef0123456789abcdef --evidence-path /tmp/qualification.json \
+  --kernel-module xhci_pci --pcie-locality-device 0000:01:00.0 \
+  --hugetlb-size-kib 2048 --block-queue-device nvme0n1
+```
+
+These arguments are examples, not hardware defaults. Each selected command
+is a separate `standalone_readonly` step with its own output bound. A
+`planned` row means the saved capability contract matched; it does not mean
+the device exists. The preview does not create the evidence file or execute
+a command. Hub should present the exact standalone command before execution
+and preserve its report and digest separately from `qualify passive`. Use the
+component guides for [kernel module and HugeTLB evidence](system.md), [PCIe
+locality](pcie.md#selected-pcie-function-locality), and [block queue
+geometry](storage.md#passive-block-queue-profile).
+
 ### Offline comparison across selected boards
 
 Run `python3 scripts/summarize_board_pcie.py --manifest /private/batch/batch.json`
