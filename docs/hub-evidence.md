@@ -109,6 +109,23 @@ from the same device, boot, or instant. Keep authenticated target and capture
 timing outside this summary. It preserves each report's status and does not
 infer link health, throughput, or physical queue capacity.
 
+## Selected local RDMA port
+
+The bring-up preview accepts `--rdma-device mlx5_0 --rdma-port 1` when the
+deployed Engine advertises `contracts.passive_rdma_port` schema 1 and
+`explicit_local_port_only`. The preview checks neither availability nor
+hardware identity and does not run a command. If separately approved, run
+the literal command, require successful exit, cap stdout at 4 KiB, and check
+the captured bytes and selected port on the controller:
+
+```sh
+python3 -B scripts/check_passive_rdma_report.py --report rdma.json \
+    --device mlx5_0 --port 1 --expected-sha256 "$RDMA_SHA256"
+```
+
+This is the kernel's local port view, not a throughput or Ethernet rate
+measurement. See the [local port guide](network.md#passive-local-rdma-port).
+
 ## Selected CPU thermal throttle snapshot
 
 When `contracts.passive_cpu_thermal_throttle` advertises schema 1 and

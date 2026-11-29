@@ -17,6 +17,29 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_rdma_preview_requires_both_explicit_selectors_and_compatible_contract(self):
+        def step(device=None, port=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             rdma_device=device, rdma_port=port)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("rdma-port", result["passive_plan"]["argv"])
+            return [s for s in result["steps"] if s["id"] == "selected_rdma_port"]
+
+        self.assertEqual(step(), [])
+        self.assertEqual(step("mlx5_0", 1)[0]["status"], "unsupported")
+        scopes = self.cap["contracts"]
+        scopes["passive_rdma_port"] = {"schema": True, "scope": "explicit_local_port_only"}
+        self.assertEqual(step("mlx5_0", 1)[0]["status"], "unsupported")
+        scopes["passive_rdma_port"]["schema"] = 1
+        planned, = step("mlx5_0", 1)
+        self.assertEqual(planned["argv"], ["eld-engine", "fabric", "rdma-port", "--device",
+                                          "mlx5_0", "--port", "1"])
+        self.assertEqual(planned["max_stdout_bytes"], 4096)
+        self.assertEqual(planned["throughput"], "not_assessed")
+        for d, n in (("mlx5_0", None), (None, 1), ("../a", 1), ("a", True), ("a", 2**32)):
+            with self.subTest(device=d, port=n), self.assertRaises(ValueError):
+                step(d, n)
+
     def test_throttle_preview_requires_selected_cpu_and_exact_scope(self):
         def step(cpu=None):
             out = preview(self.cap, self.run_id, "/tmp/new-run/result.json", throttle_cpu=cpu)

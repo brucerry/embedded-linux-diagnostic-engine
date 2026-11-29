@@ -4,6 +4,7 @@ import argparse
 import json
 
 from check_cpufreq_policy_evidence import valid_policy
+from check_passive_rdma_report import CAPTURE_LIMIT as RDMA_REPORT_LIMIT, NAME as RDMA_NAME
 from check_hub_evidence import (
     EDAC_CONTROLLER, MMC_CARD, NVME_CONTROLLER, PCI_BDF, check, pcie_expectations, read_selected_json, valid_nic_interface,
 )
@@ -22,7 +23,8 @@ def supports(contracts, key, flag, scope=None):
 def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_controller=None,
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
-            network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None):
+            network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
+            rdma_device=None, rdma_port=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -58,6 +60,11 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
     if throttle_cpu is not None:
         check(type(throttle_cpu) is int and 0 <= throttle_cpu <= 9_999_999,
               "invalid requested throttle CPU")
+    rdma_requested = rdma_device is not None or rdma_port is not None
+    if rdma_requested:
+        check(type(rdma_device) is str and RDMA_NAME.fullmatch(rdma_device)
+              and type(rdma_port) is int and 0 <= rdma_port <= 2**32 - 1,
+              "provide one explicit RDMA device and numeric port")
     check(type(kernel_taint) is bool, "invalid kernel taint request")
     check(type(accelerator_correlation) is bool, "invalid accelerator correlation request")
     check(type(capabilities) is dict, "unsupported capabilities")
@@ -175,6 +182,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                                   for role, _, bound in specs],
                         next_device_action="not_planned", runtime_probe="not_performed")
         steps.append(step)
+    if rdma_requested:
+        row = contracts.get("passive_rdma_port")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "explicit_local_port_only")
+        step = {"id": "selected_rdma_port", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "fabric", "rdma-port", "--device", rdma_device,
+                              "--port", str(rdma_port)], scope="standalone_readonly",
+                        max_stdout_bytes=RDMA_REPORT_LIMIT, throughput="not_assessed")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -200,6 +217,8 @@ def main():
     cli.add_argument("--pressure-series-samples", type=int)
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
+    cli.add_argument("--rdma-device", help="preview one local RDMA port with --rdma-port")
+    cli.add_argument("--rdma-port", type=int)
     cli.add_argument("--throttle-cpu", type=int, help="preview one selected CPU throttle snapshot")
     cli.add_argument("--kernel-taint", action="store_true")
     cli.add_argument("--accelerator-correlation", action="store_true")
@@ -211,7 +230,8 @@ def main():
                       args.pcie_health_device, args.pcie_health_sample_ms,
                       args.pressure_series_samples, args.pressure_series_gap_ms, args.cpufreq_policy,
                       args.kernel_taint, network_pci_interface=args.network_pci_interface,
-                      accelerator_correlation=args.accelerator_correlation, throttle_cpu=args.throttle_cpu)
+                      accelerator_correlation=args.accelerator_correlation, throttle_cpu=args.throttle_cpu,
+                      rdma_device=args.rdma_device, rdma_port=args.rdma_port)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
