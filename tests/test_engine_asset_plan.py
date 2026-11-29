@@ -1,6 +1,10 @@
 import copy
+import hashlib
+import json
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -87,3 +91,39 @@ class AssetPreview(unittest.TestCase):
                       {"available_bytes": -1}, {"available_bytes": 1 << 63}, {"extra": False}):
             with self.subTest(patch=patch), self.assertRaises(ValueError):
                 staging_preview(asset, {**ready, **patch})
+
+class AssetPreviewCli(unittest.TestCase):
+    def test_staged_facts_and_manifest_bound_as_separate_cli_inputs(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            manifest, staging = root / "manifest.json", root / "staging.json"
+
+            def write(path, value):
+                raw = json.dumps(value).encode()
+                path.write_bytes(raw)
+                return hashlib.sha256(raw).hexdigest()
+
+            mh = write(manifest, fixture())
+            sh = write(staging, {"private": True, "writable": True,
+                                 "mount_executable": False, "available_bytes": 2048})
+            script = Path(__file__).resolve().parents[1] / "scripts" / "plan_engine_asset.py"
+            cli = [sys.executable, "-B", str(script), "--manifest", str(manifest),
+                   "--target-os", "linux", "--target-arch", "aarch64",
+                   "--manifest-sha256", mh]
+
+            def run(*extra):
+                return subprocess.run([*cli, *extra], check=False, capture_output=True, text=True)
+
+            result = run("--staging-facts", str(staging), "--staging-facts-sha256", sh)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            r = json.loads(result.stdout)
+            self.assertEqual(r["manifest"], {"digest_selection": "matched", "sha256": mh})
+            self.assertEqual(r["staging_facts"], {"digest_selection": "matched", "sha256": sh})
+            self.assertEqual(r["staging_status"], "noexec_mount")
+            self.assertEqual(r["deployment"], "not_authorized")
+            for extra in (("--staging-facts-sha256", sh),
+                          ("--staging-facts", str(staging), "--staging-facts-sha256", mh)):
+                with self.subTest(extra=extra):
+                    invalid = run(*extra)
+                    self.assertNotEqual(invalid.returncode, 0)
+                    self.assertEqual(invalid.stdout, "")
