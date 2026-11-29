@@ -27,6 +27,14 @@ schema-1 JSON object to stdout and does not create Markdown or PDF files.
 Choose the connector explicitly. The result distinguishes an observed
 disconnected connector from unavailable, inaccessible, invalid or changed
 attributes. Advertised mode names are not active timing or signal proof.
+On the controller, bind the saved JSON to the selected connector and an
+independently recorded digest:
+
+```sh
+python3 -B scripts/check_hdmi_connector.py --report hdmi.json \
+  --connector card0-HDMI-A-1 --expected-sha256 "$RECORDED_SHA256"
+```
+
 
 `hdmi capture` uses the camera streaming benchmark on an explicitly identified, dedicated HDMI capture device. The result covers delivery rate and jitter at that device. Output-to-capture latency requires a synchronized stimulus and reference. Verification used simulated V4L2 transactions and inert connector attributes. Physical video and HDMI results remain unverified.
 
