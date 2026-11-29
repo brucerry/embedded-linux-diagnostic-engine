@@ -42,6 +42,27 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             selected("../sda")
 
+    def test_kernel_module_preview_is_explicit_and_not_binary_identity(self):
+        key = "passive_kernel_module_labels"
+        def selected(module=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", kernel_module=module)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("module", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == "selected_kernel_module_labels"]
+
+        self.assertEqual(selected(), [])
+        for bad in ("", "../xhci_pci", "foo/bar", "foo\n", "x"*65, True):
+            with self.assertRaises(ValueError):
+                selected(bad)
+        self.assertEqual(selected("xhci_pci")[0]["status"], "unsupported")
+        self.cap["contracts"][key] = {"schema": True, "scope": "explicit_module_only"}
+        self.assertEqual(selected("xhci_pci")[0]["status"], "unsupported")
+        self.cap["contracts"][key]["schema"] = 1
+        step, = selected("xhci_pci")
+        self.assertEqual(step["argv"], ["eld-engine", "kernel", "module", "--name", "xhci_pci"])
+        self.assertEqual((step["module_binary_identity"], step["device_firmware"]),
+                         ("not_verified", "not_assessed"))
+
     def test_hugetlb_preview_requires_a_selected_power_of_two(self):
         key = "passive_hugetlb_pool"
         def selected(size=None):
