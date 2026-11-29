@@ -16,6 +16,7 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | Thermal cooling state | Match the selected device and report digest; distinguish unavailable fields and ordinal current/max state. No RPM, airflow or throttling conclusion. | Separate optional development run; see [cooling-state smoke](#optional-cooling-state-smoke). |
 | CPU frequency policy | Scope and digest for the selected policy; record separate driver-reported and hardware frequencies. Unavailable hardware frequency is not zero. | Separate development build with `passive_cpufreq_policy`; see [selected CPU policy](system.md#read-one-cpu-frequency-policy). |
 | Linux powercap inventory | Exact inventory digest and selected powercap zone; preserve inaccessible, unavailable and numerical zero separately. Never raise privileges just to populate the result. | Separate development run on a host that exposes powercap; see [saved powercap inventory](power.md#read-saved-linux-powercap-inventory). |
+| Block-device counters | Keep one selected name and exact report digest. Track reported fields without assuming absent fields are zero. | Separate optional development run; see [block counters smoke](#optional-block-counter-smoke). |
 | SATA negotiated link speed | Preserve the three independent fields and their statuses. Bind the saved report to one selected topology link and digest. | Separate optional development run; see [SATA link smoke](#optional-sata-link-smoke). |
 | USB connection speed | Keep the selected topology ID, report digest, and exact observation status. Reject a different ID or digest. Link speed is not measured throughput. | Separate optional development run; no USB endpoint traffic. See [selected USB link smoke](#optional-usb-link-smoke). |
 | Logical I2C adapter label | Verify the selected logical bus, saved stdout digest and exact label status; an absent adapter differs from a registered adapter without a readable label. Do not use this to infer a response from any peripheral. | Separate optional development check with `passive_i2c_adapter_label`; no scanning or traffic. See [adapter label](peripherals.md#read-one-i2c-adapter-label). |
@@ -50,6 +51,21 @@ only if the deployed Engine advertises the matching capability. It does not
 run the command or schedule a PCIe follow-up. This option is separate from
 `--network-interface` and its sampled link health window. See the
 [PCI mapping evidence contract](hub-evidence.md#selected-interface-pci-mapping).
+
+### Optional block counter smoke
+
+On a separately approved Linux host, select a known kernel block name:
+
+```sh
+python3 -B tests/hub_passive_smoke.py /absolute/path/to/eld-engine \
+  --block-stats-device sda
+```
+
+This adds one selected sysfs read to the passive development suite. The
+captured report must match the selected device and digest; the checker
+must reject it for a different device. It never measures throughput,
+issues disk I/O, or infers attachment continuity across captures.
+This does not replace the frozen OpenWrt baseline.
 
 ### Optional SATA link smoke
 

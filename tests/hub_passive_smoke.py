@@ -241,7 +241,35 @@ def smoke_selected_sata(binary, directory, cap, link):
     print(f"Selected passive SATA link evidence correlates: {result['status']} (throughput not measured)")
 
 
-def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None):
+def smoke_selected_block_stats(binary, directory, cap, device):
+    evidence = Path(directory) / "not-created-by-block-plan.json"
+    plan = bringup_preview(cap, secrets.token_hex(16), str(evidence), block_device=device)
+    step, = [row for row in plan["steps"] if row["id"] == "selected_block_io_counters"]
+    if (plan["execution"] != "none" or evidence.exists() or step["status"] != "planned"
+            or step["argv"] != ["eld-engine", "storage", "block-stats", "--device", device]):
+        raise ValueError("block stats check is unsupported or differs from the selected plan")
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("block stats report exceeded the output size")
+    report = Path(directory) / "selected-block-stats.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_block_stats_evidence.py"
+    command = [sys.executable, "-B", str(checker), "--report", str(report), "--device",
+               device, "--expected-sha256", digest]
+    result = parse(invoke(*command))
+    if (result["device"] != device or result["report_sha256"] != digest
+            or result["throughput_measured"] is not False or result["hardware_identity"] != "not_verified"):
+        raise ValueError("unexpected block stats report scope")
+    bad = command.copy()
+    bad[-3] = "sdb" if device == "sda" else "sda"
+    refused = subprocess.run(bad, capture_output=True, timeout=15)
+    if refused.returncode != 1 or refused.stdout or b"wrong block stats scope or device" not in refused.stderr:
+        raise ValueError("block stats report accepted for a different device")
+    print(f"Selected passive block stats evidence correlates: {result['status']} (throughput not measured)")
+
+
+def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -385,6 +413,8 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             smoke_selected_cooling(binary, directory, cap, cooling_device)
         if sata_link is not None:
             smoke_selected_sata(binary, directory, cap, sata_link)
+        if block_device is not None:
+            smoke_selected_block_stats(binary, directory, cap, block_device)
     print("Engine passive evidence smoke passed (baseline, negotiated options, PCIe/EDAC plan, missing NIC/NVMe, and read windows)")
 
 
@@ -396,7 +426,8 @@ if __name__ == "__main__":
     parser.add_argument("--usb-link-device", help="opt in to one known local USB topology device")
     parser.add_argument("--thermal-cooling-device", help="opt in to one known cooling-device state")
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
+    parser.add_argument("--block-stats-device", help="opt in to one known block-device counter snapshot")
     parsed = parser.parse_args()
     smoke(parsed.engine.resolve(strict=True),
           parsed.pcie_health_device, parsed.cpufreq_policy, parsed.usb_link_device,
-          parsed.thermal_cooling_device, parsed.sata_link)
+          parsed.thermal_cooling_device, parsed.sata_link, parsed.block_stats_device)
