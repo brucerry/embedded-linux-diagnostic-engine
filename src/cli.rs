@@ -324,6 +324,7 @@ fn help() {
         "Usage:
   eld-engine capabilities
   eld-engine memory hugepages --size-kib 2048
+  eld-engine memory thp-policy
   eld-engine pressure
   eld-engine pressure series --samples N --interval-ms MS
   eld-engine hwmon temperature --sensor hwmon0 --channel 1
@@ -530,6 +531,7 @@ fn capabilities() -> String {
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
+            r#""passive_thp_policy":{{"schema":1,"scope":"global_sysfs_settings_only"}},"#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
             r#""passive_thermal_cooling_state":{{"schema":1,"scope":"explicit_cooling_device_only"}},"#,
             r#""passive_hwmon_fan":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"rpm"}},"#,
@@ -575,7 +577,13 @@ pub(crate) fn run() -> Result<(), String> {
                     opts.number("--size-kib").ok_or("missing --size-kib")?,
                 );
             }
-            _ => return Err("expected memory hugepages with an explicit size".into()),
+            [mode] if mode == "thp-policy" => {
+                crate::thp_policy::run();
+                return Ok(());
+            }
+            _ => {
+                return Err("expected memory hugepages with an explicit size, or thp-policy".into())
+            }
         },
         "kernel" => match args {
             [mode] if mode == "taint" => return crate::kernel_taint::run(),

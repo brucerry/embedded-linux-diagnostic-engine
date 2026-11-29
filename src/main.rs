@@ -50,6 +50,7 @@ mod sysfs;
 mod tegrastats_capture;
 mod thermal_cooling;
 mod thermal_throttle;
+mod thp_policy;
 mod uart;
 mod usb;
 

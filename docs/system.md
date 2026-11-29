@@ -271,6 +271,20 @@ An independently recorded `--expected-sha256` can select exact bytes.
 The checker does not infer hardware frequency from driver output or assess
 thermal throttling from independent samples.
 
+## Read the global THP policy
+
+```sh
+eld-engine memory thp-policy
+```
+
+Read the bracketed active options from the top-level Linux Transparent
+Huge Pages `enabled` and `defrag` sysfs settings. Each is reported
+independently as observed, unavailable, inaccessible, or invalid. These
+sequential readings do not measure THP allocations, indicate an individual
+process's behavior, or cover per-size settings. They do not read or change
+the reserved HugeTLB pool. The command does not modify settings or add load.
+[Linux THP settings](https://docs.kernel.org/admin-guide/mm/transhuge.html)
+
 ## Read a selected HugeTLB pool
 
 ```sh

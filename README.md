@@ -49,6 +49,7 @@ These commands do not generate test traffic or write to the selected device.
 | [Kernel diagnostic flags](docs/system.md#read-the-running-kernel-taint-flags) | `eld-engine kernel taint` | Current kernel taint mask and bit positions, not a root-cause or health verdict |
 | [CPU, memory, I/O pressure](docs/system.md#passive-linux-pressure-snapshot) | `eld-engine pressure` | Linux PSI where available |
 | [HugeTLB pool](docs/system.md#read-a-selected-hugetlb-pool) | `eld-engine memory hugepages --size-kib 2048` | Counts for one selected Linux huge-page size |
+| [Transparent Huge Pages policy](docs/system.md#read-the-global-thp-policy) | `eld-engine memory thp-policy` | Selected global Linux THP enable and defrag settings |
 | [Expected PCIe device](docs/pcie.md#check-expected-pci-devices) | `eld-engine inventory --require-pcie 0000:01:00.0=14c3:7990` | Whether the expected vendor/device is at that PCI address |
 | [PCIe locality](docs/pcie.md#selected-pcie-function-locality) | `eld-engine pcie locality --device 0000:01:00.0` | Kernel-reported NUMA node and local CPU hints for one function |
 | [Ethernet or Wi-Fi interface](docs/network.md#passive-network-link-health) | `eld-engine network health --interface eth0 --sample-ms 1000` | Link state and comparable error/drop counter changes, not throughput |
