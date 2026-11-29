@@ -29,7 +29,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
-            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None):
+            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if expected_pcie is not None:
@@ -77,6 +77,8 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         check(valid_voltage_selection(voltage_sensor, voltage_channel), "invalid requested voltage sensor or channel")
     if block_device is not None:
         check(valid_block_device(block_device), "invalid requested block device")
+    if block_queue_device is not None:
+        check(valid_block_device(block_queue_device), "invalid requested block queue device")
     if sata_link is not None:
         check(valid_sata_link(sata_link), "invalid requested SATA link")
     if cooling_device is not None:
@@ -270,6 +272,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=4096,
                         throughput="not_assessed", device_continuity="not_assessed")
         steps.append(step)
+    if block_queue_device is not None:
+        row = contracts.get("passive_block_queue_profile")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "selected_queue_attributes_only")
+        step = {"id": "selected_block_queue_profile", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "storage", "block-queue", "--device", block_queue_device],
+                        scope="standalone_readonly", max_stdout_bytes=4096,
+                        media_type="not_assessed", throughput="not_assessed")
+        steps.append(step)
     if voltage_requested:
         row = contracts.get("passive_hwmon_voltage")
         selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
@@ -309,6 +321,7 @@ def main():
     cli.add_argument("--i2c-adapter-bus", type=int, help="preview a selected logical I2C label")
     cli.add_argument("--voltage-sensor", help="preview one voltage channel on this sensor")
     cli.add_argument("--voltage-channel", type=int)
+    cli.add_argument("--block-queue-device", help="preview one selected block-device queue profile")
     cli.add_argument("--block-stats-device", help="preview one block-device counter snapshot")
     cli.add_argument("--sata-link", help="preview one selected SATA topology link")
     cli.add_argument("--thermal-cooling-device", help="preview one cooling device state")
@@ -332,7 +345,7 @@ def main():
                       i2c_bus=args.i2c_adapter_bus, usb_device=args.usb_link_device,
                       cooling_device=args.thermal_cooling_device, sata_link=args.sata_link,
                       block_device=args.block_stats_device, voltage_sensor=args.voltage_sensor,
-                      voltage_channel=args.voltage_channel)
+                      voltage_channel=args.voltage_channel, block_queue_device=args.block_queue_device)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

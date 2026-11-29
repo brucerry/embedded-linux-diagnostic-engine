@@ -17,6 +17,31 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_block_queue_preview_is_explicit_and_requires_exact_scope(self):
+        key = "passive_block_queue_profile"
+
+        def selected(device=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", block_queue_device=device)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("block-queue", result["passive_plan"]["argv"])
+            return [step for step in result["steps"] if step["id"] == "selected_block_queue_profile"]
+
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected("sda"), [{"id": "selected_block_queue_profile", "status": "unsupported"}])
+        self.cap["contracts"][key] = {"schema": True, "scope": "selected_queue_attributes_only"}
+        self.assertEqual(selected("sda")[0]["status"], "unsupported")
+        self.cap["contracts"][key] = {"schema": 1, "scope": "selected_block_device_only"}
+        self.assertEqual(selected("sda")[0]["status"], "unsupported")
+        self.cap["contracts"][key]["scope"] = "selected_queue_attributes_only"
+        result, = selected("sda")
+        self.assertEqual(result["argv"], ["eld-engine", "storage", "block-queue", "--device", "sda"])
+        self.assertEqual(result["scope"], "standalone_readonly")
+        self.assertEqual(result["max_stdout_bytes"], 4096)
+        self.assertEqual(result["media_type"], "not_assessed")
+        self.assertEqual(result["throughput"], "not_assessed")
+        with self.assertRaises(ValueError):
+            selected("../sda")
+
     def test_voltage_preview_requires_both_selectors_and_exact_unit(self):
         key = "passive_hwmon_voltage"
         def selected(sensor=None, channel=None):
