@@ -73,6 +73,13 @@ visible queue list changes. It does not read queue tuning settings, change
 configuration, or send traffic. These are kernel-visible queues, not a
 measurement of NIC capacity, descriptor rings, traffic balance or throughput.
 
+To group saved queue and PCI mapping evidence on the controller, invoke
+`scripts/summarize_network_topology.py` with the selected interface and
+both capture digests. Pass `--binding driver.json --binding-sha256 DIGEST`
+to include the separately saved driver binding. The three reports share
+a checked interface label; they do not prove the device stayed attached or
+that the reports came from the same instant.
+
 ## TCP loopback
 
 ```sh
