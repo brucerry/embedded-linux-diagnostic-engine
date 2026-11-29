@@ -10,7 +10,7 @@ from compare_inventory_evidence import capture
 ZONE = re.compile(r"thermal_zone(0|[1-9][0-9]{0,6})")
 
 
-def evaluate(raw, zone, expected=None):
+def evaluate(raw, zone, expected=None, *, expected_wait_ms=None):
     check(type(zone) is str and ZONE.fullmatch(zone), "expected an explicit canonical thermal zone")
     digest, _ = capture(raw, expected)
     evidence = parse(raw)
@@ -18,6 +18,11 @@ def evaluate(raw, zone, expected=None):
     check("thermal_window" in inv, "inventory does not contain a thermal window")
     verify_thermal_window(inv, evidence["elapsed_monotonic_ms"], max_wait_ms=60000)
     window = inv["thermal_window"]
+    if expected_wait_ms is not None:
+        check(type(expected_wait_ms) is int and 1 <= expected_wait_ms <= 60000,
+              "invalid selected thermal wait")
+        check(window["requested_wait_ms"] == expected_wait_ms,
+              "inventory window differs from independently selected thermal wait")
     first, second = (next((r for r in window[phase]["zones"] if r["zone"] == zone), None)
                      for phase in ("before", "after"))
     delta = next((r["difference_millicelsius"] for r in window["differences"] if r["zone"] == zone),
@@ -38,9 +43,11 @@ def main():
     cli.add_argument("--inventory", required=True)
     cli.add_argument("--zone", required=True)
     cli.add_argument("--expected-inventory-sha256")
+    cli.add_argument("--expected-wait-ms", type=int, help="independently selected sampling wait")
     a = cli.parse_args()
     try:
-        out = evaluate(read_bounded(a.inventory), a.zone, a.expected_inventory_sha256)
+        out = evaluate(read_bounded(a.inventory), a.zone, a.expected_inventory_sha256,
+                       expected_wait_ms=a.expected_wait_ms)
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
         cli.exit(1, f"Thermal evidence rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

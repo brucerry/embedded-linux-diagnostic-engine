@@ -45,3 +45,12 @@ class InventoryThermal(unittest.TestCase):
         ):
             with self.subTest(zone=zone, digest=digest), self.assertRaises(ValueError):
                 evaluate(raw, zone, digest)
+
+    def test_matches_requested_wait_independently_of_observed_elapsed(self):
+        self.assertEqual(evaluate(window(wait=1000), "thermal_zone0", expected_wait_ms=1000)
+                         ["requested_wait_ms"], 1000)
+        with self.assertRaisesRegex(ValueError, "differs from independently selected thermal wait"):
+            evaluate(window(wait=1000), "thermal_zone0", expected_wait_ms=2000)
+        for invalid in (0, True, 60001):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "invalid selected"):
+                evaluate(window(), "thermal_zone0", expected_wait_ms=invalid)

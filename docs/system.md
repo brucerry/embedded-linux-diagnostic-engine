@@ -155,7 +155,8 @@ thermal health.
 
 ```sh
 eld-engine inventory --thermal-sample-ms 1000 --evidence-json ./thermal.json
-python3 -B scripts/check_inventory_thermal.py --inventory thermal.json --zone thermal_zone0
+python3 -B scripts/check_inventory_thermal.py --inventory thermal.json --zone thermal_zone0 \
+  --expected-wait-ms 1000
 ```
 
 Choose a zone reported for that device. This offline check validates the two
@@ -163,7 +164,9 @@ snapshots and their reported arithmetic. It distinguishes a zone that wasn't
 reported from a reported one with no comparable value. It never discovers a
 sensor, starts a workload, or treats matching labels as proof of the same
 physical sensor across runs. Use `--expected-inventory-sha256` to match an
-independently selected report digest.
+independently selected report digest. The optional wait setting checks the
+requested interval from your run plan, not exact scheduling or physical
+sensor accuracy.
 
 ### Compare saved inventories
 
