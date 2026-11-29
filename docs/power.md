@@ -28,6 +28,16 @@ python3 -B scripts/check_hwmon_power_evidence.py --report power.json \
 The verifier checks source bytes against the selected digest, sensor and
 channel, not hardware identity. [Linux hwmon power ABI](https://docs.kernel.org/hwmon/sysfs-interface.html#power)
 
+Verify the command preview and digest-bound receipt using one explicitly
+selected channel:
+
+```sh
+python3 -B tests/hub_passive_smoke.py ./eld-engine --power-sensor hwmon0 --power-channel 1
+```
+
+The smoke checks the report contract, not the physical accuracy of the sensor.
+An unavailable input is not an observed zero or a power diagnostic failure.
+
 ## Read saved Linux powercap inventory
 
 `eld-engine inventory` may include powercap energy counters and power

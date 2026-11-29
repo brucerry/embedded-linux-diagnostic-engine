@@ -302,35 +302,41 @@ def smoke_selected_block_queue(binary, directory, cap, device):
     print(f"Selected passive block queue evidence correlates: {result['status']} (media and throughput unassessed)")
 
 
-def smoke_selected_fan(binary, directory, cap, sensor, channel):
-    proposed = Path(directory) / "not-created-by-fan-plan.json"
+def smoke_selected_hwmon_input(binary, directory, cap, sensor, channel, kind):
+    if kind not in ("fan", "power"):
+        raise ValueError("unsupported hwmon input smoke")
+    expected_state = {"fan": ("rpm", "cooling_health"), "power": ("raw_value", "power_health")}
+    value_key, health_key = expected_state[kind]
+    proposed = Path(directory) / f"not-created-by-{kind}-plan.json"
     plan = bringup_preview(cap, secrets.token_hex(16), str(proposed),
-                           fan_sensor=sensor, fan_channel=channel)
-    step, = [row for row in plan["steps"] if row["id"] == "selected_hwmon_fan"]
-    expected = ["eld-engine", "hwmon", "fan", "--sensor", sensor, "--channel", str(channel)]
-    if plan["execution"] != "none" or proposed.exists() or step.get("argv") != expected:
-        raise ValueError("fan command differs from the selected read-only preview")
+                           **{f"{kind}_sensor": sensor, f"{kind}_channel": channel})
+    step, = [row for row in plan["steps"] if row["id"] == f"selected_hwmon_{kind}"]
+    expected = ["eld-engine", "hwmon", kind, "--sensor", sensor, "--channel", str(channel)]
+    if plan["execution"] != "none" or proposed.exists() or step.get("argv") != expected or step.get(health_key) != "not_assessed":
+        raise ValueError("hwmon command differs from the selected read-only preview")
     raw = invoke(binary, *expected[1:])
     if len(raw) > step["max_stdout_bytes"]:
-        raise ValueError("fan report exceeded the output limit")
+        raise ValueError("hwmon report exceeded the output limit")
     doc = parse(raw)
-    report = Path(directory) / "selected-hwmon-fan.json"
+    report = Path(directory) / f"selected-hwmon-{kind}.json"
     report.write_bytes(raw)
     digest = hashlib.sha256(raw).hexdigest()
-    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_hwmon_fan_evidence.py"
+    checker = Path(__file__).resolve().parents[1] / "scripts" / f"check_hwmon_{kind}_evidence.py"
     command = [sys.executable, "-B", str(checker), "--report", str(report), "--sensor", sensor,
                "--channel", str(channel), "--expected-sha256", digest]
     receipt = parse(invoke(*command))
     if (receipt["status"] != doc["status"] or receipt["report_sha256"] != digest
-            or receipt["digest_selection"] != "matched" or receipt["rpm"] != doc.get("raw_value")
-            or receipt["device_sampled"] is not False or receipt["cooling_health"] != "not_assessed"):
-        raise ValueError("fan observation and offline receipt differ")
+            or receipt[value_key] != doc.get("raw_value")
+            or receipt["device_sampled"] is not False or receipt["hardware_identity"] != "not_verified"
+            or (kind == "fan" and receipt["digest_selection"] != "matched")
+            or (kind == "power" and receipt["unit"] != "microwatt")):
+        raise ValueError("hwmon observation and offline receipt differ")
     wrong = command.copy()
     wrong[-3] = "2" if channel == 1 else "1"
     refused = subprocess.run(wrong, capture_output=True, timeout=15)
     if refused.returncode != 1 or refused.stdout or b"does not match the selected" not in refused.stderr:
-        raise ValueError("fan report accepted after the requested channel changed")
-    print(f"Selected passive fan evidence correlates: {receipt['status']} (cooling health unassessed)")
+        raise ValueError("hwmon report accepted after the requested channel changed")
+    print(f"Selected passive {kind} evidence correlates: {receipt['status']} (health unassessed)")
 
 
 def smoke_selected_voltage(binary, directory, cap, sensor, channel):
@@ -365,7 +371,8 @@ def smoke_selected_voltage(binary, directory, cap, sensor, channel):
 
 
 def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None,
-          voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None):
+          voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None,
+          power_sensor=None, power_channel=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
         smoke_offline_amdgpu(binary, directory)
@@ -514,7 +521,9 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         if block_queue_device is not None:
             smoke_selected_block_queue(binary, directory, cap, block_queue_device)
         if fan_sensor is not None:
-            smoke_selected_fan(binary, directory, cap, fan_sensor, fan_channel)
+            smoke_selected_hwmon_input(binary, directory, cap, fan_sensor, fan_channel, "fan")
+        if power_sensor is not None:
+            smoke_selected_hwmon_input(binary, directory, cap, power_sensor, power_channel, "power")
         if voltage_sensor is not None:
             smoke_selected_voltage(binary, directory, cap, voltage_sensor, voltage_channel)
     print("Engine passive evidence smoke passed (baseline, negotiated options, PCIe/EDAC plan, missing NIC/NVMe, and read windows)")
@@ -530,6 +539,8 @@ if __name__ == "__main__":
     parser.add_argument("--sata-link", help="opt in to one known SATA topology link")
     parser.add_argument("--block-queue-device", help="opt in to one known block-device queue profile")
     parser.add_argument("--block-stats-device", help="opt in to one known block-device counter snapshot")
+    parser.add_argument("--power-sensor", help="opt in to one known hwmon instantaneous power input")
+    parser.add_argument("--power-channel", type=int)
     parser.add_argument("--fan-sensor", help="opt in to one known hwmon fan sensor")
     parser.add_argument("--fan-channel", type=int)
     parser.add_argument("--voltage-sensor", help="opt in to one known hwmon voltage sensor")
@@ -539,8 +550,10 @@ if __name__ == "__main__":
         parser.error("--voltage-sensor and --voltage-channel must be used together")
     if (parsed.fan_sensor is None) != (parsed.fan_channel is None):
         parser.error("--fan-sensor and --fan-channel must be used together")
+    if (parsed.power_sensor is None) != (parsed.power_channel is None):
+        parser.error("--power-sensor and --power-channel must be used together")
     smoke(parsed.engine.resolve(strict=True),
           parsed.pcie_health_device, parsed.cpufreq_policy, parsed.usb_link_device,
           parsed.thermal_cooling_device, parsed.sata_link, parsed.block_stats_device,
           parsed.voltage_sensor, parsed.voltage_channel, parsed.block_queue_device,
-          parsed.fan_sensor, parsed.fan_channel)
+          parsed.fan_sensor, parsed.fan_channel, parsed.power_sensor, parsed.power_channel)
