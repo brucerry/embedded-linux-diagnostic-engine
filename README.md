@@ -64,7 +64,7 @@ These commands do not generate test traffic or write to the selected device.
 | [Block I/O counters](docs/storage.md#passive-block-io-counters) | `eld-engine storage block-stats --device nvme0n1` | Kernel statistics for one selected block device; no I/O workload |
 | [SATA link](docs/storage.md#passive-sata-link-speed) | `eld-engine storage sata-link --link link1` | Negotiated speed and driver/hardware limits when Linux exposes them; not disk throughput |
 | [eMMC](docs/storage.md#passive-mmc-wear-observations) | `eld-engine storage mmc-health --card mmc0:0001` | Cached wear indicators when the driver exposes them; not SD card support |
-| [HDMI output](docs/display.md#hdmi-connector-observations-and-capture-delivery) | `eld-engine hdmi status --connector card0-HDMI-A-1` | Connection and advertised modes, not active signal timing |
+| [HDMI output](docs/display.md#hdmi-connector-observations-and-capture-delivery) | `eld-engine hdmi status --connector card0-HDMI-A-1`<br>`eld-engine hdmi connector --connector card0-HDMI-A-1` | Connection and advertised modes, including JSON for controllers. No active signal timing. |
 
 ### Active tests on a lab board
 

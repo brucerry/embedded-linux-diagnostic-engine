@@ -77,6 +77,7 @@ a device. A fixture verifies software behavior, not the attached hardware.
 
 | Check | Verified evidence | Still not established |
 | --- | --- | --- |
+| [Selected HDMI connector](display.md#hdmi-connector-observations-and-capture-delivery) | Native Ubuntu x86-64 and emulated ARM64/musl on the same kernel both distinguished an observed disconnected connector from an absent one. Explicit preview and saved JSON digest verification passed on both. | Connected display or capture, active timing, signal integrity, or physical ARM64 behavior. |
 | [Selected Linux cooling device](system.md#read-one-thermal-cooling-device) | Native Ubuntu returned a processor cooling device with state 0 and maximum 10; the saved report round trip preserved both. | Cooling effectiveness or live throttling. |
 | [Intel thermal events](system.md#read-cpu-thermal-throttle-events) | Native Ubuntu returned observed zero core and package counters for one CPU. Fixtures covered unavailable and invalid attributes. | Counter continuity across boots, or package totals from several logical CPUs. |
 | [Selected raw hwmon temperature](system.md#read-one-hwmon-temperature-channel) | Native Ubuntu x86-64 and emulated ARM64/musl against the same kernel returned schema 2 with unknown unit; each saved report passed its selected-digest check. | Physical ARM64, unit, calibration and thermal health. |
