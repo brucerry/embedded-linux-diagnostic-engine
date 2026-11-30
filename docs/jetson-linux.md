@@ -86,12 +86,22 @@ python3 -B scripts/check_hub_evidence.py --evidence jetson-passive.json \
 
 Require `status: correlated`. This check is not device authentication: it reports
 `hardware_authenticity: not_verified`. Record missing observations as unavailable,
-not as zero. If the board has an integrated GPU with no PCI address, use the
-[saved tegrastats decoder](gpu.md#offline-jetson-gpu-sample) only when a real
-capture is available. Keep the original capture separate. Do not infer GPU
-health from inventory, enable debug access, change clocks, or run CUDA or a
-stress workload during this baseline. The QEMU results below verify the CLI
-and ABI, not a physical Jetson.
+not as zero. Do not infer GPU health from inventory, enable debug access,
+change clocks, or run CUDA or a stress workload during this baseline. The
+QEMU results below verify the CLI and ABI, not a physical Jetson.
+
+### Optional saved GPU telemetry
+
+When two captures already exist, keep both originals. Record their capture
+order, timestamps, and board identity separately. Decode each line with
+the [saved tegrastats procedure](gpu.md#offline-jetson-gpu-sample), using the
+same rail label from the captures (or no rail in either decode). On the
+verification host, record both decoded JSON digests separately and run the
+[offline comparison](gpu.md#offline-jetson-gpu-sample). Confirm that an
+unavailable field is not treated as zero and that any rail result retains
+the selected rail label. Skip this optional step if there are no captures
+or the inputs cannot be matched. The comparison itself does not sample the
+board or authenticate the separately recorded identity or order.
 
 ## Evidence
 
