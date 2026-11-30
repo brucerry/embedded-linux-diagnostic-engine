@@ -303,3 +303,25 @@ registration, 250 ms requested, kernel-reported 1.5 Mbit/s in both readings.
 The exact saved report passed offline digest/selection validation. The
 positive OpenWrt physical sample remains unverified; fixture tests model
 changed registration without live hotplug.
+
+### Optional VM event counter smoke
+
+This is a separate read-only check, not a requirement for the existing
+USB or storage smoke. Use an independently selected Engine binary for
+the authorized test board. Confirm its checksum and that it advertises
+`passive_vmstat_reclaim`. Run as a regular user:
+
+```sh
+umask 077
+work=$(mktemp -d)
+eld-engine capabilities > "$work/capabilities.json"
+eld-engine memory vmstat > "$work/vmstat.json"
+sha256sum "$work/vmstat.json"
+```
+
+Retain the hash independently of the file transfer. On the verification
+host, run the [saved VM counter checker](system.md#read-vm-reclaim-and-swap-counters)
+and record which counters were observed or unavailable. Absence of a
+specific aggregate can be normal on an older kernel; do not substitute a
+per-zone count for it. This check does not create pressure, derive rates,
+or assess memory health.
