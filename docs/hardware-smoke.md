@@ -325,3 +325,30 @@ and record which counters were observed or unavailable. Absence of a
 specific aggregate can be normal on an older kernel; do not substitute a
 per-zone count for it. This check does not create pressure, derive rates,
 or assess memory health.
+
+### Optional two-read VM event window
+
+Use the same independently selected binary and checksum procedure, but
+require the `passive_vmstat_window` capability. Keep this distinct from
+the single snapshot and from any USB or storage smoke. No test workload
+is needed:
+
+```sh
+umask 077
+work=$(mktemp -d)
+eld-engine capabilities > "$work/capabilities.json"
+eld-engine memory vmstat-window --sample-ms 250 > "$work/vmstat-window.json"
+sha256sum "$work/vmstat-window.json"
+```
+
+Record the board model, firmware and kernel, binary digest and report digest.
+Keep the report digest separately from the file transfer. On the verification
+host, run [the offline checker](system.md#read-vm-reclaim-and-swap-counters).
+An observed window must preserve the 250 ms request and report at least that
+much monotonic time between the two read starts. Record which counters were
+observed, unavailable, invalid or decreased. A counter with no change is a
+valid zero delta; absence, invalid input and a reset are not zero.
+If the boot cannot be matched, retain the explicit refusal without counters
+rather than marking the board as having passed the window test. This smoke
+test does not establish throughput, cause memory pressure, change the board,
+or prove continuity from the saved file alone.
