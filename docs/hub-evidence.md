@@ -150,6 +150,9 @@ It shows `match`, `different` or `not_comparable` with per-attribute statuses.
 It does not copy the raw attribute strings, authenticate either input, establish
 the capture's port, probe a device, or measure throughput. Treat this as a future
 Hub import contract, not as a currently available Hub UI feature.
+The [synthetic test catalog](../tests/fixtures/rdma-import/catalog.json) pins
+sample inputs and exact receipts for all three outcomes. Paths in the catalog
+are relative to `tests/fixtures/`. This is test data, not a hardware result.
 
 ## Selected logical I2C adapter
 

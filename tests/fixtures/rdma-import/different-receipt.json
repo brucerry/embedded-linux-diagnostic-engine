@@ -1,0 +1,26 @@
+{
+  "execution": "none",
+  "inputs": {
+    "capture_sha256": "353d92f582b8f3d3c27d0f5ebf229d741c8c63bd5b6ec702e6762828471e29d5",
+    "report_sha256": "34334b3c90bdb9e9aa7b2a7573e46eca7764b5a64d848fd092e9755408d5cfc3"
+  },
+  "kind": "rdma_saved_comparison_import_receipt",
+  "observation": {
+    "attribute_comparisons": {
+      "link_layer": "match",
+      "phys_state": "match",
+      "rate": "match",
+      "state": "different"
+    },
+    "capture_attribution": "not_present",
+    "physical_device_verified": false,
+    "status": "different",
+    "throughput_measured": false
+  },
+  "schema_version": 1,
+  "selection": {
+    "device": "rxe0",
+    "port": 1
+  },
+  "source_authentication": "not_verified"
+}

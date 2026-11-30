@@ -1,0 +1,33 @@
+{
+  "kind": "synthetic_rdma_import_vectors",
+  "report": "rdma-passive-rxe-report.json",
+  "report_sha256": "34334b3c90bdb9e9aa7b2a7573e46eca7764b5a64d848fd092e9755408d5cfc3",
+  "schema_version": 1,
+  "selection": {
+    "device": "rxe0",
+    "port": 1
+  },
+  "vectors": {
+    "different": {
+      "capture": "rdma-import/different-capture.json",
+      "capture_sha256": "353d92f582b8f3d3c27d0f5ebf229d741c8c63bd5b6ec702e6762828471e29d5",
+      "expected_status": "different",
+      "receipt": "rdma-import/different-receipt.json",
+      "receipt_sha256": "12230c30be842f16d9c69507b2764c772b15e3901354d6935ee94e025905b0e4"
+    },
+    "match": {
+      "capture": "rdma-rxe-fallback.json",
+      "capture_sha256": "8e68125d9086d18f14716c5cfb5898a695bd5121e01906bcc004dfa8c536b54e",
+      "expected_status": "match",
+      "receipt": "rdma-import/match-receipt.json",
+      "receipt_sha256": "02a621633a4187cdedd3a87878948d8535cd13b5ceb2e320566d0567f2350319"
+    },
+    "missing": {
+      "capture": "rdma-import/missing-capture.json",
+      "capture_sha256": "e8940b6661ded9c313abdde505672bb0cb924316c1f3e590e5835652c6107a7d",
+      "expected_status": "not_comparable",
+      "receipt": "rdma-import/missing-receipt.json",
+      "receipt_sha256": "2cea9506d5c3595523920c39e46cafa0cbf5484da163957b4e5508cfa2c50199"
+    }
+  }
+}

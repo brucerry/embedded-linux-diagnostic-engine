@@ -48,3 +48,21 @@ class RdmaComparisonReceipt(unittest.TestCase):
         ):
             with self.subTest(port=port, raw=raw, rd=rd, cd=cd), self.assertRaises(ValueError):
                 make_receipt(REPORT, raw, "rxe0", port, rd, cd)
+
+    def test_catalog_vectors_reproduce_exact_receipts(self):
+        catalog = json.loads((FIX / "rdma-import/catalog.json").read_bytes())
+        self.assertEqual(catalog["kind"], "synthetic_rdma_import_vectors")
+        self.assertEqual(catalog["schema_version"], 1)
+        self.assertEqual(catalog["report_sha256"], sha(REPORT))
+        self.assertEqual(catalog["selection"], {"device": "rxe0", "port": 1})
+        for name, expected in (("match", "match"), ("different", "different"), ("missing", "not_comparable")):
+            with self.subTest(vector=name):
+                row = catalog["vectors"][name]
+                capture = (FIX / row["capture"]).read_bytes()
+                receipt = (FIX / row["receipt"]).read_bytes()
+                self.assertEqual(sha(capture), row["capture_sha256"])
+                self.assertEqual(sha(receipt), row["receipt_sha256"])
+                actual = self.receipt(capture)
+                self.assertEqual(actual["observation"]["status"], expected)
+                self.assertEqual(row["expected_status"], expected)
+                self.assertEqual((json.dumps(actual, sort_keys=True, indent=2) + "\n").encode(), receipt)
