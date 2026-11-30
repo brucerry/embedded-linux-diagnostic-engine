@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 
+from check_edac_window import LIMIT as EDAC_WINDOW_LIMIT
 from check_vmstat_window import LIMIT as VMSTAT_WINDOW_LIMIT
 from check_block_stats_evidence import valid_device as valid_block_device
 from check_cpufreq_policy_evidence import valid_policy
@@ -32,7 +33,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
-            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None):
+            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if vmstat_window_ms is not None:
@@ -40,6 +41,11 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
               "invalid requested VM counter window")
     if expected_pcie is not None:
         pcie_expectations(expected_pcie)
+    edac_window = edac_window_controller is not None or edac_window_ms is not None
+    if edac_window:
+        check(type(edac_window_controller) is str and EDAC_CONTROLLER.fullmatch(edac_window_controller)
+              and type(edac_window_ms) is int and 1 <= edac_window_ms <= 2000,
+              "provide one EDAC controller and a bounded window")
     if edac_controller is not None:
         check(type(edac_controller) is str and EDAC_CONTROLLER.fullmatch(edac_controller),
               "invalid requested EDAC controller")
@@ -173,6 +179,20 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         pressure_step.update(sample_count=pressure_samples, requested_gap_ms=pressure_gap_ms,
                              scope="system_proc_pressure", workload_execution="none")
     steps.append(pressure_step)
+    if edac_window:
+        row = contracts.get("passive_edac_window")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "selected_controller"
+                    and type(row.get("max_sample_wait_ms")) is int
+                    and edac_window_ms <= row["max_sample_wait_ms"] <= 2000)
+        step = {"id": "selected_edac_window", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "ram", "edac", "--controller", edac_window_controller,
+                              "--sample-ms", str(edac_window_ms)],
+                        scope="standalone_readonly", max_stdout_bytes=EDAC_WINDOW_LIMIT,
+                        requested_wait_ms=edac_window_ms, workload_execution="none",
+                        memory_health="not_assessed")
+        steps.append(step)
     if vmstat_window_ms is not None:
         row = contracts.get("passive_vmstat_window")
         selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
@@ -383,6 +403,8 @@ def main():
     cli.add_argument("--evidence-path", required=True)
     cli.add_argument("--require-pcie")
     cli.add_argument("--edac-controller")
+    cli.add_argument("--edac-window-controller", help="preview one selected EDAC controller window")
+    cli.add_argument("--edac-window-ms", type=int, help="required with --edac-window-controller")
     cli.add_argument("--network-interface")
     cli.add_argument("--network-sample-ms", type=int)
     cli.add_argument("--network-pci-interface", help="preview a separate read-only PCI mapping")
@@ -437,7 +459,8 @@ def main():
                       power_sensor=args.power_sensor, power_channel=args.power_channel,
                       temperature_sensor=args.temperature_sensor, temperature_channel=args.temperature_channel,
                       hugetlb_size_kib=args.hugetlb_size_kib, kernel_module=args.kernel_module, pcie_locality_device=args.pcie_locality_device,
-                      hdmi_connector=args.hdmi_connector, vmstat_window_ms=args.vmstat_window_ms)
+                      hdmi_connector=args.hdmi_connector, vmstat_window_ms=args.vmstat_window_ms,
+                      edac_window_controller=args.edac_window_controller, edac_window_ms=args.edac_window_ms)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

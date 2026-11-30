@@ -535,6 +535,7 @@ fn capabilities() -> String {
             r#""passive_accelerator_interfaces":{{"schema":1,"scope":"kernel_registration_only"}},"#,
             r#""passive_pcie_health":{{"schema":1,"max_sample_wait_ms":2000}},"#,
             r#""passive_edac_health":{{"schema":1,"flag":"--edac-controller","scope":"selected_snapshot"}},"#,
+            r#""passive_edac_window":{{"schema":1,"scope":"selected_controller","max_sample_wait_ms":2000}},"#,
             r#""offline_tegrastats":{{"schema":1,"input":"saved_single_line","max_input_line_bytes":{}}},"#,
             r#""pcie_saved_snapshot":{{"schema":1,"flag":"--save-snapshot","continuity_metadata":"private_export"}},"#,
             r#""network_peer_receipt":{{"schema":1,"flag":"--peer-receipt","traffic":"explicit_peer_only"}},"#,

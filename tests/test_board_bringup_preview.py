@@ -17,6 +17,28 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_edac_window_preview_is_not_a_passive_snapshot_or_an_execution(self):
+        def selected(controller=None, ms=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             edac_window_controller=controller, edac_window_ms=ms)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("--edac-controller", result["passive_plan"]["argv"])
+            return [step for step in result["steps"] if step["id"] == "selected_edac_window"]
+
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected("mc0", 25), [{"id": "selected_edac_window", "status": "unsupported"}])
+        for pair in (("mc0", None), (None, 25), ("../mc0", 25), ("mc0", True), ("mc0", 2001)):
+            with self.assertRaisesRegex(ValueError, "bounded window"):
+                selected(*pair)
+        self.cap["contracts"]["passive_edac_window"] = {
+            "schema": 1, "scope": "selected_snapshot", "max_sample_wait_ms": 2000}
+        self.assertEqual(selected("mc0", 25)[0]["status"], "unsupported")
+        self.cap["contracts"]["passive_edac_window"]["scope"] = "selected_controller"
+        step, = selected("mc0", 25)
+        self.assertEqual(step["argv"], ["eld-engine", "ram", "edac", "--controller", "mc0", "--sample-ms", "25"])
+        self.assertEqual((step["scope"], step["workload_execution"], step["max_stdout_bytes"]),
+                         ("standalone_readonly", "none", 4096))
+
     def test_vmstat_window_preview_requires_explicit_wait_and_supported_contract(self):
         def selected(ms=None):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", vmstat_window_ms=ms)
