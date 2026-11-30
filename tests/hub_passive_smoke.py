@@ -118,8 +118,26 @@ def smoke_pcie_irqs(binary, directory, cap):
     target = Path("/sys/bus/pci/devices") / device
     if target.exists() or target.is_symlink():
         raise ValueError("test PCI function unexpectedly exists")
-    raw = invoke(binary, "pcie", "irqs", "--device", device)
-    report = Path(directory) / "pcie-irqs-missing.json"
+    folder = Path(directory)
+    cap_file = folder / "pcie-irq-capabilities.json"
+    cap_raw = invoke(binary, "capabilities")
+    cap_file.write_bytes(cap_raw)
+    planner = Path(__file__).resolve().parents[1] / "scripts" / "plan_board_bringup.py"
+    inactive = folder / "not-created-by-pcie-irq-preview.json"
+    planned = parse(invoke(sys.executable, "-B", str(planner), "--capabilities", str(cap_file),
+                           "--capabilities-sha256", hashlib.sha256(cap_raw).hexdigest(),
+                           "--evidence-path", str(inactive), "--run-id", secrets.token_hex(16),
+                           "--pcie-irqs-device", device))
+    step, = [x for x in planned["steps"] if x["id"] == "selected_pcie_irqs"]
+    if (inactive.exists() or planned["execution"] != "none" or step != {
+            "id": "selected_pcie_irqs", "status": "planned", "scope": "standalone_readonly",
+            "device": device, "max_stdout_bytes": 48*1024, "routing_health": "not_assessed",
+            "argv": ["eld-engine", "pcie", "irqs", "--device", device]}):
+        raise ValueError("unexpected PCI IRQ preview")
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("PCI IRQ report exceeds the preview limit")
+    report = folder / "pcie-irqs-missing.json"
     report.write_bytes(raw)
     digest = hashlib.sha256(raw).hexdigest()
     checker = Path(__file__).resolve().parents[1] / "scripts" / "check_pcie_irqs.py"

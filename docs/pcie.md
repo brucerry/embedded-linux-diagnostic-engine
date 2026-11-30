@@ -198,4 +198,9 @@ python3 -B scripts/check_pcie_irqs.py --report pcie-irqs.json \
 
 Keep the capture digest separately from the report. With a known selected
 IRQ from the report, see [IRQ affinity](system.md#selected-irq-affinity).
+
+The offline Hub bring-up preview accepts `--pcie-irqs-device 0000:01:00.0`
+with a captured capabilities file and independently verified digest. It
+proposes a single read-only command without selecting another function or
+executing the command. A missing or unrecognized capability is unsupported.
 Neither checker authenticates the hardware.
