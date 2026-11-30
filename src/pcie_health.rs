@@ -1014,6 +1014,50 @@ mod tests {
     }
 
     #[test]
+    fn link_assessment_retains_raw_unavailable_values_and_detects_real_shortfall() {
+        let observed = |raw: &str| Observed::Value(raw.to_owned());
+        let mut sample = SampleDevice {
+            device: Device {
+                bdf: "0000:00:02.0".into(),
+                path: PathBuf::from("/sys/devices/pci0000:00/0000:00:02.0"),
+            },
+            identity: Identity {
+                fs_device: 1,
+                inode: 2,
+            },
+            binding: Binding::Unbound,
+            links: [
+                observed("Unknown"),
+                observed("0"),
+                observed("Unknown"),
+                observed("255"),
+            ],
+            counters: std::array::from_fn(|_| Observed::Unavailable),
+            root: std::array::from_fn(|_| Observed::Unavailable),
+        };
+        let expected = || LinkExpectation::parse(Some(4), Some("8.0")).unwrap();
+        let unavailable = render(std::slice::from_ref(&sample), expected());
+        assert!(unavailable.contains(r#""current_link_width":{"status":"observed","value":"0"}"#));
+        assert!(unavailable.contains(r#""max_link_width":{"status":"observed","value":"255"}"#));
+        assert!(unavailable.contains(
+            r#""width_lanes":{"status":"unavailable","expected_minimum":4,"negotiated":null}"#
+        ));
+        assert!(unavailable.contains(
+            r#""speed_gtps":{"status":"unavailable","expected_minimum":8.0,"negotiated":null}"#
+        ));
+
+        sample.links[0] = observed("8.0 GT/s PCIe");
+        sample.links[1] = observed("2");
+        let measured = render(std::slice::from_ref(&sample), expected());
+        assert!(measured.contains(
+            r#""width_lanes":{"status":"below_minimum","expected_minimum":4,"negotiated":2}"#
+        ));
+        assert!(measured.contains(
+            r#""speed_gtps":{"status":"meets_minimum","expected_minimum":8.0,"negotiated":8.0}"#
+        ));
+    }
+
+    #[test]
     fn topology_is_bounded_and_keeps_distinct_bdfs() {
         let root = Path::new("/sys/devices");
         let p = root.join("pci0000:00/0000:00:01.0/0000:01:00.0");
