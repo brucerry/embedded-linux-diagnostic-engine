@@ -105,3 +105,14 @@ class RedfishElectricalTest(unittest.TestCase):
                    "--expected-sha256", digest]
             process = subprocess.run(cmd, cwd=cwd, capture_output=True, check=True, timeout=5)
         self.assertEqual(json.loads(process.stdout), expected)
+
+    def test_golden_unavailable_current_does_not_become_zero(self):
+        base = Path(__file__).resolve().parent
+        fixture = base / "fixtures/redfish-electrical"
+        raw = (fixture / "sensor-unavailable.json").read_bytes()
+        expected = json.loads((fixture / "expected-unavailable.json").read_text())
+        digest = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(digest, expected["capture_sha256"])
+        result = decode(raw, "fixture-rail", "current", digest)
+        self.assertEqual(result, expected)
+        self.assertEqual(result["reading"], {"status": "unavailable"})

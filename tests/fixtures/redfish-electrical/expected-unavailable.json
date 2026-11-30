@@ -1,0 +1,14 @@
+{
+  "actions_performed": false,
+  "capture_sha256": "ecdfa2d13d346f0cf927dafc6349034c7e2f90c7cb2e49d68fed67daf8cf4aeb",
+  "digest_selection": "matched",
+  "electrical_health": "not_assessed",
+  "freshness": "not_assessed",
+  "kind": "redfish_saved_electrical_decode",
+  "live_request": "not_performed",
+  "physical_identity": "not_verified",
+  "quantity": "current",
+  "reading": {"status": "unavailable"},
+  "schema_version": 1,
+  "sensor_id": "fixture-rail"
+}
