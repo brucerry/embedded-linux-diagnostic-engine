@@ -5,6 +5,7 @@ import json
 import re
 
 from check_irq_affinity import LIMIT as IRQ_REPORT_LIMIT, MAX_IRQ
+from check_pcie_irqs import LIMIT as PCIE_IRQ_REPORT_LIMIT
 from check_edac_window import LIMIT as EDAC_WINDOW_LIMIT
 from check_vmstat_window import LIMIT as VMSTAT_WINDOW_LIMIT
 from check_block_stats_evidence import valid_device as valid_block_device
@@ -34,9 +35,12 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
-            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None):
+            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
+    if pcie_irqs_device is not None:
+        check(type(pcie_irqs_device) is str and PCI_BDF.fullmatch(pcie_irqs_device),
+              "invalid requested PCI IRQ function")
     if irq_affinity_number is not None:
         check(type(irq_affinity_number) is int and 0 <= irq_affinity_number <= MAX_IRQ,
               "invalid requested IRQ")
@@ -183,6 +187,17 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         pressure_step.update(sample_count=pressure_samples, requested_gap_ms=pressure_gap_ms,
                              scope="system_proc_pressure", workload_execution="none")
     steps.append(pressure_step)
+    if pcie_irqs_device is not None:
+        row = contracts.get("passive_pcie_irqs")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "explicit_pci_function_only"
+                    and type(row.get("max_vectors")) is int and row["max_vectors"] == 1024)
+        step = {"id": "selected_pcie_irqs", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "pcie", "irqs", "--device", pcie_irqs_device],
+                        scope="standalone_readonly", device=pcie_irqs_device,
+                        max_stdout_bytes=PCIE_IRQ_REPORT_LIMIT, routing_health="not_assessed")
+        steps.append(step)
     if irq_affinity_number is not None:
         row = contracts.get("passive_irq_affinity")
         selected = (type(row) is dict and type(row.get("schema")) is int
@@ -417,6 +432,7 @@ def main():
     cli.add_argument("--run-id", required=True)
     cli.add_argument("--evidence-path", required=True)
     cli.add_argument("--require-pcie")
+    cli.add_argument("--pcie-irqs-device", help="preview read-only interrupt labels for one PCI function")
     cli.add_argument("--irq-affinity-number", type=int, help="preview read-only affinity for one explicitly selected IRQ")
     cli.add_argument("--edac-controller")
     cli.add_argument("--edac-window-controller", help="preview one selected EDAC controller window")
@@ -477,7 +493,7 @@ def main():
                       hugetlb_size_kib=args.hugetlb_size_kib, kernel_module=args.kernel_module, pcie_locality_device=args.pcie_locality_device,
                       hdmi_connector=args.hdmi_connector, vmstat_window_ms=args.vmstat_window_ms,
                       edac_window_controller=args.edac_window_controller, edac_window_ms=args.edac_window_ms,
-                      irq_affinity_number=args.irq_affinity_number)
+                      irq_affinity_number=args.irq_affinity_number, pcie_irqs_device=args.pcie_irqs_device)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

@@ -17,6 +17,31 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_pcie_irqs_preview_requires_an_explicit_function_and_known_contract(self):
+        def selected(device=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           pcie_irqs_device=device)
+            self.assertEqual(plan["execution"], "none")
+            self.assertEqual(plan["hardware_availability"], "not_checked")
+            return [step for step in plan["steps"] if step["id"] == "selected_pcie_irqs"]
+
+        self.assertEqual(selected(), [])
+        expected_skip = [{"id": "selected_pcie_irqs", "status": "unsupported"}]
+        device = "0000:00:14.0"
+        self.assertEqual(selected(device), expected_skip)
+        for invalid in (True, "00:14.0", "0000:00:14.8", "../0000:00:14.0"):
+            with self.assertRaisesRegex(ValueError, "invalid requested PCI IRQ function"):
+                selected(invalid)
+        contract = {"schema": 1, "scope": "explicit_pci_function_only", "max_vectors": 1024}
+        self.cap["contracts"]["passive_pcie_irqs"] = contract
+        self.assertEqual(selected(device), [{
+            "id": "selected_pcie_irqs", "status": "planned", "scope": "standalone_readonly",
+            "device": device, "max_stdout_bytes": 48*1024, "routing_health": "not_assessed",
+            "argv": ["eld-engine", "pcie", "irqs", "--device", device],
+        }])
+        contract["max_vectors"] = 1025
+        self.assertEqual(selected(device), expected_skip)
+
     def test_irq_affinity_preview_is_bounded_and_explicit(self):
         def selected(irq=None):
             plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
