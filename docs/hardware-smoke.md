@@ -98,13 +98,21 @@ exit with `status: not_comparable` is not a continuity pass. Missing
 `diskseq` is expected on some kernels; do not substitute the single
 snapshot result for a confirmed window.
 
-**Verified example:** one unprivileged sample on Ubuntu 22.04 x86-64 with
-Linux 6.8, using the development build from
-`e8fefa589a2208c9f6d03a982e31bfad1f07627f`. The requested and observed
-intervals were both 250 ms, all 17 fields appeared, and continuity was
-reported. This was a sysfs-only check, not drive performance or health
-qualification. OpenWrt, other boards, and kernels that lack `diskseq`
-were not tested in this native example.
+**Verified development results:** each ran without privileges, direct
+block-device access or a generated workload. These are smoke results,
+not performance or health qualification.
+
+| Host | Kernel / selected device | Result |
+| --- | --- | --- |
+| Ubuntu 22.04 x86-64 | Linux 6.8 / `sda` | 250 ms observed; continuity matched and all 17 fields were reported. |
+| Ubuntu 24.04 ARM64, Banana Pi BPI-R3 | Linux 6.12.47 / `mmcblk0` | 250 ms observed; continuity matched and all 17 fields were reported. |
+| OpenWrt 23.05 snapshot, IPQ5332 AP-MI01.7 | Linux 5.4.213 / `mmcblk0` | `not_comparable`: `diskseq_unavailable`; no counters or deltas. The expected refusal passed, not the sampling window. |
+
+The Ubuntu x86-64 sample used development commit
+`e8fefa589a2208c9f6d03a982e31bfad1f07627f`. Both boards used the same
+static ARM64 binary built from `a4d51a6a1f49be1ab3a564679f781f514c7dac4f`.
+An OpenWrt system with a different kernel may expose `diskseq`; this sample
+does not establish availability across all OpenWrt images.
 
 ### Optional SATA link smoke
 

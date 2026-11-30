@@ -233,3 +233,15 @@ rechecks those identifiers around each read. Older kernels that omit
 same-instance check, not proof that counters cannot reset. Decreasing
 cumulative counters produce no delta and `in_flight` stays a gauge.
 This window does not establish throughput, drive health, or fleet identity.
+
+Validate a saved window against the selected device, requested wait, and a
+separately recorded SHA-256:
+
+```sh
+python3 scripts/check_block_window_evidence.py --report window.json \
+  --device nvme0n1 --sample-ms 250 --expected-sha256 "$EXPECTED_WINDOW_SHA256"
+```
+
+The validator accepts a well-formed refusal as `not_comparable` without
+counters. A valid saved report establishes its format and pin, not the
+origin or health of the hardware.
