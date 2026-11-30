@@ -16,6 +16,8 @@ mod edac;
 mod gpio;
 mod gpio_chardev;
 mod hdc2010_capture;
+mod hdc2010_iio;
+mod hdc2010_iio_calibration;
 mod hdmi;
 mod hugepage_pool;
 mod hwmon;

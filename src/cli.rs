@@ -372,6 +372,7 @@ fn help() {
   eld-engine uart --device PATH --loopback [--bytes N] [--timeout-ms MS]
   eld-engine i2c adapter --bus 0
   eld-engine i2c hdc2010-decode --capture-hex HEX26
+  eld-engine iio humidity-temperature --device iio:deviceN [--timeout-ms MS]
   eld-engine i2c --adapter PATH --address ADDR --fixture
     [--read-bytes N] [--samples N] [--timeout-ms MS]
   eld-engine spi --device PATH --loopback [--bytes N] [--timeout-ms MS]
@@ -694,6 +695,18 @@ pub(crate) fn run() -> Result<(), String> {
         "usb" if args.first().map(String::as_str) == Some("link") => {
             let opts = Options::parse("usb link", &args[1..], &[("--device", Kind::Text)])?;
             return crate::usb_link::run(opts.text("--device")?);
+        }
+        "iio" if args.first().map(String::as_str) == Some("humidity-temperature") => {
+            let opts = Options::parse(
+                "iio humidity-temperature",
+                &args[1..],
+                &[("--device", Kind::Text), ("--timeout-ms", Number(1, 30000))],
+            )?;
+            println!("{}", crate::hdc2010_iio::report(
+                opts.text("--device")?,
+                Deadline::after(opts.timeout(5000)),
+            )?);
+            return Ok(());
         }
         "i2c" if args.first().map(String::as_str) == Some("hdc2010-decode") => {
             let opts = Options::parse(

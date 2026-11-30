@@ -94,6 +94,16 @@ The chardev mode uses the same sample limits as legacy GPIO. It requires the GPI
 
 I2C, SPI, and GPIO chardev accept `--timeout-ms` from 1–30000 with a 5000 ms default. Each run is foreground and checks its monotonic deadline between operations. A blocked kernel driver call can delay that check. These three commands require sysfs device identity records and the Linux device ABI on x86, x86-64, Arm, AArch64, or MIPS32 with glibc or musl. Other ABIs fail before accessing the device.
 
+## IIO humidity and temperature
+
+```sh
+eld-engine iio humidity-temperature --device iio:device0
+```
+
+Select an existing device exposed by Linux's `hdc2010` IIO driver. The driver name can represent an HDC2010 or HDC2080; this command does not verify the exact physical part. It reads the two channels separately, applies the exposed calibration, and emits JSON with degrees Celsius and percent relative humidity. Missing, inaccessible or unexpected attributes fail without fabricated readings. The optional `--timeout-ms` (1 to 30000, default 5000) checks elapsed time between calls; it does not interrupt a blocked kernel read.
+
+The command does not scan the bus, bind or unbind drivers, change sensor configuration, or fall back to direct I²C. The separate `i2c hdc2010-decode` command only decodes a supplied capture. This IIO path is fixture-tested; not yet physically qualified.
+
 ## IIO raw input cadence
 
 ```sh
