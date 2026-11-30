@@ -118,8 +118,26 @@ def smoke_irq_affinity(binary, directory, cap):
     target = Path("/proc/irq") / str(irq)
     if target.exists() or target.is_symlink():
         raise ValueError("test IRQ unexpectedly exists")
-    report = Path(directory) / "irq-affinity.json"
-    raw = invoke(binary, "irq", "affinity", "--irq", str(irq))
+    path = Path(directory)
+    cap_file = path / "irq-capabilities.json"
+    cap_raw = invoke(binary, "capabilities")
+    cap_file.write_bytes(cap_raw)
+    planner = Path(__file__).resolve().parents[1] / "scripts" / "plan_board_bringup.py"
+    inactive = path / "not-created-by-irq-preview.json"
+    plan_data = parse(invoke(sys.executable, "-B", str(planner), "--capabilities", str(cap_file),
+                             "--capabilities-sha256", hashlib.sha256(cap_raw).hexdigest(),
+                             "--evidence-path", str(inactive), "--run-id", secrets.token_hex(16),
+                             "--irq-affinity-number", str(irq)))
+    step, = [s for s in plan_data["steps"] if s["id"] == "selected_irq_affinity"]
+    if (inactive.exists() or plan_data["execution"] != "none" or step != {
+            "id": "selected_irq_affinity", "status": "planned", "scope": "standalone_readonly",
+            "irq": irq, "max_stdout_bytes": 240*1024, "routing_health": "not_assessed",
+            "argv": ["eld-engine", "irq", "affinity", "--irq", str(irq)]}):
+        raise ValueError("IRQ preview differs from the selected one-IRQ read-only scope")
+    report = path / "irq-affinity.json"
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("IRQ report exceeds the planned stdout limit")
     report.write_bytes(raw)
     digest = hashlib.sha256(raw).hexdigest()
     checker = Path(__file__).resolve().parents[1] / "scripts" / "check_irq_affinity.py"

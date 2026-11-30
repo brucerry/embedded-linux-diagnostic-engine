@@ -17,6 +17,27 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_irq_affinity_preview_is_bounded_and_explicit(self):
+        def selected(irq=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           irq_affinity_number=irq)
+            self.assertEqual(plan["execution"], "none")
+            return [step for step in plan["steps"] if step["id"] == "selected_irq_affinity"]
+
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected(0), [{"id": "selected_irq_affinity", "status": "unsupported"}])
+        for irq in (True, -1, 2**31, "0"):
+            with self.assertRaisesRegex(ValueError, "invalid requested IRQ"):
+                selected(irq)
+        self.cap["contracts"]["passive_irq_affinity"] = {
+            "schema": 1, "scope": "explicit_irq_only", "sample_relation": "atomic"}
+        self.assertEqual(selected(0)[0]["status"], "unsupported")
+        self.cap["contracts"]["passive_irq_affinity"]["sample_relation"] = "separate_reads"
+        step, = selected(0)
+        self.assertEqual(step["argv"], ["eld-engine", "irq", "affinity", "--irq", "0"])
+        self.assertEqual(step["routing_health"], "not_assessed")
+        self.assertEqual(step["max_stdout_bytes"], 240*1024)
+
     def test_edac_window_preview_is_not_a_passive_snapshot_or_an_execution(self):
         def selected(controller=None, ms=None):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

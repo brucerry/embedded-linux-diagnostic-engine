@@ -552,3 +552,9 @@ python3 -B scripts/check_irq_affinity.py --report irq-affinity.json \
 
 The checker binds the selected IRQ and exact bytes. It does not
 authenticate the device or assess routing health.
+
+The bring-up planner can preview this command with
+`--irq-affinity-number 42` and a hash-bound capabilities capture.
+It does not auto-select an IRQ, run the command or write evidence.
+Use the planned output limit (240 KiB), and retain the selected IRQ
+and capture digest for the independent checker.
