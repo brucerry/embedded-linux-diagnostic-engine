@@ -352,3 +352,31 @@ If the boot cannot be matched, retain the explicit refusal without counters
 rather than marking the board as having passed the window test. This smoke
 test does not establish throughput, cause memory pressure, change the board,
 or prove continuity from the saved file alone.
+
+### Optional ECC controller window
+
+Only run this check when the intended board and memory controller are
+known. Read `eld-engine inventory` and the board's documented
+configuration; do not assume `mc0` exists or that a controller implies
+ECC is enabled. Do not load drivers, inject errors, reset any counters
+or change the board to make this check pass.
+
+Use the independently checksum-verified binary. Select one known
+controller explicitly, then capture one short window:
+
+```sh
+umask 077
+work=$(mktemp -d)
+# Set EDAC_CONTROLLER to the controller selected from inventory first.
+: "${EDAC_CONTROLLER:?select one known EDAC controller}"
+eld-engine capabilities > "$work/capabilities.json"
+eld-engine ram edac --controller "$EDAC_CONTROLLER" --sample-ms 250 > "$work/edac-window.json"
+sha256sum "$work/edac-window.json"
+```
+
+Retain the digest separately from the file transfer. Run the
+[offline EDAC checker](system.md#selected-memory-controller-error-trends)
+with the intended controller and capture digest. A compared window is
+evidence only for the reported corrected and uncorrected counters.
+Record missing data or possible reset separately; a controller that
+cannot be observed does not pass a physical ECC check.
