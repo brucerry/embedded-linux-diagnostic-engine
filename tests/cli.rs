@@ -1872,3 +1872,32 @@ fn stress_ends_without_pass_when_the_opt_in_stdin_pipe_closes() {
         );
     }
 }
+
+#[test]
+fn hdc2010_offline_capture_checks_identity_completion_and_conversion() {
+    let output = successful_output(&[
+        "i2c",
+        "hdc2010-decode",
+        "--capture-hex",
+        "4954D007000080008000800000",
+    ]);
+    assert!(output.contains(r#""live_query":"not_performed""#));
+    assert!(output.contains(r#""capture_provenance":"not_verified""#));
+    assert!(output.contains(r#""temperature_c":42.50,"relative_humidity_pct":50.00"#));
+    for (capture, reason) in [
+        ("4954D008000080008000800000", "identity"),
+        ("4954D007000000008000800000", "data-ready"),
+        ("4954D007000080008000800001", "configuration"),
+        ("4954D00700008000800080", "hexadecimal"),
+        ("4954D00700008000800080000x", "hexadecimal"),
+        ("/dev/i2c-0", "hexadecimal"),
+    ] {
+        let result = run(&["i2c", "hdc2010-decode", "--capture-hex", capture]);
+        assert!(!result.status.success(), "{capture}");
+        assert!(result.stdout.is_empty(), "{capture}");
+        assert!(
+            String::from_utf8_lossy(&result.stderr).contains(reason),
+            "{result:?}"
+        );
+    }
+}

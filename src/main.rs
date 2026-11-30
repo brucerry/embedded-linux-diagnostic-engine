@@ -15,6 +15,7 @@ mod cpufreq_policy;
 mod edac;
 mod gpio;
 mod gpio_chardev;
+mod hdc2010_capture;
 mod hdmi;
 mod hugepage_pool;
 mod hwmon;

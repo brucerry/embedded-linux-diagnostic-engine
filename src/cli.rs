@@ -371,6 +371,7 @@ fn help() {
     --session HEX [--size-mib MIB] [--pings N] [--timeout-ms MS] [--peer-receipt]
   eld-engine uart --device PATH --loopback [--bytes N] [--timeout-ms MS]
   eld-engine i2c adapter --bus 0
+  eld-engine i2c hdc2010-decode --capture-hex HEX26
   eld-engine i2c --adapter PATH --address ADDR --fixture
     [--read-bytes N] [--samples N] [--timeout-ms MS]
   eld-engine spi --device PATH --loopback [--bytes N] [--timeout-ms MS]
@@ -693,6 +694,15 @@ pub(crate) fn run() -> Result<(), String> {
         "usb" if args.first().map(String::as_str) == Some("link") => {
             let opts = Options::parse("usb link", &args[1..], &[("--device", Kind::Text)])?;
             return crate::usb_link::run(opts.text("--device")?);
+        }
+        "i2c" if args.first().map(String::as_str) == Some("hdc2010-decode") => {
+            let opts = Options::parse(
+                "i2c hdc2010-decode",
+                &args[1..],
+                &[("--capture-hex", Kind::Text)],
+            )?;
+            println!("{}", crate::hdc2010_capture::decode(opts.text("--capture-hex")?)?);
+            return Ok(());
         }
         "i2c" if args.first().map(String::as_str) == Some("adapter") => {
             let opts = Options::parse(

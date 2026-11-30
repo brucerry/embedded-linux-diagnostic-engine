@@ -42,6 +42,14 @@ python3 -B scripts/check_i2c_adapter_evidence.py --report i2c.json --bus 0 \
 
 This does not prove the device identity or test the bus.
 
+If you already have an operator-approved I2C scan result, a responding
+address alone does not identify the chip or establish that the Engine's
+standalone read is safe. `UU` means the address was skipped because it was
+in use, not that the scanner verified an electrical response. Confirm the
+address, device identity and supported operations in the board's schematic,
+BOM or device documentation before selecting a fixture. Do not force access
+to a driver-owned address or treat a production bus as a fixture.
+
 ## I2C fixture read latency
 
 Use a dedicated adapter and a fixture documented to support standalone reads of the selected length at the selected address. Reads can have side effects, including consuming queued data, clearing status, or advancing a device pointer. Choose an isolated fixture without equipment that relies on that device state.
@@ -150,3 +158,17 @@ Use two endpoints on a dedicated isolated CAN bus with matching existing bitrate
 Both sides use 8-byte Classic CAN by default. Add `--fd` to both for 64-byte CAN FD frames on interfaces already configured for CAN FD. This benchmark uses no bit-rate switching or interface configuration. Socket filters select the receive ID and local echo is disabled. Every echoed sequence and payload is verified. The sender reports completed round-trip cycles per second and mean cycle time. `--frames` accepts 1–4096 (default 128). `--timeout-ms` accepts 1–30000 (default 10000), including time waiting for a peer. [Linux SocketCAN](https://docs.kernel.org/networking/can.html)
 
 Verification covers Classic CAN and CAN FD wire formats and round trips with mock I/O. Native and SDK header checks include MIPS. Physical CAN traffic and performance remain unverified.
+
+## Offline HDC2010 capture decoding
+
+`eld-engine i2c hdc2010-decode --capture-hex 4954D007000080008000800000`
+decodes one supplied record and never opens the bus. The example is synthetic.
+The 13 bytes in order are manufacturer low/high, device low/high, configuration
+and measurement control before the sample, data-ready status, temperature
+low/high, humidity low/high, then configuration and measurement control
+after the sample. Provide bytes as two hex digits each, with no separators.
+The decoder is scoped to default-mode one-shot captures; it requires matching
+identity, the data-ready bit, and default configuration on both sides.
+Its JSON includes raw and converted readings, but cannot verify capture
+provenance, sample freshness, or sensor accuracy.
+[TI HDC2010 datasheet](https://www.ti.com/lit/ds/symlink/hdc2010.pdf)
