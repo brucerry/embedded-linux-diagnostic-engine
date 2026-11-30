@@ -260,3 +260,13 @@ The preview returns an argument array and the saved-report checker inputs. It
 does not run the Engine or prove kernel support. After a separate, authorized
 capture, bind its digest to `scripts/check_block_window_evidence.py`. A valid
 `not_comparable` report is still a refusal, not a measurement.
+
+### Prepare a saved window for controller import
+
+`scripts/import_block_window_evidence.py` takes the same saved capabilities
+path and digest, explicit device, and interval as the preview, plus `--report`
+and `--report-sha256`. It emits one versioned JSON receipt for the exact
+selection. Keep the selected hashes from an independent record, not from
+untrusted report claims. A refusal has a reason, not a counter field count.
+The receipt refers to saved files; it does not authenticate their origin,
+verify hardware identity, dispatch a command, or claim measured throughput.
