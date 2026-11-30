@@ -54,6 +54,7 @@ These commands do not generate test traffic or write to the selected device.
 | [VM reclaim and swap counters](docs/system.md#read-vm-reclaim-and-swap-counters) | `eld-engine memory vmstat` | System-wide swap, reclaim, major-fault, and OOM event counters where exposed |
 | [Expected PCIe device](docs/pcie.md#check-expected-pci-devices) | `eld-engine inventory --require-pcie 0000:01:00.0=14c3:7990` | Whether the expected vendor/device is at that PCI address |
 | [PCIe locality](docs/pcie.md#selected-pcie-function-locality) | `eld-engine pcie locality --device 0000:01:00.0` | Kernel-reported NUMA node and local CPU hints for one function |
+| [PCIe IRQs](docs/pcie.md#selected-pci-function-irqs) | `eld-engine pcie irqs --device 0000:01:00.0` | Kernel IRQ label and allocated MSI/MSI-X vectors for one function |
 | [Ethernet or Wi-Fi interface](docs/network.md#passive-network-link-health) | `eld-engine network health --interface eth0 --sample-ms 1000` | Link state and comparable error/drop counter changes, not throughput |
 | [Network queues](docs/network.md#queue-topology) | `eld-engine network queues --interface eth0` | RX and TX queue IDs exposed by Linux, without sending traffic |
 | [NIC driver binding](docs/network.md#driver-binding-for-one-interface) | `eld-engine network driver --interface eth0` | Backing bus and active Linux driver or module for one interface, without sending traffic |

@@ -178,3 +178,24 @@ python3 -B tests/hub_passive_smoke.py ./eld-engine --pcie-locality-device 0000:0
 This checks the preview, read-only evidence, and independently selected report
 digest. An unavailable function exercises the reporting path only, and the
 smoke never measures latency, throughput, or CPU affinity.
+
+## Selected PCI function IRQs
+
+`eld-engine pcie irqs --device 0000:01:00.0` reads the Linux IRQ label and
+allocated MSI/MSI-X vectors for one BDF. The kernel's standalone IRQ
+attribute can name the first MSI vector or the legacy INTx interrupt;
+zero means it reports no IRQ in that field. The vector list is separate.
+An empty observed list is not the same as an unavailable MSI directory.
+These are read-only observations, not proof of interrupt delivery or
+an atomic device snapshot. [Linux PCI sysfs ABI](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-bus-pci)
+
+```sh
+eld-engine pcie irqs --device 0000:01:00.0 > pcie-irqs.json
+sha256sum pcie-irqs.json
+python3 -B scripts/check_pcie_irqs.py --report pcie-irqs.json \
+  --device 0000:01:00.0 --expected-sha256 "$pcie_irqs_sha256"
+```
+
+Keep the capture digest separately from the report. With a known selected
+IRQ from the report, see [IRQ affinity](system.md#selected-irq-affinity).
+Neither checker authenticates the hardware.
