@@ -444,6 +444,20 @@ bind the exact file bytes. The checker preserves the reported availability
 and exact decimal counters. It does not authenticate the device or assess
 memory health, and it accepts neither sampled windows nor DIMM/rank detail.
 
+For a two-read window, use the separate hash-bound checker:
+
+```sh
+eld-engine ram edac --controller mc0 --sample-ms 1000 > edac-window.json
+sha256sum edac-window.json
+python3 -B scripts/check_edac_window.py --report edac-window.json \
+  --controller mc0 --expected-sha256 "$edac_window_sha256"
+```
+
+Obtain the expected digest independently from the verified capture.
+The checker recomputes deltas and validates reported reset-age conditions.
+It cannot independently prove controller continuity or hardware identity,
+and a matched file is not a memory health assessment.
+
 Use `eld-engine ram edac --controller mc0 --location dimm0` to record
 one explicitly selected DIMM or rank and the controller's unknown-location
 counts. The controller totals already include errors counted in those

@@ -639,6 +639,17 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         edac_path = Path("/sys/devices/system/edac/mc") / absent_edac
         if edac_path.exists() or edac_path.is_symlink():
             raise ValueError("test EDAC controller unexpectedly exists")
+        report_file = Path(directory) / "edac-window.json"
+        raw_window = invoke(binary, "ram", "edac", "--controller", absent_edac, "--sample-ms", "25")
+        report_file.write_bytes(raw_window)
+        edac_checker = Path(__file__).resolve().parents[1] / "scripts" / "check_edac_window.py"
+        window_receipt = parse(invoke(sys.executable, "-B", str(edac_checker),
+                                      "--report", str(report_file), "--controller", absent_edac,
+                                      "--expected-sha256", hashlib.sha256(raw_window).hexdigest()))
+        if (window_receipt["hardware_authenticity"] != "not_verified"
+                or window_receipt["result"]["delta"] != {
+                    "status": "not_comparable", "reason": "controller_observation_unavailable"}):
+            raise ValueError("an absent EDAC controller must not produce counter deltas")
         profiles = (
             ([], None, None),
             (["system-health", "timeline"], None, None),
