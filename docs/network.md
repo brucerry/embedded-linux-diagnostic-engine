@@ -199,7 +199,12 @@ selected device and port and can compare the exact bytes to a known digest:
 python3 -B scripts/check_passive_rdma_report.py --report rdma.json --device mlx5_0 --port 1
 ```
 
-It does not certify the device, the physical link or report origin.
+An independently saved four-field capture can be compared by adding
+`--capture saved-attrs.json --capture-sha256 "$CAPTURE_SHA256"` and supplying
+`--expected-sha256 "$REPORT_SHA256"` for the report. The comparison marks
+each raw value as matching, different, or not comparable when either
+observation is missing. The capture itself carries no device or port
+attribution. Matching values do not certify the device, physical link or report origin.
 
 ### Offline RDMA port observations
 
