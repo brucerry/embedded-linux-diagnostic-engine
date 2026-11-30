@@ -70,8 +70,28 @@ def smoke_vmstat_capture(binary, directory, cap):
 def smoke_vmstat_window(binary, directory, cap):
     if cap["contracts"].get("passive_vmstat_window") != {"schema": 1, "max_sample_wait_ms": 2000}:
         raise ValueError("vmstat capabilities differ from the window contract")
-    report = Path(directory) / "vmstat-window.json"
-    raw = invoke(binary, "memory", "vmstat-window", "--sample-ms", "25")
+    path = Path(directory)
+    capabilities = path / "vmstat-window-capabilities.json"
+    raw_capabilities = invoke(binary, "capabilities")
+    capabilities.write_bytes(raw_capabilities)
+    plan_script = Path(__file__).resolve().parents[1] / "scripts" / "plan_board_bringup.py"
+    inactive = path / "not-created-by-window-preview.json"
+    plan = parse(invoke(sys.executable, "-B", str(plan_script),
+                        "--capabilities", str(capabilities),
+                        "--capabilities-sha256", hashlib.sha256(raw_capabilities).hexdigest(),
+                        "--evidence-path", str(inactive), "--run-id", secrets.token_hex(16),
+                        "--vmstat-window-ms", "25"))
+    step, = [s for s in plan["steps"] if s["id"] == "selected_vmstat_window"]
+    if (inactive.exists() or plan["execution"] != "none" or step != {
+            "id": "selected_vmstat_window", "status": "planned", "scope": "standalone_readonly",
+            "argv": ["eld-engine", "memory", "vmstat-window", "--sample-ms", "25"],
+            "max_stdout_bytes": 4096, "rate": "not_assessed", "workload_execution": "none",
+            "requested_wait_ms": 25}):
+        raise ValueError("VM window preview differs from approved passive scope")
+    report = path / "vmstat-window.json"
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("VM window output exceeded its planned byte bound")
     report.write_bytes(raw)
     digest = hashlib.sha256(raw).hexdigest()
     checker = Path(__file__).resolve().parents[1] / "scripts" / "check_vmstat_window.py"

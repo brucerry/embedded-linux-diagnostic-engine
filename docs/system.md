@@ -496,3 +496,12 @@ sample the device, or infer a rate.
 python3 -B scripts/check_vmstat_window.py --report vmstat-window.json \
   --expected-sha256 "$vmstat_window_sha256"
 ```
+
+For a controller preview, pass `--vmstat-window-ms 250` to
+`scripts/plan_board_bringup.py` together with the captured capabilities
+JSON and its expected SHA-256. Only a compatible, explicitly requested
+window produces the standalone `selected_vmstat_window` command. The
+preview does not run it or write evidence. A controller may run that
+command separately, save at most 4,096 bytes of stdout, and use the
+offline checker above. Preserve an unavailable or non-comparable result
+as such, not as zero or as a performance result.
