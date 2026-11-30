@@ -77,3 +77,16 @@ python3 -B scripts/check_redfish_psu_metrics.py --capture psu-metrics.json \
 Select the expected resource ID and the previously recorded capture digest.
 This does not follow sensor links, assume simultaneous measurements, compute
 efficiency, or authenticate the physical supply.
+
+## Saved voltage or current sensor
+
+```sh
+python3 -B scripts/check_redfish_electrical_capture.py --capture rail.json \
+  --sensor-id rail1 --quantity voltage --expected-sha256 "$CAPTURE_SHA256"
+```
+
+Use `--quantity current` for a current sensor. The
+[DMTF Sensor schema](https://redfish.dmtf.org/schemas/v1/Sensor.v1_11_0.json)
+uses `Voltage` with `V`, and `Current` with `A`. The checker preserves exact
+decimal and zero values. It does not convert other units, infer power or
+electrical health, attribute the capture to physical hardware, or contact a BMC.
