@@ -16,7 +16,11 @@ DRM render or Linux compute interface registered. Compare the negotiated PCIe
 link to the expected speed and width. The health command records available AER
 counters and only compares counters with matching device identity. It does
 not measure PCIe throughput. An integrated accelerator may not have a PCI
-address; a bound driver or registered interface does not prove compute works.
+address, or it may enumerate and have a render node without reporting a
+meaningful negotiated PCIe link. If a known board design specifies a minimum
+width and speed, pass `--min-width` and `--min-speed-gtps`; an `unavailable`
+assessment is not a link failure. A bound driver or registered interface does
+not prove compute works.
 
 See [accelerator inventory and interfaces](#pci-accelerator-candidates)
 and [PCIe health](pcie.md#pcie-health-snapshot) for limits and output details.
