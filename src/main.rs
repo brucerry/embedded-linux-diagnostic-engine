@@ -61,6 +61,7 @@ mod thp_policy;
 mod uart;
 mod usb;
 mod usb_link;
+mod vmstat_reclaim;
 
 use std::process::ExitCode;
 

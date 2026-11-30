@@ -1962,3 +1962,15 @@ fn block_window_requires_explicit_bounded_sampling_and_withholds_missing_device(
     assert!(old.contains(r#""kind":"block_io_counters""#));
     assert!(old.contains(r#""status":"unavailable""#));
 }
+
+#[test]
+fn vmstat_is_passive_and_rejects_user_supplied_paths() {
+    let report = successful_output(&["memory", "vmstat"]);
+    assert!(report.contains(r#""kind":"linux_vmstat_reclaim""#));
+    assert!(report.contains(r#""sampled_rate":false"#));
+    assert!(report.contains(r#""pgmajfault":{"unit":"events","observation":"#));
+    assert!(!report.contains("Report:"));
+    let invalid = run(&["memory", "vmstat", "/tmp/vmstat"]);
+    assert!(!invalid.status.success());
+    assert!(invalid.stdout.is_empty());
+}

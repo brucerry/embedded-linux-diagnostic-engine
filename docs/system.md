@@ -450,3 +450,14 @@ counts. The controller totals already include errors counted in those
 details. Do not add the details to the totals or require an exact sum
 across separate live reads. Location detail is a single observation
 and cannot be combined with the time-window option.
+
+## Read VM reclaim and swap counters
+
+Run `eld-engine memory vmstat` to read a single, bounded snapshot of
+Linux's system-wide [`/proc/vmstat` counters](https://www.kernel.org/pub/linux/docs/man-pages/book/man-pages-6.11.pdf).
+It reports swap-in and swap-out pages, pages scanned by direct reclaim
+and kswapd, major page faults, and OOM kills where the kernel exposes
+those exact fields. Each observed value is a decimal string. An absent
+field is unavailable, not zero, and older per-zone counters are not
+substituted for the aggregate. This does not run a workload, calculate
+a rate, or attribute pressure or faults to a process or container.
