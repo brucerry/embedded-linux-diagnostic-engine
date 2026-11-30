@@ -42,6 +42,7 @@ mod nvidia_capture;
 mod nvme_health;
 mod pcie;
 mod pcie_health;
+mod pcie_irqs;
 mod pcie_locality;
 mod peripheral;
 mod pressure;
