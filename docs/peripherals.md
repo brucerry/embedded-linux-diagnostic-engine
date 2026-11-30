@@ -104,6 +104,18 @@ Select an existing device exposed by Linux's `hdc2010` IIO driver. The driver na
 
 The command does not scan the bus, bind or unbind drivers, change sensor configuration, or fall back to direct I²C. The separate `i2c hdc2010-decode` command only decodes a supplied capture. This IIO path is fixture-tested; not yet physically qualified.
 
+For a saved report on the controller, independently select the device and
+expected report digest before checking it:
+
+```sh
+python3 scripts/check_iio_humidity_temperature.py --report iio-report.json \
+  --device iio:device0 --expected-sha256 "$EXPECTED_REPORT_SHA256"
+```
+
+The checker validates the saved schema, distinct sample reads, values and
+exact bytes. It does not access sysfs, authenticate the device, or prove the
+physical sensor or its calibration.
+
 ## IIO raw input cadence
 
 ```sh

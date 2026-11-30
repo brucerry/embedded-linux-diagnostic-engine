@@ -713,3 +713,9 @@ example, two readings of `"1"` can conceal as many as 999 additional
 accounted units. A raw counter value of zero means **unreported** and
 does not produce an observed zero delta. See the
 [libnvme SMART log field definitions](https://manpages.debian.org/unstable/libnvme-dev/nvme_smart_log.2.en.html).
+
+
+An explicitly selected IIO humidity/temperature report is a separate command,
+not part of the default passive plan. Use the [saved-report verifier](peripherals.md#iio-humidity-and-temperature)
+only against the independently selected device and digest. It does not qualify
+the hardware, start a sample, or indicate Hub UI integration.

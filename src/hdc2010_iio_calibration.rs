@@ -74,3 +74,21 @@ fn refuses_wrong_driver_unit_and_sample() {
         .is_err());
     }
 }
+
+#[test]
+fn decimal_report_bounds_match_16_bit_sensor_conversion() {
+    let both = |raw| {
+        let (t, h) = convert(
+            "hdc2010",
+            raw,
+            "2.517700195\n",
+            "-15887.515151\n",
+            raw,
+            "1.525878906\n",
+        )
+        .unwrap();
+        format!("{t:.2}/{h:.2}")
+    };
+    assert_eq!(both("0\n"), "-40.00/0.00");
+    assert_eq!(both("65535\n"), "125.00/100.00");
+}
