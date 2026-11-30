@@ -90,3 +90,14 @@ Use `--quantity current` for a current sensor. The
 uses `Voltage` with `V`, and `Current` with `A`. The checker preserves exact
 decimal and zero values. It does not convert other units, infer power or
 electrical health, attribute the capture to physical hardware, or contact a BMC.
+
+For consumers of schema version 1, `capture_sha256` identifies the decoded
+bytes. `digest_selection: matched` means those bytes matched the separately
+supplied digest; `unbound` means no expected digest was supplied. Neither
+value authenticates the source or proves the capture is recent.
+
+The `reading.status` is `reported`, `unavailable`, `invalid`, or
+`unsupported_type_or_unit`. Only `reported` includes a value, encoded as a
+decimal string under `value_volts` or `value_amperes`. Consumers must not
+interpret an absent value as zero or `reported` as a hardware-health verdict.
+The decode excludes arbitrary OEM data and does not perform any live action.
