@@ -110,6 +110,31 @@ def smoke_vmstat_window(binary, directory, cap):
         raise ValueError("VM window checker accepted changed bytes")
 
 
+def smoke_pcie_irqs(binary, directory, cap):
+    if cap["contracts"].get("passive_pcie_irqs") != {
+            "schema": 1, "scope": "explicit_pci_function_only", "max_vectors": 1024}:
+        raise ValueError("PCI IRQ capability differs from its capture contract")
+    device = "ffff:ff:1f.7"
+    target = Path("/sys/bus/pci/devices") / device
+    if target.exists() or target.is_symlink():
+        raise ValueError("test PCI function unexpectedly exists")
+    raw = invoke(binary, "pcie", "irqs", "--device", device)
+    report = Path(directory) / "pcie-irqs-missing.json"
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_pcie_irqs.py"
+    cmd = [sys.executable, "-B", str(checker), "--report", str(report),
+           "--expected-sha256", digest, "--device", device]
+    receipt = parse(invoke(*cmd))
+    if receipt != {"schema_version": 1, "kind": "offline_pcie_irq_check", "device": device,
+                   "report_sha256": digest, "result": {"status": "unavailable"},
+                   "hardware_authenticity": "not_verified", "routing_health": "not_assessed"}:
+        raise ValueError("an absent PCI function must not claim an IRQ label or vectors")
+    rejected = subprocess.run([*cmd[:-1], "ffff:ff:1f.6"], capture_output=True, timeout=15)
+    if rejected.returncode != 1 or rejected.stdout or b"selection" not in rejected.stderr:
+        raise ValueError("PCI IRQ verifier accepted an unrelated device")
+
+
 def smoke_irq_affinity(binary, directory, cap):
     if cap["contracts"].get("passive_irq_affinity") != {
             "schema": 1, "scope": "explicit_irq_only", "sample_relation": "separate_reads"}:
@@ -675,6 +700,7 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         smoke_vmstat_capture(binary, directory, cap)
         smoke_vmstat_window(binary, directory, cap)
         smoke_irq_affinity(binary, directory, cap)
+        smoke_pcie_irqs(binary, directory, cap)
         smoke_offline_amdgpu(binary, directory)
         # Standalone outputs must meet the same producer schema as nested
         # system-health data. Separate reads can change; do not compare values.
