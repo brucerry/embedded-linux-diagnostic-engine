@@ -22,6 +22,28 @@ def invoke(binary, *args):
                           timeout=15).stdout
 
 
+def smoke_baseline_capture(binary, directory):
+    """Verify the minimal on-board procedure via the offline verifier CLI."""
+    token = secrets.token_hex(16)
+    evidence = Path(directory) / "baseline-evidence.json"
+    stdout = Path(directory) / "baseline-stdout.json"
+    stdout.write_bytes(invoke(binary, "qualify", "passive", "--run-id", token,
+                              "--evidence-json", str(evidence)))
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_hub_evidence.py"
+    args = [sys.executable, "-B", str(checker), "--evidence", str(evidence),
+            "--stdout", str(stdout), "--run-id", token]
+    result = parse(invoke(*args))
+    if result != {"status": "correlated", "run_id": token,
+                  "evidence_bytes": evidence.stat().st_size,
+                  "sha256": hashlib.sha256(read_bounded(evidence)).hexdigest(),
+                  "hardware_authenticity": "not_verified"}:
+        raise ValueError("unexpected baseline evidence correlation")
+    wrong_token = ("0" if token[0] != "0" else "1") + token[1:]
+    refused = subprocess.run([*args[:-1], wrong_token], capture_output=True, timeout=15)
+    if refused.returncode != 1 or refused.stdout or b"run ID mismatch" not in refused.stderr:
+        raise ValueError("baseline checker accepted an unrelated run ID")
+
+
 def smoke_missing(invoke_local, directory, cap):
     # Nonexistent targets only: never substitute a real interface or controller.
     nic = "eld" + secrets.token_hex(5)
@@ -539,6 +561,7 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
           rdma_device=None, rdma_port=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
+        smoke_baseline_capture(binary, directory)
         smoke_offline_amdgpu(binary, directory)
         # Standalone outputs must meet the same producer schema as nested
         # system-health data. Separate reads can change; do not compare values.
