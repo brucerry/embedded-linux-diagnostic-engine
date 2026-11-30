@@ -276,3 +276,30 @@ digest and exact selectors. Record the verifier status and any reading in
 microwatts. A valid unavailable report confirms the reporting path only;
 it does not establish sensor support or physical power. One observed sample
 does not establish calibration, whole-board power, or a trend.
+
+### Optional USB link-window smoke
+
+This is separate from the frozen ARM64 OpenWrt baseline. Use the exact
+development binary only on an approved test host, and select one already
+attached USB device from its known topology. Do not unplug, reset, or
+generate traffic. Confirm the binary advertises
+`passive_usb_device_link_window` before running it.
+
+```sh
+work=$(mktemp -d)
+eld-engine usb link-window --device "$USB_TOPOLOGY_NAME" --sample-ms 250 \
+  > "$work/usb-window.json"
+sha256sum "$work/usb-window.json"
+```
+
+On the controller run the [saved-report checker](peripherals.md#observe-one-usb-link-over-a-short-window)
+with the target's independently recorded digest, selector, and interval.
+Record `observed` or `not_comparable` explicitly. A refusal validates only
+the reporting path. An observed speed is a cached kernel value, not
+throughput, permanent identity, or a test of physical re-enumeration.
+
+Recorded development smoke: Ubuntu 22.04 x86-64, non-root, one existing USB
+registration, 250 ms requested, kernel-reported 1.5 Mbit/s in both readings.
+The exact saved report passed offline digest/selection validation. The
+positive OpenWrt physical sample remains unverified; fixture tests model
+changed registration without live hotplug.
