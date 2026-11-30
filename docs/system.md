@@ -461,3 +461,15 @@ those exact fields. Each observed value is a decimal string. An absent
 field is unavailable, not zero, and older per-zone counters are not
 substituted for the aggregate. This does not run a workload, calculate
 a rate, or attribute pressure or faults to a process or container.
+
+To verify a saved JSON snapshot without sampling a host again, keep its
+expected SHA-256 separately and run on the verification host:
+
+```sh
+python3 -B scripts/check_vmstat_evidence.py --report vmstat.json \
+  --expected-sha256 "$vmstat_sha256"
+```
+
+A matching digest verifies the selected bytes, not the machine, boot, or
+sampling time. Do not subtract two standalone snapshots to infer a rate
+without independently established continuity and monotonic timing.
