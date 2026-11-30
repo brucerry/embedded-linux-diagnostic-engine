@@ -1,0 +1,9 @@
+{
+  "attachment": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "boot_id": "11111111-1111-4111-8111-111111111111",
+  "boottime_ns": "2",
+  "device": "fixture0",
+  "report_sha256": "e21e688e28fab81a8f7fddb2561956644300953ce496f03bfa2a9b8492fff3fa",
+  "schema": 1,
+  "target": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

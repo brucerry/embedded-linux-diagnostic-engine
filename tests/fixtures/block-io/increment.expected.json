@@ -1,0 +1,70 @@
+{
+  "counters": {
+    "discard_ms": {
+      "reason": "field_missing",
+      "status": "not_comparable"
+    },
+    "discarded_sectors_512": {
+      "reason": "field_missing",
+      "status": "not_comparable"
+    },
+    "discards_completed": {
+      "reason": "field_missing",
+      "status": "not_comparable"
+    },
+    "discards_merged": {
+      "reason": "field_missing",
+      "status": "not_comparable"
+    },
+    "in_flight": {
+      "after": "0",
+      "before": "3",
+      "status": "gauge"
+    },
+    "io_active_ms": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "read_ms": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "read_sectors_512": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "reads_completed": {
+      "delta": "1",
+      "status": "observed"
+    },
+    "reads_merged": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "weighted_io_ms": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "write_ms": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "writes_completed": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "writes_merged": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "written_sectors_512": {
+      "delta": "0",
+      "status": "observed"
+    }
+  },
+  "device": "fixture0",
+  "identity": "caller_receipts_matched_not_authenticated",
+  "kind": "offline_block_io_counter_comparison",
+  "schema": 1,
+  "throughput_measured": false
+}

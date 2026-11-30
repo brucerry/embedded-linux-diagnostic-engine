@@ -1,0 +1,40 @@
+{
+  "cases": [
+    {
+      "after": "increment",
+      "before": "before",
+      "outcome": "exact_delta_and_decreasing_gauge"
+    },
+    {
+      "after": "reset",
+      "before": "before",
+      "outcome": "decreased_or_reset"
+    },
+    {
+      "after": "reattached",
+      "before": "before",
+      "outcome": "refused_different_attachment"
+    },
+    {
+      "after": "before",
+      "before": "increment",
+      "outcome": "refused_reverse_time"
+    }
+  ],
+  "device": "fixture0",
+  "expected_sha256": {
+    "before.receipt.json": "6513720dd65288dec2d1b0067a56f485e789b4bdad15755efc4396194a62de52",
+    "before.report.json": "d675cd12c03b8a389ac8cbd1a657d5821b57d470e216434d791fc688aee060bd",
+    "increment.expected.json": "9d6101dd2770f4d95bd7a2aba717d0bfeb59a593cf31a5c52a0076f9f5ce13cd",
+    "increment.receipt.json": "cca50277f493a10e58ce7de63c6d987ef9f31ef10b14f7d02eaaa33e460b049f",
+    "increment.report.json": "e21e688e28fab81a8f7fddb2561956644300953ce496f03bfa2a9b8492fff3fa",
+    "reattached.receipt.json": "3d18252f5bc8bb5a309e121391e18391e307ff7530a4c56c5f8f14ae682798f2",
+    "reattached.report.json": "fa235c8310fc470e1cde31dfbc0bd041a8ae035e854f13604451534ce609a849",
+    "reset.expected.json": "d39528d6d52ac4efbb4005e88c48eadd93a446e77176054075215abe1c8a11ee",
+    "reset.receipt.json": "f517ae0e8300849dc6bf7e68b55084e2d3a18c62b2d8de99f5ed6162c626b410",
+    "reset.report.json": "42aec9201646014437cbac97fd35ac4a4e9b07702fe87a987efcd8779d2ed3f9"
+  },
+  "hardware_observed": false,
+  "kind": "synthetic-offline-block-evidence-fixtures",
+  "source": "0482e13829c52381bf6401bd4c9bc28557012f6c"
+}

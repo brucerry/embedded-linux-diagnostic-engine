@@ -1,0 +1,22 @@
+{
+  "counters": {
+    "in_flight": "0",
+    "io_active_ms": "0",
+    "read_ms": "0",
+    "read_sectors_512": "0",
+    "reads_completed": "4",
+    "reads_merged": "0",
+    "weighted_io_ms": "0",
+    "write_ms": "0",
+    "writes_completed": "0",
+    "writes_merged": "0",
+    "written_sectors_512": "0"
+  },
+  "device": "fixture0",
+  "field_count": 11,
+  "kind": "block_io_counters",
+  "schema_version": 1,
+  "scope": "block_layer_counters_only",
+  "status": "observed",
+  "throughput_measured": false
+}
