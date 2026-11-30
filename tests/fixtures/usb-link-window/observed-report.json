@@ -1,0 +1,11 @@
+{
+  "after_mbps": "480",
+  "before_mbps": "1.5",
+  "continuity": "same_observed_sysfs_registration",
+  "device": "1-3.2",
+  "kind": "usb_device_link_window",
+  "requested_wait_ms": 250,
+  "schema_version": 1,
+  "status": "observed",
+  "throughput_measured": false
+}

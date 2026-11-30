@@ -42,3 +42,12 @@ class UsbLinkWindowEvidence(unittest.TestCase):
         ):
             with self.subTest(doc=doc, args=args), self.assertRaises(ValueError):
                 run(doc, **args)
+
+    def test_shared_consumer_examples(self):
+        root = Path(__file__).resolve().parent / "fixtures/usb-link-window"
+        for label in ("observed", "not-comparable"):
+            with self.subTest(label=label):
+                expected = json.loads((root / (label + "-receipt.json")).read_bytes())
+                actual = verify((root / (label + "-report.json")).read_bytes(),
+                                "1-3.2", 250, expected["report_sha256"])
+                self.assertEqual(actual, expected)

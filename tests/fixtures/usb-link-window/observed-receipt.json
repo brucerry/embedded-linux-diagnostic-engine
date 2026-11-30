@@ -1,0 +1,12 @@
+{
+  "after_mbps": "480",
+  "before_mbps": "1.5",
+  "device": "1-3.2",
+  "kind": "offline_usb_link_window_check",
+  "physical_identity_verified": false,
+  "report_sha256": "94542cd03301ce8112821908c9b9cb1af575899a3f9f94756ec829434623d43d",
+  "requested_wait_ms": 250,
+  "schema_version": 1,
+  "status": "observed",
+  "throughput_measured": false
+}
