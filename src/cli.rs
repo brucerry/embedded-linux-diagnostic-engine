@@ -388,6 +388,7 @@ fn help() {
   eld-engine pcie throughput --device BDF --fixture
   eld-engine iio --device NAME --channel INPUT [--samples N] [--timeout-ms MS]
   eld-engine usb link --device 1-3.2
+  eld-engine usb link-window --device 1-3.2 --sample-ms 250
   eld-engine usb --device PATH --interface N --out-endpoint ADDR --in-endpoint ADDR
     --loopback [--bytes N] [--timeout-ms MS]
   eld-engine can send|receive --interface IFACE --tx-id ID --rx-id ID
@@ -547,6 +548,7 @@ fn capabilities() -> String {
             r#""passive_block_io_window":{{"schema":1,"minimum_wait_ms":1,"maximum_wait_ms":2000,"identity":"boot_diskseq_sysfs_inode"}},"#,
             r#""passive_sata_link_speed":{{"schema":1,"scope":"libata_sysfs_attributes_only"}},"#,
             r#""passive_usb_device_link":{{"schema":1,"scope":"kernel_reported_speed_only"}},"#,
+            r#""passive_usb_device_link_window":{{"schema":1,"maximum_wait_ms":2000,"scope":"same_observed_sysfs_registration"}},"#,
             r#""iio_humidity_temperature":{{"schema":1,"scope":"explicit_bound_linux_iio_device","sample_relation":"separate_reads","raw_bus_fallback":false}},"#,
             r#""offline_hdc2010_capture":{{"schema":1,"input":"literal_hex","input_bytes":13}},"#,
             r#""passive_i2c_adapter_label":{{"schema":1,"scope":"logical_adapter_metadata_only"}},"#,
@@ -695,6 +697,17 @@ pub(crate) fn run() -> Result<(), String> {
             Options::parse("pressure", args, &[])?;
             crate::pressure::run();
             return Ok(());
+        }
+        "usb" if args.first().map(String::as_str) == Some("link-window") => {
+            let opts = Options::parse(
+                "usb link-window",
+                &args[1..],
+                &[("--device", Kind::Text), ("--sample-ms", Number(1, 2000))],
+            )?;
+            return crate::usb_link::run_window(
+                opts.text("--device")?,
+                opts.number("--sample-ms").ok_or("usb link-window requires --sample-ms")?,
+            );
         }
         "usb" if args.first().map(String::as_str) == Some("link") => {
             let opts = Options::parse("usb link", &args[1..], &[("--device", Kind::Text)])?;

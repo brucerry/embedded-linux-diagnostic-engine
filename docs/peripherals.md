@@ -194,3 +194,17 @@ identity, the data-ready bit, and default configuration on both sides.
 Its JSON includes raw and converted readings, but cannot verify capture
 provenance, sample freshness, or sensor accuracy.
 [TI HDC2010 datasheet](https://www.ti.com/lit/ds/symlink/hdc2010.pdf)
+
+### Observe one USB link over a short window
+
+```sh
+eld-engine usb link-window --device 1-3.2 --sample-ms 250
+```
+
+This optional read-only check samples the kernel's reported link speed twice,
+with a requested interval of 1 to 2000 ms. It returns the two speeds only if
+the selected sysfs directory, bus and device address match throughout the
+observed checks. If the registration changes or disappears, the report is
+`not_comparable` with no partial speeds. A passing window does not prove
+persistent USB identity, enumerate devices, open usbfs, or measure throughput.
+The single-snapshot `usb link` command and report format are unchanged.
