@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 
+from check_vmstat_window import LIMIT as VMSTAT_WINDOW_LIMIT
 from check_block_stats_evidence import valid_device as valid_block_device
 from check_cpufreq_policy_evidence import valid_policy
 from check_hdmi_connector import NAME as HDMI_CONNECTOR_NAME
@@ -31,9 +32,12 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
-            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None):
+            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
+    if vmstat_window_ms is not None:
+        check(type(vmstat_window_ms) is int and 1 <= vmstat_window_ms <= 2000,
+              "invalid requested VM counter window")
     if expected_pcie is not None:
         pcie_expectations(expected_pcie)
     if edac_controller is not None:
@@ -169,6 +173,17 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         pressure_step.update(sample_count=pressure_samples, requested_gap_ms=pressure_gap_ms,
                              scope="system_proc_pressure", workload_execution="none")
     steps.append(pressure_step)
+    if vmstat_window_ms is not None:
+        row = contracts.get("passive_vmstat_window")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and type(row.get("max_sample_wait_ms")) is int
+                    and vmstat_window_ms <= row["max_sample_wait_ms"] <= 2000)
+        step = {"id": "selected_vmstat_window", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "memory", "vmstat-window", "--sample-ms", str(vmstat_window_ms)],
+                        scope="standalone_readonly", max_stdout_bytes=VMSTAT_WINDOW_LIMIT,
+                        requested_wait_ms=vmstat_window_ms, workload_execution="none", rate="not_assessed")
+        steps.append(step)
     cpufreq = contracts.get("passive_cpufreq_policy")
     cpufreq_supported = (type(cpufreq) is dict and type(cpufreq.get("schema")) is int
                          and cpufreq["schema"] == 1 and cpufreq.get("unit") == "kHz"
@@ -376,6 +391,7 @@ def main():
     cli.add_argument("--thermal-sample-ms", type=int)
     cli.add_argument("--pcie-health-device")
     cli.add_argument("--pcie-health-sample-ms", type=int)
+    cli.add_argument("--vmstat-window-ms", type=int, help="preview a read-only VM counter window")
     cli.add_argument("--pressure-series-samples", type=int)
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
@@ -421,7 +437,7 @@ def main():
                       power_sensor=args.power_sensor, power_channel=args.power_channel,
                       temperature_sensor=args.temperature_sensor, temperature_channel=args.temperature_channel,
                       hugetlb_size_kib=args.hugetlb_size_kib, kernel_module=args.kernel_module, pcie_locality_device=args.pcie_locality_device,
-                      hdmi_connector=args.hdmi_connector)
+                      hdmi_connector=args.hdmi_connector, vmstat_window_ms=args.vmstat_window_ms)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

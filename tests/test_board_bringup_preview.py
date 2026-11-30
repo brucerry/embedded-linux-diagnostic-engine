@@ -17,6 +17,29 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_vmstat_window_preview_requires_explicit_wait_and_supported_contract(self):
+        def selected(ms=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", vmstat_window_ms=ms)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("vmstat-window", result["passive_plan"]["argv"])
+            return [step for step in result["steps"] if step["id"] == "selected_vmstat_window"]
+
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected(25)[0]["status"], "unsupported")
+        for row in ({"schema": True, "max_sample_wait_ms": 2000},
+                    {"schema": 1, "max_sample_wait_ms": 24},
+                    {"schema": 1, "max_sample_wait_ms": 2001}):
+            self.cap["contracts"]["passive_vmstat_window"] = row
+            self.assertEqual(selected(25)[0]["status"], "unsupported")
+        self.cap["contracts"]["passive_vmstat_window"] = {"schema": 1, "max_sample_wait_ms": 2000}
+        step, = selected(25)
+        self.assertEqual(step["argv"], ["eld-engine", "memory", "vmstat-window", "--sample-ms", "25"])
+        self.assertEqual((step["max_stdout_bytes"], step["workload_execution"], step["rate"]),
+                         (4096, "none", "not_assessed"))
+        for bad in (False, 0, 2001, "25"):
+            with self.assertRaises(ValueError):
+                selected(bad)
+
     def test_block_queue_preview_is_explicit_and_requires_exact_scope(self):
         key = "passive_block_queue_profile"
 
