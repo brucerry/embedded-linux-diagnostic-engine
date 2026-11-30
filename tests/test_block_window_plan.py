@@ -54,3 +54,47 @@ class BlockWindowPlanTests(unittest.TestCase):
             bad = subprocess.run(argv + ["0" * 64], capture_output=True, text=True)
             self.assertNotEqual(bad.returncode, 0)
             self.assertFalse(bad.stdout)
+
+    def test_preview_checker_round_trip_preserves_refusal_and_rejects_mismatch(self):
+        from check_block_stats_evidence import FIELDS
+
+        with tempfile.TemporaryDirectory() as directory:
+            report = pathlib.Path(directory) / "report.json"
+            selection = plan(capability(), "mmcblk0", 250)["offline_checker"]
+            cmd = [sys.executable, "-B", str(ROOT / selection["script"]),
+                   "--report", str(report), "--device", selection["device"],
+                   "--sample-ms", str(selection["sample_ms"]), "--expected-sha256"]
+
+            def check_record(record):
+                raw = json.dumps(record).encode()
+                report.write_bytes(raw)
+                return subprocess.run(cmd + [hashlib.sha256(raw).hexdigest()],
+                                      capture_output=True, text=True, timeout=5)
+
+            base = {"schema_version": 1, "kind": "block_io_window", "device": "mmcblk0",
+                    "requested_wait_ms": 250, "throughput_measured": False}
+            observed = dict(base, status="observed",
+                            continuity="same_boot_diskseq_and_sysfs_inode",
+                            sample_start_interval_ms=260,
+                            counters={k: ({"status": "gauge", "before": "2", "after": "0"}
+                                          if k == "in_flight" else
+                                          {"status": "observed", "delta": "0"})
+                                      for k in FIELDS[:11]})
+            checked = check_record(observed)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+            self.assertEqual(json.loads(checked.stdout)["reported_counter_fields"], 11)
+
+            refusal = dict(base, status="not_comparable", reason="diskseq_unavailable")
+            checked = check_record(refusal)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+            result = json.loads(checked.stdout)
+            self.assertEqual(result["status"], "not_comparable")
+            self.assertNotIn("reported_counter_fields", result)
+            self.assertFalse(result["device_identity_independently_verified"])
+
+            for changed in (dict(observed, device="mmcblk1"),
+                            dict(observed, requested_wait_ms=249),
+                            dict(refusal, counters={})):
+                with self.subTest(changed=changed):
+                    checked = check_record(changed)
+                    self.assertEqual((checked.returncode, checked.stdout), (1, ""))
