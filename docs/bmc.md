@@ -101,3 +101,9 @@ The `reading.status` is `reported`, `unavailable`, `invalid`, or
 decimal string under `value_volts` or `value_amperes`. Consumers must not
 interpret an absent value as zero or `reported` as a hardware-health verdict.
 The decode excludes arbitrary OEM data and does not perform any live action.
+
+The synthetic [voltage fixture](../tests/fixtures/redfish-electrical/sensor.json)
+has a [reported value](../tests/fixtures/redfish-electrical/expected.json).
+The synthetic [current fixture](../tests/fixtures/redfish-electrical/sensor-unavailable.json)
+has [no measurement](../tests/fixtures/redfish-electrical/expected-unavailable.json).
+These examples exercise the saved decoder; they are not measurements from a BMC.
