@@ -188,3 +188,28 @@ python3 -B tests/hub_passive_smoke.py ./eld-engine --block-queue-device nvme0n1
 The smoke test checks the recommended command, stdout size and receipt, then
 rejects a different device or digest. It never opens the disk, runs a disk
 workload, or adds this check to the default passive suite.
+
+### Compare two saved block counter snapshots
+
+```sh
+python3 scripts/compare_block_stats_evidence.py --device sda \
+  --before before.json "$BEFORE_SHA256" before-receipt.json "$BEFORE_RECEIPT_SHA256" \
+  --after after.json "$AFTER_SHA256" after-receipt.json "$AFTER_RECEIPT_SHA256"
+```
+
+Each file is capped at 4 KiB. Supply independently recorded SHA-256 pins for
+both the reports and their capture receipts. Each receipt contains exactly
+`schema` (integer 1), `device`, `target` and `attachment` (64-character
+lowercase hex tokens from the collection controller), `boot_id` (canonical
+lowercase UUID), `boottime_ns` (positive decimal-string monotonic nanoseconds
+within that boot), and `report_sha256` (the selected report digest).
+The controller must establish continuity when collecting the reports; do
+not derive the tokens from a device name such as `sda` or fabricate them
+after capture. The comparison matches these caller-provided records; it
+does not independently authenticate the device or establish capture history.
+
+The result keeps exact decimal deltas for comparable cumulative counters.
+A decreasing counter yields no delta, optional fields present on only one
+side are not comparable, and `in_flight` is a gauge with before/after values.
+This command does not sample a device, infer hardware health, or measure
+throughput.
