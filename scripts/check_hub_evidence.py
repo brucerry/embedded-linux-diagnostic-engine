@@ -495,7 +495,10 @@ def verify_edac_health(value):
         and value["kind"] == "linux_edac_memory" and value["source"] == "linux_sysfs"
         and type(value["controller"]) is str and EDAC_CONTROLLER.fullmatch(value["controller"]),
         "invalid EDAC selected observation")
-    reading = value["result"]
+    verify_edac_reading(value["result"])
+
+
+def verify_edac_reading(reading):
     check(type(reading) is dict, "invalid EDAC result")
     status = reading.get("status")
     if status != "observed":
