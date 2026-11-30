@@ -159,6 +159,24 @@ text, not independently verified telemetry, ECC or a health verdict. The
 decoder does not start `tegrastats`, load a driver or modify device state.
 [Supported field formats in NVIDIA's guide](https://docs.nvidia.com/jetson/archives/r39.2.2/DeveloperGuide/AT/JetsonLinuxDevelopmentTools/TegrastatsUtility.html)
 
+To compare two saved decodes offline, first retain each report's SHA-256
+separately when selecting it, then run:
+
+```sh
+python3 -B scripts/compare_tegrastats_evidence.py \
+  --before before.json --before-sha256 "$before_sha256" \
+  --after after.json --after-sha256 "$after_sha256" --rail VDD_GPU_SOC
+```
+
+Use the same selected rail in both reports, or omit `--rail` for two
+reports without a rail. The comparison preserves unavailable readings,
+and calculates differences only for observed utilization (percentage
+points), temperature (millidegrees Celsius), and selected rail readings
+(milliwatts). Frequency lists are retained without per-engine differences
+because the captures lack stable engine identifiers. Capture order is
+caller-selected; the tool does not verify timestamps, device identity,
+or any GPU-only power claim.
+
 ## PCI accelerator candidates
 
 `eld-engine accelerator inventory` lists PCI display-controller and
