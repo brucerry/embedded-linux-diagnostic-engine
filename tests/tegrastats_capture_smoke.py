@@ -50,6 +50,26 @@ def smoke(engine):
     assert fields["gpu_utilization_percent"] == {"status": "unavailable"}
     assert fields["gpu_temperature_millicelsius"] == {"status": "unavailable"}
     assert fields["selected_rail"]["observation"] == {"status": "unavailable"}
+    # Compare actual CLI-produced decodes, not only hand-written envelopes.
+    with tempfile.TemporaryDirectory(prefix="eld-jetson-pair-") as tmp:
+        before_file, after_file = Path(tmp) / "before.json", Path(tmp) / "after.json"
+        before_file.write_bytes(result.stdout)
+        after_file.write_bytes(absent.stdout)
+        comparison = subprocess.run(
+            [sys.executable, "-B", str(checker.with_name("compare_tegrastats_evidence.py")),
+             "--before", str(before_file), "--before-sha256", hashlib.sha256(result.stdout).hexdigest(),
+             "--after", str(after_file), "--after-sha256", hashlib.sha256(absent.stdout).hexdigest(),
+             "--rail", "VDD_GPU_SOC"],
+            cwd=tmp, capture_output=True, check=True, timeout=5,
+        )
+        compared = json.loads(comparison.stdout)
+        utilization = compared["metrics"]["gpu_utilization_percent"]
+        assert utilization["before"] == {"status": "observed", "value": 0}
+        assert utilization["after"] == {"status": "unavailable"} and "delta" not in utilization
+        assert compared["metrics"]["gpu_frequency_mhz"]["reason"] == "engine_identity_unverified"
+        assert compared["selected_rail"]["status"] == "not_comparable"
+        assert compared["same_device"] == "not_established"
+        assert compared["device_sampled"] is False
     for data in (sample + sample, b"GR3D_FREQ 101%\n", b"gpu@41C VDD_GPU_SOC 0mW/xx",
                  b" " * 4096 + b"gpu@41C"):
         refused = run(data)
