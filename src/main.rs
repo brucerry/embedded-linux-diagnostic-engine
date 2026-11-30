@@ -14,6 +14,7 @@ mod common;
 mod cpu;
 mod cpufreq_policy;
 mod edac;
+mod irq_affinity;
 mod gpio;
 mod gpio_chardev;
 mod hdc2010_capture;

@@ -355,6 +355,7 @@ fn help() {
                            [--local-test cpu|ram] [--max-local-load-secs SECONDS]
   eld-engine cpu [--duration-ms MS]
   eld-engine ram [--duration-ms MS] [--buffer-kib KIB]
+  eld-engine irq affinity --irq N
   eld-engine ram edac --controller mc0 [--sample-ms MS | --location DIMM_OR_RANK]
   eld-engine storage block-queue --device nvme0n1
   eld-engine storage block-stats --device nvme0n1
@@ -543,6 +544,7 @@ fn capabilities() -> String {
             r#""passive_hugetlb_pool":{{"schema":1,"scope":"explicit_page_size_only"}},"#,
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
             r#""passive_kernel_module_labels":{{"schema":1,"scope":"explicit_module_only"}},"#,
+            r#""passive_irq_affinity":{{"schema":1,"scope":"explicit_irq_only","sample_relation":"separate_reads"}},"#,
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
@@ -905,6 +907,21 @@ pub(crate) fn run() -> Result<(), String> {
             return Ok(());
         }
         "qualify" => return Err("expected 'qualify plan' or 'qualify passive'. See --help.".into()),
+        "irq" if args.first().map_or(false, |role| role == "affinity") => {
+            if help_requested(&args[1..]) {
+                help();
+                return Ok(());
+            }
+            let options = Options::parse(
+                "irq affinity",
+                &args[1..],
+                &[("--irq", Number(0, crate::irq_affinity::MAX_IRQ))],
+            )?;
+            let irq = options.number("--irq").ok_or("provide --irq with one Linux IRQ number")?;
+            crate::irq_affinity::run(irq);
+            return Ok(());
+        }
+        "irq" => return Err("expected 'irq affinity'. See --help.".into()),
         "cpu" => (CPU_OPTIONS, Subject::Cpu),
         "ram" if args.first().map_or(false, |role| role == "edac") => {
             if help_requested(&args[1..]) {
