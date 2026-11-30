@@ -1908,3 +1908,57 @@ fn hdc2010_offline_capture_checks_identity_completion_and_conversion() {
         );
     }
 }
+
+#[test]
+fn block_window_requires_explicit_bounded_sampling_and_withholds_missing_device() {
+    let capabilities = successful_output(&["capabilities"]);
+    assert!(capabilities.contains(r#""passive_block_io_window":{"schema":1,"minimum_wait_ms":1,"maximum_wait_ms":2000,"identity":"boot_diskseq_sysfs_inode"}"#));
+    let missing = "eld_fixture_missing";
+    for args in [
+        vec!["storage", "block-window", "--device", missing],
+        vec![
+            "storage",
+            "block-window",
+            "--device",
+            missing,
+            "--sample-ms",
+            "0",
+        ],
+        vec![
+            "storage",
+            "block-window",
+            "--device",
+            missing,
+            "--sample-ms",
+            "2001",
+        ],
+        vec![
+            "storage",
+            "block-window",
+            "--device",
+            "/dev/sda",
+            "--sample-ms",
+            "1",
+        ],
+    ] {
+        let output = run(&args);
+        assert!(
+            !output.status.success() && output.stdout.is_empty(),
+            "{output:?}"
+        );
+    }
+    let output = successful_output(&[
+        "storage",
+        "block-window",
+        "--device",
+        missing,
+        "--sample-ms",
+        "1",
+    ]);
+    assert!(output.contains(r#""kind":"block_io_window""#));
+    assert!(output.contains(r#""status":"not_comparable""#));
+    assert!(!output.contains(r#""counters""#));
+    let old = successful_output(&["storage", "block-stats", "--device", missing]);
+    assert!(old.contains(r#""kind":"block_io_counters""#));
+    assert!(old.contains(r#""status":"unavailable""#));
+}

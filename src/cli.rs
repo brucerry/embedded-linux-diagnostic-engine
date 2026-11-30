@@ -356,6 +356,7 @@ fn help() {
   eld-engine ram edac --controller mc0 [--sample-ms MS | --location DIMM_OR_RANK]
   eld-engine storage block-queue --device nvme0n1
   eld-engine storage block-stats --device nvme0n1
+  eld-engine storage block-window --device nvme0n1 --sample-ms 250
   eld-engine storage sata-link --link link1
   eld-engine storage nvme-health --controller nvme0
   eld-engine storage mmc-health --card mmc0:0001
@@ -543,6 +544,7 @@ fn capabilities() -> String {
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
             r#""passive_block_queue_profile":{{"schema":1,"scope":"selected_queue_attributes_only"}},"#,
             r#""passive_block_io_counters":{{"schema":1,"scope":"block_layer_counters_only"}},"#,
+            r#""passive_block_io_window":{{"schema":1,"minimum_wait_ms":1,"maximum_wait_ms":2000,"identity":"boot_diskseq_sysfs_inode"}},"#,
             r#""passive_sata_link_speed":{{"schema":1,"scope":"libata_sysfs_attributes_only"}},"#,
             r#""passive_usb_device_link":{{"schema":1,"scope":"kernel_reported_speed_only"}},"#,
             r#""iio_humidity_temperature":{{"schema":1,"scope":"explicit_bound_linux_iio_device","sample_relation":"separate_reads","raw_bus_fallback":false}},"#,
@@ -904,6 +906,14 @@ pub(crate) fn run() -> Result<(), String> {
                 &[("--device", Kind::Text)],
             )?;
             return crate::block_stats::run(options.text("--device")?);
+        }
+        "storage" if args.first().map_or(false, |role| role == "block-window") => {
+            let options = Options::parse("storage block-window", &args[1..], &[
+                ("--device", Kind::Text), ("--sample-ms", Number(1, crate::block_window::MAX_WAIT_MS)),
+            ])?;
+            return crate::block_window::run(
+                options.text("--device")?, options.number("--sample-ms").ok_or("missing --sample-ms")?,
+            );
         }
         "storage" if args.first().map_or(false, |role| role == "sata-link") => {
             let options =

@@ -213,3 +213,23 @@ A decreasing counter yields no delta, optional fields present on only one
 side are not comparable, and `in_flight` is a gauge with before/after values.
 This command does not sample a device, infer hardware health, or measure
 throughput.
+
+### Sample a short block counter window
+
+```sh
+eld-engine storage block-window --device nvme0n1 --sample-ms 250
+```
+
+This opt-in command reads Linux sysfs twice for one explicitly selected
+whole-disk name, with a requested wait between 1 and 2,000 ms. It never
+opens the block device or generates I/O. The observed interval is
+monotonic time between sample starts and may exceed the requested pause.
+
+The two snapshots must agree on the boot, kernel disk generation
+(`diskseq`), and resolved sysfs device-directory identity. The command
+rechecks those identifiers around each read. Older kernels that omit
+`diskseq` return `not_comparable` without deltas; the single-snapshot
+`block-stats` command remains available. Matching generation is a
+same-instance check, not proof that counters cannot reset. Decreasing
+cumulative counters produce no delta and `in_flight` stays a gauge.
+This window does not establish throughput, drive health, or fleet identity.

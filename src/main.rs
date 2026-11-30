@@ -6,6 +6,7 @@ mod accelerator;
 mod accelerator_interfaces;
 mod accelerator_telemetry;
 mod block_stats;
+mod block_window;
 mod camera;
 mod can;
 mod cli;

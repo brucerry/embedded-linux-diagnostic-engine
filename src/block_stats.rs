@@ -2,7 +2,7 @@
 use crate::sysfs::{attribute_status, bounded_text, open_attribute};
 use std::{fs, io::Read, os::unix::fs::MetadataExt, path::Path};
 
-fn valid(name: &str) -> bool {
+pub(crate) fn valid(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 32
         && name.as_bytes()[0].is_ascii_alphanumeric()
@@ -11,7 +11,7 @@ fn valid(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
-fn parse(raw: &str) -> Option<Vec<u64>> {
+pub(crate) fn parse(raw: &str) -> Option<Vec<u64>> {
     if raw.contains('\n') {
         return None;
     }
@@ -26,7 +26,7 @@ fn parse(raw: &str) -> Option<Vec<u64>> {
     matches!(counters.len(), 11 | 15 | 17).then_some(counters)
 }
 
-fn read_stats(path: &Path) -> Result<String, &'static str> {
+pub(crate) fn read_stats(path: &Path) -> Result<String, &'static str> {
     let mut value = String::new();
     open_attribute(path)
         .map_err(attribute_status)?
@@ -39,7 +39,10 @@ fn read_stats(path: &Path) -> Result<String, &'static str> {
     Ok(value.trim().to_owned())
 }
 
-fn identify(sys: &Path, name: &str) -> Result<(std::path::PathBuf, u64, u64), &'static str> {
+pub(crate) fn identify(
+    sys: &Path,
+    name: &str,
+) -> Result<(std::path::PathBuf, u64, u64), &'static str> {
     let entry = sys.join("block").join(name);
     let path = entry.canonicalize().map_err(attribute_status)?;
     if !path.starts_with(sys.join("devices")) || path.file_name() != Some(name.as_ref()) {
@@ -52,6 +55,25 @@ fn identify(sys: &Path, name: &str) -> Result<(std::path::PathBuf, u64, u64), &'
     Ok((path, meta.dev(), meta.ino()))
 }
 
+pub(crate) const FIELDS: [&str; 17] = [
+    "reads_completed",
+    "reads_merged",
+    "read_sectors_512",
+    "read_ms",
+    "writes_completed",
+    "writes_merged",
+    "written_sectors_512",
+    "write_ms",
+    "in_flight",
+    "io_active_ms",
+    "weighted_io_ms",
+    "discards_completed",
+    "discards_merged",
+    "discarded_sectors_512",
+    "discard_ms",
+    "flushes_completed",
+    "flush_ms",
+];
 fn observe(sys: &Path, name: &str) -> Result<String, String> {
     if !valid(name) {
         return Err("expected one kernel block-device name such as nvme0n1".into());
@@ -76,26 +98,7 @@ fn observe(sys: &Path, name: &str) -> Result<String, String> {
         },
         Err(state) => return Ok(status(state)),
     };
-    let keys = [
-        "reads_completed",
-        "reads_merged",
-        "read_sectors_512",
-        "read_ms",
-        "writes_completed",
-        "writes_merged",
-        "written_sectors_512",
-        "write_ms",
-        "in_flight",
-        "io_active_ms",
-        "weighted_io_ms",
-        "discards_completed",
-        "discards_merged",
-        "discarded_sectors_512",
-        "discard_ms",
-        "flushes_completed",
-        "flush_ms",
-    ];
-    let entries = keys
+    let entries = FIELDS
         .iter()
         .zip(counters.iter())
         .map(|(key, value)| format!(r#""{key}":"{value}""#))
