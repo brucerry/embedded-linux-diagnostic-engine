@@ -66,3 +66,14 @@ class Compare(unittest.TestCase):
             bad = subprocess.run(args, cwd=cwd, capture_output=True, timeout=5)
             self.assertEqual((bad.returncode, bad.stdout), (1, b""))
             self.assertIn(b"capture differs from expected SHA-256", bad.stderr)
+
+    def test_golden_voltage_pair_and_receipt(self):
+        root = Path(__file__).resolve().parent / "fixtures/redfish-electrical"
+        a, b = (root / "sensor.json").read_bytes(), (root / "sensor-after.json").read_bytes()
+        expected = json.loads((root / "expected-comparison.json").read_text())
+        self.assertEqual(sha(a), expected["before"]["capture_sha256"])
+        self.assertEqual(sha(b), expected["after"]["capture_sha256"])
+        actual = compare(a, b, before_sha256=sha(a), after_sha256=sha(b),
+                         sensor_id="fixture-rail", quantity="voltage")
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["result"]["delta"], {"unit": "V", "value": "0.125"})

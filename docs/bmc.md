@@ -127,3 +127,10 @@ unit. Missing, invalid, or unsupported readings remain distinct from zero.
 Matching IDs do not prove the two files are from the same physical sensor.
 The command does not establish capture order, assess health, contact a BMC,
 or execute Redfish actions.
+
+For a schema-version-1 example, see the synthetic [before capture](../tests/fixtures/redfish-electrical/sensor.json),
+[after capture](../tests/fixtures/redfish-electrical/sensor-after.json), and
+[comparison receipt](../tests/fixtures/redfish-electrical/expected-comparison.json).
+The receipt keeps both input hashes and independently tagged reading states.
+Only `result.status: compared` contains a signed decimal-string delta and an
+explicit unit (`V` or `A`). These are fixture values, not measured BMC data.

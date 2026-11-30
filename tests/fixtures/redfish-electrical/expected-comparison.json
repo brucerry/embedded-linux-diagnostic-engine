@@ -1,0 +1,32 @@
+{
+  "actions_performed": false,
+  "after": {
+    "capture_sha256": "ddbcb35187d622d5ad3038fbcd1d2f0e9f0dd45e63f33ba230432b2e50eb7280",
+    "reading": {
+      "status": "reported",
+      "value_volts": "12.125"
+    }
+  },
+  "before": {
+    "capture_sha256": "7c5fc4c9f20841cdf88d518eeb3471afd134de30de799256d5832db9b2612348",
+    "reading": {
+      "status": "reported",
+      "value_volts": "12.000"
+    }
+  },
+  "capture_order": "caller_selected_not_verified",
+  "electrical_health": "not_assessed",
+  "kind": "redfish_saved_electrical_comparison",
+  "live_request": "not_performed",
+  "quantity": "voltage",
+  "result": {
+    "delta": {
+      "unit": "V",
+      "value": "0.125"
+    },
+    "status": "compared"
+  },
+  "same_physical_sensor": "not_verified",
+  "schema_version": 1,
+  "sensor_id": "fixture-rail"
+}
