@@ -719,3 +719,19 @@ An explicitly selected IIO humidity/temperature report is a separate command,
 not part of the default passive plan. Use the [saved-report verifier](peripherals.md#iio-humidity-and-temperature)
 only against the independently selected device and digest. It does not qualify
 the hardware, start a sample, or indicate Hub UI integration.
+
+To preview this separate command from a captured capabilities file:
+
+```sh
+python3 scripts/plan_hub_iio_report.py \
+  --capabilities /path/to/capabilities.json \
+  --capabilities-sha256 "$EXPECTED_CAPABILITIES_SHA256" \
+  --device iio:device2 --timeout-ms 5000
+```
+
+Use a digest from the selected device's capabilities capture record, not an
+unverified digest supplied alongside the file. The preview accepts only a
+matching Linux IIO contract and an explicitly selected device. It shows argv,
+a 4 KiB stdout limit for the caller to enforce, and the offline checker to use
+with an independently recorded report digest. It does not run the command,
+verify device availability, or fall back to raw I²C.
