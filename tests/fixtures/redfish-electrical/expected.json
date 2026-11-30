@@ -1,0 +1,14 @@
+{
+  "actions_performed": false,
+  "capture_sha256": "7c5fc4c9f20841cdf88d518eeb3471afd134de30de799256d5832db9b2612348",
+  "digest_selection": "matched",
+  "electrical_health": "not_assessed",
+  "freshness": "not_assessed",
+  "kind": "redfish_saved_electrical_decode",
+  "live_request": "not_performed",
+  "physical_identity": "not_verified",
+  "quantity": "voltage",
+  "reading": {"status": "reported", "value_volts": "12.000"},
+  "schema_version": 1,
+  "sensor_id": "fixture-rail"
+}

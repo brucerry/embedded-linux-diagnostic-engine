@@ -90,3 +90,18 @@ class RedfishElectricalTest(unittest.TestCase):
         raw = self.sample().replace(b'"Reading": 0', b'"Reading": 0, "Reading": 1')
         with self.assertRaises(ValueError):
             decode(raw, "rail1", "voltage", hashlib.sha256(raw).hexdigest())
+
+    def test_golden_saved_electrical_exchange(self):
+        base = Path(__file__).resolve().parent
+        fixture = base / "fixtures/redfish-electrical"
+        capture = fixture / "sensor.json"
+        expected = json.loads((fixture / "expected.json").read_text())
+        digest = hashlib.sha256(capture.read_bytes()).hexdigest()
+        self.assertEqual(digest, expected["capture_sha256"])
+        cli = base.parent / "scripts/check_redfish_electrical_capture.py"
+        with tempfile.TemporaryDirectory() as cwd:
+            cmd = [sys.executable, "-B", str(cli), "--capture", str(capture),
+                   "--sensor-id", "fixture-rail", "--quantity", "voltage",
+                   "--expected-sha256", digest]
+            process = subprocess.run(cmd, cwd=cwd, capture_output=True, check=True, timeout=5)
+        self.assertEqual(json.loads(process.stdout), expected)
