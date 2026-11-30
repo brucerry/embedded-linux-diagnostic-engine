@@ -473,3 +473,16 @@ python3 -B scripts/check_vmstat_evidence.py --report vmstat.json \
 A matching digest verifies the selected bytes, not the machine, boot, or
 sampling time. Do not subtract two standalone snapshots to infer a rate
 without independently established continuity and monotonic timing.
+
+For an in-process comparison, run:
+
+```sh
+eld-engine memory vmstat-window --sample-ms 250
+```
+
+The wait must be 1 to 2,000 ms. This command reads the same open proc file
+twice, checks the boot ID across both reads without reporting the ID, and
+reports the monotonic interval between read starts. Missing fields,
+invalid fields, and counters that decreased or reset are not converted
+into deltas or rates. If the boot cannot be matched, the whole window is
+not comparable. The window observes existing activity and applies no load.

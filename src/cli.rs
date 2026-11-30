@@ -326,6 +326,7 @@ fn help() {
   eld-engine memory hugepages --size-kib 2048
   eld-engine memory thp-policy
   eld-engine memory vmstat
+  eld-engine memory vmstat-window --sample-ms 250
   eld-engine pressure
   eld-engine pressure series --samples N --interval-ms MS
   eld-engine hwmon temperature --sensor hwmon0 --channel 1
@@ -553,6 +554,7 @@ fn capabilities() -> String {
             r#""iio_humidity_temperature":{{"schema":1,"scope":"explicit_bound_linux_iio_device","sample_relation":"separate_reads","raw_bus_fallback":false}},"#,
             r#""offline_hdc2010_capture":{{"schema":1,"input":"literal_hex","input_bytes":13}},"#,
             r#""passive_i2c_adapter_label":{{"schema":1,"scope":"logical_adapter_metadata_only"}},"#,
+            r#""passive_vmstat_window":{{"schema":1,"max_sample_wait_ms":2000}},"#,
             r#""passive_vmstat_reclaim":{{"schema":1,"scope":"system_wide_vm_event_counters"}},"#,
             r#""passive_thp_policy":{{"schema":1,"scope":"global_sysfs_settings_only"}},"#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
@@ -601,6 +603,16 @@ pub(crate) fn run() -> Result<(), String> {
                     opts.number("--size-kib").ok_or("missing --size-kib")?,
                 );
             }
+            [mode, rest @ ..] if mode == "vmstat-window" => {
+                let opts = Options::parse(
+                    "memory vmstat-window",
+                    rest,
+                    &[("--sample-ms", Number(1, crate::vmstat_reclaim::MAX_WAIT_MS))],
+                )?;
+                return crate::vmstat_reclaim::run_window(
+                    opts.number("--sample-ms").ok_or("vmstat-window requires --sample-ms")?,
+                );
+            }
             [mode] if mode == "vmstat" => {
                 crate::vmstat_reclaim::run();
                 return Ok(());
@@ -610,7 +622,7 @@ pub(crate) fn run() -> Result<(), String> {
                 return Ok(());
             }
             _ => {
-                return Err("expected memory hugepages with an explicit size, thp-policy, or vmstat".into())
+                return Err("expected memory hugepages with an explicit size, thp-policy, vmstat, or vmstat-window".into())
             }
         },
         "kernel" => match args {
