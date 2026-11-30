@@ -67,6 +67,29 @@ def smoke_vmstat_capture(binary, directory, cap):
         raise ValueError("VM snapshot checker accepted changed bytes")
 
 
+def smoke_vmstat_window(binary, directory, cap):
+    if cap["contracts"].get("passive_vmstat_window") != {"schema": 1, "max_sample_wait_ms": 2000}:
+        raise ValueError("vmstat capabilities differ from the window contract")
+    report = Path(directory) / "vmstat-window.json"
+    raw = invoke(binary, "memory", "vmstat-window", "--sample-ms", "25")
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_vmstat_window.py"
+    argv = [sys.executable, "-B", str(checker), "--report", str(report),
+            "--expected-sha256", digest]
+    window = parse(raw)
+    if window["requested_wait_ms"] != 25:
+        raise ValueError("VM counter window did not preserve the requested interval")
+    if parse(invoke(*argv)) != {"schema_version": 1, "kind": "offline_vmstat_window_check",
+                                "report_sha256": digest, "window": window, "boot_continuity": "not_verified",
+                                "rate": "not_assessed", "device_sampled": False}:
+        raise ValueError("unexpected offline VM counter window receipt")
+    report.write_bytes(raw + b" ")
+    rejected = subprocess.run(argv, capture_output=True, timeout=15)
+    if rejected.returncode != 1 or rejected.stdout or b"differs from selected SHA-256" not in rejected.stderr:
+        raise ValueError("VM window checker accepted changed bytes")
+
+
 def smoke_missing(invoke_local, directory, cap):
     # Nonexistent targets only: never substitute a real interface or controller.
     nic = "eld" + secrets.token_hex(5)
@@ -586,6 +609,7 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         cap = parse(invoke(binary, "capabilities"))
         smoke_baseline_capture(binary, directory)
         smoke_vmstat_capture(binary, directory, cap)
+        smoke_vmstat_window(binary, directory, cap)
         smoke_offline_amdgpu(binary, directory)
         # Standalone outputs must meet the same producer schema as nested
         # system-health data. Separate reads can change; do not compare values.
