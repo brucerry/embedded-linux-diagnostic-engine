@@ -17,6 +17,7 @@ within the approved test scope. Use `unavailable` for unsupported telemetry and
 | CPU frequency policy | Scope and digest for the selected policy; record separate driver-reported and hardware frequencies. Unavailable hardware frequency is not zero. | Separate development build with `passive_cpufreq_policy`; see [selected CPU policy](system.md#read-one-cpu-frequency-policy). |
 | Linux powercap inventory | Exact inventory digest and selected powercap zone; preserve inaccessible, unavailable and numerical zero separately. Never raise privileges just to populate the result. | Separate development run on a host that exposes powercap; see [saved powercap inventory](power.md#read-saved-linux-powercap-inventory). |
 | Block-device counters | Keep one selected name and exact report digest. Track reported fields without assuming absent fields are zero. | Separate optional development run; see [block counters smoke](#optional-block-counter-smoke). |
+| Selected block counter window | Retain selected name, report digest, observed sample interval and continuity status. Check cumulative deltas separately from the in-flight gauge. | Opt-in development check only; see [block window smoke](#optional-block-window-smoke). |
 | SATA negotiated link speed | Preserve the three independent fields and their statuses. Bind the saved report to one selected topology link and digest. | Separate optional development run; see [SATA link smoke](#optional-sata-link-smoke). |
 | USB connection speed | Keep the selected topology ID, report digest, and exact observation status. Reject a different ID or digest. Link speed is not measured throughput. | Separate optional development run; no USB endpoint traffic. See [selected USB link smoke](#optional-usb-link-smoke). |
 | Logical I2C adapter label | Verify the selected logical bus, saved stdout digest and exact label status; an absent adapter differs from a registered adapter without a readable label. Do not use this to infer a response from any peripheral. | Separate optional development check with `passive_i2c_adapter_label`; no scanning or traffic. See [adapter label](peripherals.md#read-one-i2c-adapter-label). |
@@ -82,6 +83,28 @@ captured report must match the selected device and digest; the checker
 must reject it for a different device. It never measures throughput,
 issues disk I/O, or infers attachment continuity across captures.
 This does not replace the frozen OpenWrt baseline.
+
+### Optional block window smoke
+
+```sh
+eld-engine storage block-window --device sda --sample-ms 250
+```
+
+Use a kernel block name confirmed on the selected host. For a usable
+comparison, expect `status: observed`, `continuity:
+same_boot_diskseq_and_sysfs_inode`, and `throughput_measured: false`.
+Archive the exact JSON privately with its SHA-256. A successful process
+exit with `status: not_comparable` is not a continuity pass. Missing
+`diskseq` is expected on some kernels; do not substitute the single
+snapshot result for a confirmed window.
+
+**Verified example:** one unprivileged sample on Ubuntu 22.04 x86-64 with
+Linux 6.8, using the development build from
+`e8fefa589a2208c9f6d03a982e31bfad1f07627f`. The requested and observed
+intervals were both 250 ms, all 17 fields appeared, and continuity was
+reported. This was a sysfs-only check, not drive performance or health
+qualification. OpenWrt, other boards, and kernels that lack `diskseq`
+were not tested in this native example.
 
 ### Optional SATA link smoke
 
