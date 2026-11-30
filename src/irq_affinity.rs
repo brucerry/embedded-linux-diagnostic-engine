@@ -54,7 +54,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!(
             "eld-irq-{}-{:?}",
             std::process::id(),
-            SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir(&dir).unwrap();
         fs::write(dir.join("smp_affinity_list"), "0-2,6\n").unwrap();
@@ -64,7 +67,8 @@ mod tests {
         fs::write(dir.join("effective_affinity_list"), "7,7\n").unwrap();
         assert!(observation(&dir, local_cpu_list).contains(r#""effective":{"status":"invalid"}"#));
         fs::write(dir.join("effective_affinity_list"), "2\n").unwrap();
-        assert!(observation(&dir, local_cpu_list).contains(r#""effective":{"status":"observed","cpus":[2]}"#));
+        assert!(observation(&dir, local_cpu_list)
+            .contains(r#""effective":{"status":"observed","cpus":[2]}"#));
 
         let old = dir.with_extension("retained");
         let moved = Cell::new(false);
@@ -79,6 +83,9 @@ mod tests {
         assert_eq!(changed, r#"{"status":"irq_entry_changed"}"#);
         fs::remove_dir(&dir).unwrap();
         fs::remove_dir_all(&old).unwrap();
-        assert_eq!(observation(&dir, local_cpu_list), r#"{"status":"unavailable"}"#);
+        assert_eq!(
+            observation(&dir, local_cpu_list),
+            r#"{"status":"unavailable"}"#
+        );
     }
 }
