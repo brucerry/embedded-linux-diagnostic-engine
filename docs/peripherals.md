@@ -208,3 +208,15 @@ observed checks. If the registration changes or disappears, the report is
 `not_comparable` with no partial speeds. A passing window does not prove
 persistent USB identity, enumerate devices, open usbfs, or measure throughput.
 The single-snapshot `usb link` command and report format are unchanged.
+
+To check a saved window without touching a device, give the report's
+independently selected SHA-256 and the original selector and wait to
+`scripts/check_usb_link_window_evidence.py`:
+
+```sh
+python3 scripts/check_usb_link_window_evidence.py --report usb-window.json \
+  --device 1-3.2 --sample-ms 250 --expected-sha256 "$REPORT_SHA256"
+```
+
+A valid refusal remains a refusal. A matching digest does not establish
+where the report came from or uniquely identify a physical USB device.
