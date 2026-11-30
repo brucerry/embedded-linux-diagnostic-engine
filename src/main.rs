@@ -28,6 +28,7 @@ mod iio;
 mod ina3221;
 mod inventory;
 mod irq_affinity;
+mod irq_counts;
 mod kernel_module;
 mod kernel_taint;
 mod linux_poll;

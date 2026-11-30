@@ -356,6 +356,7 @@ fn help() {
   eld-engine cpu [--duration-ms MS]
   eld-engine ram [--duration-ms MS] [--buffer-kib KIB]
   eld-engine irq affinity --irq N
+  eld-engine irq counts --irq N
   eld-engine ram edac --controller mc0 [--sample-ms MS | --location DIMM_OR_RANK]
   eld-engine storage block-queue --device nvme0n1
   eld-engine storage block-stats --device nvme0n1
@@ -923,7 +924,21 @@ pub(crate) fn run() -> Result<(), String> {
             crate::irq_affinity::run(irq);
             return Ok(());
         }
-        "irq" => return Err("expected 'irq affinity'. See --help.".into()),
+        "irq" if args.first().map_or(false, |role| role == "counts") => {
+            if help_requested(&args[1..]) {
+                help();
+                return Ok(());
+            }
+            let options = Options::parse(
+                "irq counts",
+                &args[1..],
+                &[("--irq", Number(0, crate::irq_affinity::MAX_IRQ))],
+            )?;
+            let irq = options.number("--irq").ok_or("provide --irq with one Linux IRQ number")?;
+            crate::irq_counts::run(irq);
+            return Ok(());
+        }
+        "irq" => return Err("expected 'irq affinity' or 'irq counts'. See --help.".into()),
         "cpu" => (CPU_OPTIONS, Subject::Cpu),
         "ram" if args.first().map_or(false, |role| role == "edac") => {
             if help_requested(&args[1..]) {
