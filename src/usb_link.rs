@@ -218,4 +218,32 @@ mod tests {
         assert!(read_window(&p, "1-3.2", 0, || panic!("invalid wait started")).is_err());
         fs::remove_dir_all(p).unwrap();
     }
+    #[test]
+    fn reused_bus_address_with_new_directory_is_not_comparable() {
+        let p = std::env::temp_dir().join(format!("eld-usb-recycled-{}", std::process::id()));
+        let bus = p.join("bus/usb/devices");
+        let device = p.join("devices/fixture/1-3.2");
+        fs::create_dir_all(&bus).unwrap();
+        fs::create_dir_all(&device).unwrap();
+        symlink(&device, bus.join("1-3.2")).unwrap();
+        let populate = |speed: &str| {
+            fs::write(device.join("busnum"), "1\n").unwrap();
+            fs::write(device.join("devnum"), "7\n").unwrap();
+            fs::write(device.join("speed"), speed).unwrap();
+        };
+        populate("480\n");
+        let old = fs::metadata(&device).unwrap().ino();
+        let result = read_window(&p, "1-3.2", 50, || {
+            // Keep the old inode allocated while replacing the object at the same path.
+            fs::rename(&device, device.with_extension("detached")).unwrap();
+            fs::create_dir(&device).unwrap();
+            populate("12\n");
+            assert_ne!(fs::metadata(&device).unwrap().ino(), old);
+        })
+        .unwrap();
+        assert!(result.contains(r#""status":"not_comparable""#));
+        assert!(result.contains(r#""reason":"registration_changed_or_unavailable""#));
+        assert!(!result.contains("before_mbps") && !result.contains("after_mbps"));
+        fs::remove_dir_all(p).unwrap();
+    }
 }
