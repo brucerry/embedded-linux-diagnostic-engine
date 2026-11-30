@@ -65,7 +65,12 @@ The optional `target_link_expectation` object compares only the selected device'
 negotiated values. It reports `below_minimum`, `meets_minimum`, or an observation
 state such as `unavailable`. Device maximum capabilities are not used as expected
 board wiring. A shortfall is evidence for investigation, and does not on its own
-change the command's exit status.
+change the command's exit status. Raw Linux values such as a reserved current width of
+`0` or speed `Unknown` remain visible in the snapshot, but the expectation
+reports them as `unavailable` rather than measuring a shortfall. Linux can
+also print `255` for an unknown maximum width; it does not mean 255 lanes.
+See the [Linux PCI width definitions](https://github.com/torvalds/linux/blob/v6.8/include/linux/pci.h)
+and [sysfs attribute implementation](https://github.com/torvalds/linux/blob/v6.8/drivers/pci/pci-sysfs.c).
 
 ### Compare two saved observations offline
 

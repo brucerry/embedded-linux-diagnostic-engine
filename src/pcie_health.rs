@@ -369,14 +369,14 @@ impl LinkExpectation {
 
     fn render(self, target: &SampleDevice) -> Option<String> {
         let width = self.min_width.map(|minimum| {
-            let sample = interpret(&target.links[1], |v| counter(v).filter(|w| *w <= 32));
+            let sample = negotiated_width(&target.links[1]);
             format!(
                 r#""width_lanes":{}"#,
                 assess(minimum, sample, |s| s.to_string())
             )
         });
         let speed = self.min_speed_tenths.map(|minimum| {
-            let sample = interpret(&target.links[0], link_speed);
+            let sample = negotiated_speed(&target.links[0]);
             format!(
                 r#""speed_gtps":{}"#,
                 assess(minimum, sample, |s| format!("{}.{}", s / 10, s % 10))
@@ -412,6 +412,23 @@ fn link_speed(value: &str) -> Option<u64> {
     match (parts.next(), parts.next()) {
         (None, None) | (Some("PCIe"), None) => Some(speed),
         _ => None,
+    }
+}
+
+// Sysfs can expose a reserved zero width and a kernel "Unknown" speed
+// for enumerated PCI functions that do not report a meaningful negotiated link.
+// Keep the raw values in observations but do not score them as failures.
+fn negotiated_width(value: &Observed<String>) -> Observed<u64> {
+    match value {
+        Observed::Value(raw) if raw == "0" => Observed::Unavailable,
+        other => interpret(other, |v| counter(v).filter(|w| (1..=32).contains(w))),
+    }
+}
+
+fn negotiated_speed(value: &Observed<String>) -> Observed<u64> {
+    match value {
+        Observed::Value(raw) if raw == "Unknown" => Observed::Unavailable,
+        other => interpret(other, link_speed),
     }
 }
 
@@ -977,6 +994,23 @@ mod tests {
             interpret(&Observed::Inaccessible, link_speed),
             Observed::Inaccessible
         );
+    }
+
+    #[test]
+    fn reserved_width_and_unknown_speed_are_not_link_shortfalls() {
+        let observed = |value: &str| Observed::Value(value.to_owned());
+        assert_eq!(negotiated_width(&observed("0")), Observed::Unavailable);
+        assert_eq!(
+            negotiated_speed(&observed("Unknown")),
+            Observed::Unavailable
+        );
+        assert_eq!(negotiated_width(&observed("4")), Observed::Value(4));
+        assert_eq!(
+            negotiated_speed(&observed("8.0 GT/s PCIe")),
+            Observed::Value(80)
+        );
+        assert_eq!(negotiated_width(&observed("255")), Observed::Invalid);
+        assert_eq!(negotiated_speed(&observed("8 Gbps")), Observed::Invalid);
     }
 
     #[test]
