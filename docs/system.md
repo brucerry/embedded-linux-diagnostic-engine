@@ -486,3 +486,13 @@ reports the monotonic interval between read starts. Missing fields,
 invalid fields, and counters that decreased or reset are not converted
 into deltas or rates. If the boot cannot be matched, the whole window is
 not comparable. The window observes existing activity and applies no load.
+
+To validate a saved window offline, pass its trusted SHA-256 alongside the
+file. The checker recomputes exact integer deltas and validates the
+reported status and interval. It does not independently prove continuity,
+sample the device, or infer a rate.
+
+```sh
+python3 -B scripts/check_vmstat_window.py --report vmstat-window.json \
+  --expected-sha256 "$vmstat_window_sha256"
+```
