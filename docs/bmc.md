@@ -107,3 +107,23 @@ has a [reported value](../tests/fixtures/redfish-electrical/expected.json).
 The synthetic [current fixture](../tests/fixtures/redfish-electrical/sensor-unavailable.json)
 has [no measurement](../tests/fixtures/redfish-electrical/expected-unavailable.json).
 These examples exercise the saved decoder; they are not measurements from a BMC.
+
+## Compare two saved electrical readings
+
+Use the captured Sensor JSON, not the decoded receipt. Independently retain
+the SHA-256 of each selected capture and specify the same logical sensor ID
+and quantity for both:
+
+```sh
+python3 -B scripts/compare_redfish_electrical.py \
+  --before rail-before.json --before-sha256 "$before_sha256" \
+  --after rail-after.json --after-sha256 "$after_sha256" \
+  --sensor-id rail1 --quantity current
+```
+
+Use `voltage` for readings in volts. The result uses exact decimal strings
+and reports a difference only if both readings have the requested type and
+unit. Missing, invalid, or unsupported readings remain distinct from zero.
+Matching IDs do not prove the two files are from the same physical sensor.
+The command does not establish capture order, assess health, contact a BMC,
+or execute Redfish actions.
