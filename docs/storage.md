@@ -245,3 +245,18 @@ python3 scripts/check_block_window_evidence.py --report window.json \
 The validator accepts a well-formed refusal as `not_comparable` without
 counters. A valid saved report establishes its format and pin, not the
 origin or health of the hardware.
+
+### Preview a block window for a controller
+
+With a saved `eld-engine capabilities` JSON file and its independently selected
+SHA-256, preview one explicit command without touching a device:
+
+```sh
+python3 scripts/plan_hub_block_window.py --capabilities capabilities.json \
+  --capabilities-sha256 "$CAPABILITIES_SHA256" --device mmcblk0 --sample-ms 250
+```
+
+The preview returns an argument array and the saved-report checker inputs. It
+does not run the Engine or prove kernel support. After a separate, authorized
+capture, bind its digest to `scripts/check_block_window_evidence.py`. A valid
+`not_comparable` report is still a refusal, not a measurement.
