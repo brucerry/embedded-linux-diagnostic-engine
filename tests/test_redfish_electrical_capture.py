@@ -47,6 +47,27 @@ class RedfishElectricalTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode(row, sensor, amount, digest)
 
+    def test_exact_minimal_contract_for_future_consumers(self):
+        raw = self.sample(Reading=12.375, Oem={"private": "ignored"}, Actions={"Reset": {}})
+        digest = hashlib.sha256(raw).hexdigest()
+        expected = {
+            "schema_version": 1,
+            "kind": "redfish_saved_electrical_decode",
+            "quantity": "voltage",
+            "sensor_id": "rail1",
+            "reading": {"status": "reported", "value_volts": "12.375"},
+            "capture_sha256": digest,
+            "digest_selection": "matched",
+            "physical_identity": "not_verified",
+            "freshness": "not_assessed",
+            "electrical_health": "not_assessed",
+            "live_request": "not_performed",
+            "actions_performed": False,
+        }
+        self.assertEqual(decode(raw, "rail1", "voltage", digest), expected)
+        expected["digest_selection"] = "unbound"
+        self.assertEqual(decode(raw, "rail1", "voltage"), expected)
+
     def test_cli_from_unrelated_directory_checks_raw_bytes(self):
         cli = Path(__file__).resolve().parents[1] / "scripts/check_redfish_electrical_capture.py"
         with tempfile.TemporaryDirectory() as cwd:
