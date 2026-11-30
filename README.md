@@ -74,6 +74,7 @@ Use dedicated fixtures for bus tests. Don't run them against an in-use device, c
 | Component | Built-in command | Prerequisite |
 | --- | --- | --- |
 | [CPU / RAM](docs/system.md#cpu-and-ram) | `eld-engine cpu --duration-ms 500` / `eld-engine ram --duration-ms 500 --buffer-kib 1024` | Brief local load |
+| [IRQ affinity](docs/system.md#selected-irq-affinity) | `eld-engine irq affinity --irq 42` | Read-only CPU routing lists for one IRQ |
 | [Storage](docs/storage.md#storage) | `eld-engine storage --dir /tmp --size-mib 4` | Writable scratch space with 4 MiB free; use a mounted test volume to measure storage rather than RAM-backed `/tmp` |
 | [TCP](docs/network.md#tcp-loopback) | `eld-engine network --size-mib 4` | Local loopback only; [peer mode](docs/network.md#tcp-peer-throughput-and-round-trip-latency) for a separate lab link |
 | [UART](docs/peripherals.md#uart-loopback) | `eld-engine uart --device /dev/ttyUSB0 --loopback` | Dedicated serial loopback, not a console |

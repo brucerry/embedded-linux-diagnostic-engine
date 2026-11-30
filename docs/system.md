@@ -528,3 +528,27 @@ preview does not run it or write evidence. A controller may run that
 command separately, save at most 4,096 bytes of stdout, and use the
 offline checker above. Preserve an unavailable or non-comparable result
 as such, not as zero or as a performance result.
+
+## Selected IRQ affinity
+
+`eld-engine irq affinity --irq 42` reads one named Linux IRQ's configured
+and kernel-reported effective CPU lists. Choose an IRQ that belongs to
+the intended device; 42 is an example, not a default. The lists are
+separate reads, not an atomic sample or a throughput test. A missing
+effective list is not inferred from the configured list. The command
+does not write any affinity settings.
+
+[Linux IRQ affinity documentation](https://docs.kernel.org/core-api/irq/irq-affinity.html)
+
+To verify a capture offline, record its SHA-256 at capture time and
+retain the digest independently of the report transfer:
+
+```sh
+eld-engine irq affinity --irq 42 > irq-affinity.json
+sha256sum irq-affinity.json
+python3 -B scripts/check_irq_affinity.py --report irq-affinity.json \
+  --irq 42 --expected-sha256 "$irq_affinity_sha256"
+```
+
+The checker binds the selected IRQ and exact bytes. It does not
+authenticate the device or assess routing health.
