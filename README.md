@@ -80,6 +80,8 @@ Use dedicated fixtures for bus tests. Don't run them against an in-use device, c
 | [I²C](docs/peripherals.md#i2c-fixture-read-latency) | `eld-engine i2c --adapter /dev/i2c-1 --address 0x48 --fixture --read-bytes 2` | Isolated fixture that supports those reads |
 | [SPI](docs/peripherals.md#spi-fixture-throughput) | `eld-engine spi --device /dev/spidev0.0 --loopback` | Dedicated MOSI↔MISO loopback |
 | [GPIO input](docs/peripherals.md#gpio-input-read-latency-chardev-v2) | `eld-engine gpio --chip /dev/gpiochip0 --offset 7 --input-fixture` | Spare input using the GPIO v2 ABI |
+| [IIO humidity and temperature](docs/peripherals.md#iio-humidity-and-temperature) | `eld-engine iio humidity-temperature --device iio:device0` | Existing Linux `hdc2010` IIO driver; two separate channel reads |
+| [HDC2010-family capture decode](docs/peripherals.md#offline-hdc2010-capture-decoding) | `eld-engine i2c hdc2010-decode --capture-hex HEX26` | Saved capture only; no bus access |
 | [IIO input](docs/peripherals.md#iio-raw-input-cadence) | `eld-engine iio --device iio:device0 --channel in_voltage0 --samples 100` | Known sensor channel safe for repeated reads |
 | [USB link speed](docs/peripherals.md#read-one-usb-link-speed) | `eld-engine usb link --device 1-3.2` | Kernel-reported speed of one selected USB device, not throughput |
 | [USB](docs/peripherals.md#usb-bulk-loopback) | `eld-engine usb --device /dev/bus/usb/001/011 --interface 0 --out-endpoint 0x01 --in-endpoint 0x81 --loopback` | Dedicated bulk echo fixture with matching endpoints |

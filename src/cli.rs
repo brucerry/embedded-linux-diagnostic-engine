@@ -545,6 +545,8 @@ fn capabilities() -> String {
             r#""passive_block_io_counters":{{"schema":1,"scope":"block_layer_counters_only"}},"#,
             r#""passive_sata_link_speed":{{"schema":1,"scope":"libata_sysfs_attributes_only"}},"#,
             r#""passive_usb_device_link":{{"schema":1,"scope":"kernel_reported_speed_only"}},"#,
+            r#""iio_humidity_temperature":{{"schema":1,"scope":"explicit_bound_linux_iio_device","sample_relation":"separate_reads","raw_bus_fallback":false}},"#,
+            r#""offline_hdc2010_capture":{{"schema":1,"input":"literal_hex","input_bytes":13}},"#,
             r#""passive_i2c_adapter_label":{{"schema":1,"scope":"logical_adapter_metadata_only"}},"#,
             r#""passive_thp_policy":{{"schema":1,"scope":"global_sysfs_settings_only"}},"#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,

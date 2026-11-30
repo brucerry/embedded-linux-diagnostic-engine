@@ -26,6 +26,20 @@ class PassivePlan(unittest.TestCase):
         self.assertEqual([x["status"] for x in result["optional"]], ["planned", "unsupported"])
         self.assertEqual(result["execution"], "none")
 
+    def test_iio_advertisements_do_not_change_the_passive_plan(self):
+        c = self.capabilities()
+        before = plan(c, TOKEN, PATH, [])
+        c["contracts"].update({
+            "iio_humidity_temperature": {
+                "schema": 1, "scope": "explicit_bound_linux_iio_device",
+                "sample_relation": "separate_reads", "raw_bus_fallback": False,
+            },
+            "offline_hdc2010_capture": {"schema": 1, "input": "literal_hex", "input_bytes": 13},
+        })
+        self.assertEqual(plan(c, TOKEN, PATH, []), before)
+        with self.assertRaisesRegex(ValueError, "unknown or duplicate"):
+            plan(c, TOKEN, PATH, ["iio-humidity-temperature"])
+
     def test_pressure_series_is_explicit_and_never_silently_downgraded(self):
         cap = self.capabilities()
         kwargs = dict(pressure_samples=2, pressure_gap_ms=100)

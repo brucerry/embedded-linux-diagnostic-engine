@@ -1474,6 +1474,13 @@ fn capabilities_advertises_compiled_contracts_without_checking_hardware() {
     assert!(text.contains(
         r#""passive_accelerator_interfaces":{"schema":1,"scope":"kernel_registration_only"}"#,
     ));
+    assert!(text.contains(concat!(
+        r#""iio_humidity_temperature":{"schema":1,"scope":"explicit_bound_linux_iio_device","#,
+        r#""sample_relation":"separate_reads","raw_bus_fallback":false}"#,
+    )));
+    assert!(text.contains(
+        r#""offline_hdc2010_capture":{"schema":1,"input":"literal_hex","input_bytes":13}"#,
+    ));
     let bad = invoke(&["capabilities", "--network-interface", "eth0"]);
     assert!(!bad.status.success() && bad.stdout.is_empty());
     assert!(scratch.names().is_empty());
