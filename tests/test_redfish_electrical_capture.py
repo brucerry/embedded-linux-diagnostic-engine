@@ -1,7 +1,9 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -44,3 +46,26 @@ class RedfishElectricalTest(unittest.TestCase):
                                    (raw, "rail1", "watts")):
             with self.assertRaises(ValueError):
                 decode(row, sensor, amount, digest)
+
+    def test_cli_from_unrelated_directory_checks_raw_bytes(self):
+        cli = Path(__file__).resolve().parents[1] / "scripts/check_redfish_electrical_capture.py"
+        with tempfile.TemporaryDirectory() as cwd:
+            path = Path(cwd) / "sensor.json"
+            raw = (b'{"@odata.type":"#Sensor.v1_11_0.Sensor","Id":"rail1",'
+                   b'"ReadingType":"Current","ReadingUnits":"A","Reading":-0.6250,'
+                   b'"Actions":{"x":42},"Oem":{"serial":"synthetic-only"}}')
+            path.write_bytes(raw)
+            cmd = [sys.executable, "-B", str(cli), "--capture", str(path), "--sensor-id", "rail1",
+                   "--quantity", "current", "--expected-sha256", hashlib.sha256(raw).hexdigest()]
+            valid = subprocess.run(cmd, cwd=cwd, capture_output=True, check=True, timeout=5)
+            self.assertEqual(json.loads(valid.stdout)["reading"],
+                             {"status": "reported", "value_amperes": "-0.6250"})
+            self.assertNotIn(b"synthetic-only", valid.stdout)
+            path.write_bytes(raw+b" ")
+            invalid = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=5)
+            self.assertEqual((invalid.returncode, invalid.stdout), (1, b""))
+
+    def test_refuses_conflicting_duplicate_reading_even_with_matching_digest(self):
+        raw = self.sample().replace(b'"Reading": 0', b'"Reading": 0, "Reading": 1')
+        with self.assertRaises(ValueError):
+            decode(raw, "rail1", "voltage", hashlib.sha256(raw).hexdigest())
