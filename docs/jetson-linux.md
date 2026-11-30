@@ -60,6 +60,26 @@ Each invalid request should report its accepted range. For the 4 KiB RAM example
 
 On a physical Jetson, copy the executable to a user-writable directory and run the same CLI commands directly. Record the board model, Jetson Linux release, and runtime glibc when collecting performance results.
 
+## First physical smoke test
+
+Confirm the board and deployment first. Record the approved executable digest
+and the device's reported architecture, board model, Jetson Linux release,
+and runtime libc. Run as a regular user and save results in a private scratch
+directory on the target:
+
+```sh
+./eld-engine capabilities
+./eld-engine qualify passive --evidence-json ./jetson-passive.json
+```
+
+Compare the evidence file’s `qualification` object with stdout and record unavailable inputs as
+unavailable. If the board has an integrated GPU with no PCI address, use the
+[saved tegrastats decoder](gpu.md#offline-jetson-gpu-sample) only when a real
+capture is available. Keep the original capture separate. Do not infer GPU
+health from inventory, enable debug access, change clocks, or run CUDA or a
+stress workload during this baseline. The QEMU results below verify the CLI
+and ABI, not a physical Jetson.
+
 ## Evidence
 
 Both cross-builds used Rust 1.96.0 and the designated NVIDIA toolchain on x86-64 Debian 13. The resulting ELFs were AArch64 with interpreter `/lib/ld-linux-aarch64.so.1`. Both require `libc.so.6` and `libgcc_s.so.1`. The 39.2.2 build also lists `libpthread.so.0` and `libdl.so.2`.
