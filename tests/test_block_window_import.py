@@ -66,3 +66,14 @@ class TestBlockWindowImport(unittest.TestCase):
         self.assertEqual(json.loads(good.stdout)["kind"], "block_window_import_receipt")
         bad = subprocess.run(cmd + ["0"*64], capture_output=True, text=True, timeout=5)
         self.assertEqual((bad.returncode, bad.stdout), (1, ""))
+
+    def test_cross_consumer_golden_fixtures(self):
+        files = ROOT / "tests/fixtures/block-window-import"
+        for label in ("observed", "not-comparable"):
+            with self.subTest(label=label):
+                expected = json.loads((files / (label + "-receipt.json")).read_text())
+                result = load_receipt(files / "capabilities.json",
+                                      expected["inputs"]["capabilities_sha256"],
+                                      files / (label + "-report.json"),
+                                      expected["inputs"]["report_sha256"], "sda", 250)
+                self.assertEqual(result, expected)

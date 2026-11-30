@@ -1,0 +1,57 @@
+{
+  "continuity": "same_boot_diskseq_and_sysfs_inode",
+  "counters": {
+    "in_flight": {
+      "after": "0",
+      "before": "3",
+      "status": "gauge"
+    },
+    "io_active_ms": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "read_ms": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "read_sectors_512": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "reads_completed": {
+      "delta": "3",
+      "status": "observed"
+    },
+    "reads_merged": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "weighted_io_ms": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "write_ms": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "writes_completed": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "writes_merged": {
+      "delta": "0",
+      "status": "observed"
+    },
+    "written_sectors_512": {
+      "delta": "0",
+      "status": "observed"
+    }
+  },
+  "device": "sda",
+  "kind": "block_io_window",
+  "requested_wait_ms": 250,
+  "sample_start_interval_ms": 250,
+  "schema_version": 1,
+  "status": "observed",
+  "throughput_measured": false
+}

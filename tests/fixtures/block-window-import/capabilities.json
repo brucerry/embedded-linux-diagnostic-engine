@@ -1,0 +1,12 @@
+{
+  "capabilities_schema_version": 1,
+  "contracts": {
+    "passive_block_io_window": {
+      "identity": "boot_diskseq_sysfs_inode",
+      "maximum_wait_ms": 2000,
+      "minimum_wait_ms": 1,
+      "schema": 1
+    }
+  },
+  "os_target": "linux"
+}

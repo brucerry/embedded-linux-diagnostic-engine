@@ -1,0 +1,28 @@
+{
+  "execution": "none",
+  "inputs": {
+    "capabilities_sha256": "13e9b03283f4c5e29c7a198711382d80781cf003c0275a219a5f1e47326b799e",
+    "report_sha256": "96b6841b149fb24f985f3ac093d8d799f3d120efb9336be2928f834ab1947894"
+  },
+  "kind": "block_window_import_receipt",
+  "observation": {
+    "device_identity_independently_verified": false,
+    "reason": "diskseq_unavailable",
+    "status": "not_comparable",
+    "throughput_measured": false
+  },
+  "schema_version": 1,
+  "selection": {
+    "argv": [
+      "storage",
+      "block-window",
+      "--device",
+      "sda",
+      "--sample-ms",
+      "250"
+    ],
+    "device": "sda",
+    "sample_ms": 250
+  },
+  "source_authentication": "not_verified"
+}
