@@ -110,6 +110,32 @@ def smoke_vmstat_window(binary, directory, cap):
         raise ValueError("VM window checker accepted changed bytes")
 
 
+def smoke_irq_affinity(binary, directory, cap):
+    if cap["contracts"].get("passive_irq_affinity") != {
+            "schema": 1, "scope": "explicit_irq_only", "sample_relation": "separate_reads"}:
+        raise ValueError("IRQ affinity capability differs from its capture contract")
+    irq = (1 << 31) - 1
+    target = Path("/proc/irq") / str(irq)
+    if target.exists() or target.is_symlink():
+        raise ValueError("test IRQ unexpectedly exists")
+    report = Path(directory) / "irq-affinity.json"
+    raw = invoke(binary, "irq", "affinity", "--irq", str(irq))
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_irq_affinity.py"
+    argv = [sys.executable, "-B", str(checker), "--report", str(report),
+            "--expected-sha256", digest, "--irq", str(irq)]
+    receipt = parse(invoke(*argv))
+    if receipt != {"schema_version": 1, "kind": "offline_irq_affinity_check", "irq": irq,
+                   "report_sha256": digest, "result": {"status": "unavailable"},
+                   "kernel_identity": "not_verified", "routing_health": "not_assessed",
+                   "sample_relation": "separate_reads"}:
+        raise ValueError("an absent IRQ must not be assigned a CPU list")
+    rejected = subprocess.run([*argv[:-1], str(irq - 1)], capture_output=True, timeout=15)
+    if rejected.returncode != 1 or rejected.stdout or b"selection" not in rejected.stderr:
+        raise ValueError("IRQ checker accepted a different selector")
+
+
 def smoke_missing(invoke_local, directory, cap):
     # Nonexistent targets only: never substitute a real interface or controller.
     nic = "eld" + secrets.token_hex(5)
@@ -630,6 +656,7 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         smoke_baseline_capture(binary, directory)
         smoke_vmstat_capture(binary, directory, cap)
         smoke_vmstat_window(binary, directory, cap)
+        smoke_irq_affinity(binary, directory, cap)
         smoke_offline_amdgpu(binary, directory)
         # Standalone outputs must meet the same producer schema as nested
         # system-health data. Separate reads can change; do not compare values.
