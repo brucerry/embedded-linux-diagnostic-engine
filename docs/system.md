@@ -458,6 +458,15 @@ The checker recomputes deltas and validates reported reset-age conditions.
 It cannot independently prove controller continuity or hardware identity,
 and a matched file is not a memory health assessment.
 
+To preview the standalone window from saved capabilities, use
+`scripts/plan_board_bringup.py` with `--edac-window-controller mc0`
+and `--edac-window-ms 1000`. This is separate from `--edac-controller`,
+which selects a single snapshot in passive qualification. The planner
+does not access a controller, run the window or write evidence. A
+controller app can run the one returned command after validating the
+selected controller and bounded wait, enforce the 4,096-byte output
+limit and verify the saved result with the checker above.
+
 Use `eld-engine ram edac --controller mc0 --location dimm0` to record
 one explicitly selected DIMM or rank and the controller's unknown-location
 counts. The controller totals already include errors counted in those

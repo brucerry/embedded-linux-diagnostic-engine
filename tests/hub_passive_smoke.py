@@ -639,8 +639,28 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         edac_path = Path("/sys/devices/system/edac/mc") / absent_edac
         if edac_path.exists() or edac_path.is_symlink():
             raise ValueError("test EDAC controller unexpectedly exists")
-        report_file = Path(directory) / "edac-window.json"
-        raw_window = invoke(binary, "ram", "edac", "--controller", absent_edac, "--sample-ms", "25")
+        local = Path(directory)
+        cap_file = local / "edac-window-capabilities.json"
+        cap_raw = invoke(binary, "capabilities")
+        cap_file.write_bytes(cap_raw)
+        planner = Path(__file__).resolve().parents[1] / "scripts" / "plan_board_bringup.py"
+        inactive = local / "not-created-by-edac-preview.json"
+        plan_raw = invoke(sys.executable, "-B", str(planner), "--capabilities", str(cap_file),
+                          "--capabilities-sha256", hashlib.sha256(cap_raw).hexdigest(),
+                          "--evidence-path", str(inactive), "--run-id", secrets.token_hex(16),
+                          "--edac-window-controller", absent_edac, "--edac-window-ms", "25")
+        edac_plan = parse(plan_raw)
+        edac_step, = [s for s in edac_plan["steps"] if s["id"] == "selected_edac_window"]
+        if (inactive.exists() or edac_plan["execution"] != "none" or edac_step != {
+                "id": "selected_edac_window", "status": "planned", "scope": "standalone_readonly",
+                "max_stdout_bytes": 4096, "requested_wait_ms": 25, "memory_health": "not_assessed",
+                "workload_execution": "none",
+                "argv": ["eld-engine", "ram", "edac", "--controller", absent_edac, "--sample-ms", "25"]}):
+            raise ValueError("EDAC preview differs from the selected read-only window")
+        report_file = local / "edac-window.json"
+        raw_window = invoke(binary, *edac_step["argv"][1:])
+        if len(raw_window) > edac_step["max_stdout_bytes"]:
+            raise ValueError("EDAC window exceeded planned stdout bound")
         report_file.write_bytes(raw_window)
         edac_checker = Path(__file__).resolve().parents[1] / "scripts" / "check_edac_window.py"
         window_receipt = parse(invoke(sys.executable, "-B", str(edac_checker),
