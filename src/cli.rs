@@ -535,6 +535,7 @@ fn capabilities() -> String {
             r#""offline_amdgpu_ras":{{"schema":1,"input":"literal_capture_text","max_bytes":{}}},"#,
             r#""passive_rdma_port":{{"schema":1,"scope":"explicit_local_port_only"}},"#,
             r#""passive_pcie_irqs":{{"schema":1,"scope":"explicit_pci_function_only","max_vectors":1024}},"#,
+            r#""passive_pcie_iommu":{{"schema":1,"scope":"one_kernel_group","max_members":1024}},"#,
             r#""passive_pcie_locality":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
             r#""passive_accelerator_inventory":{{"schema":1,"scope":"pci_class_metadata_only"}},"#,
             r#""passive_hdmi_connector":{{"schema":1,"scope":"selected_drm_attributes_only"}}, "#,

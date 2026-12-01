@@ -204,3 +204,18 @@ with a captured capabilities file and independently verified digest. It
 proposes a single read-only command without selecting another function or
 executing the command. A missing or unrecognized capability is unsupported.
 Neither checker authenticates the hardware.
+
+## Selected PCI IOMMU membership
+
+`eld-engine pcie iommu --device 0000:01:00.0` reports the Linux group number,
+the sorted PCI members, and the number of non-PCI members for one selected
+function. Group 0 is a valid observation. A missing group link is unavailable;
+it does not prove IOMMU is globally disabled. If group identity or membership
+changes during the read, the command withholds the census. This reports
+kernel grouping only. It does not measure or change DMA isolation.
+
+```sh
+eld-engine pcie iommu --device 0000:01:00.0 > iommu.json
+python3 scripts/check_pcie_iommu.py --report iommu.json --device 0000:01:00.0 \
+  --expected-sha256 '<independently recorded SHA-256>'
+```

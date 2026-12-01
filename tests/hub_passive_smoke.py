@@ -200,6 +200,27 @@ def smoke_irq_counts(binary, directory, cap):
         raise ValueError("IRQ count evidence accepted for an unrelated selection")
 
 
+def smoke_pcie_iommu(binary, directory, cap):
+    if cap["contracts"].get("passive_pcie_iommu") != {
+            "schema": 1, "scope": "one_kernel_group", "max_members": 1024}:
+        raise ValueError("incorrect PCI IOMMU group contract")
+    device = "ffff:ff:1f.7"
+    target = Path("/sys/bus/pci/devices") / device
+    if target.exists() or target.is_symlink():
+        raise ValueError("test PCI function unexpectedly exists")
+    report = Path(directory) / "iommu-missing.json"
+    raw = invoke(binary, "pcie", "iommu", "--device", device)
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_pcie_iommu.py"
+    cmd = [sys.executable, "-B", str(checker), "--report", str(report),
+           "--expected-sha256", digest, "--device", device]
+    if parse(invoke(*cmd)) != {"schema_version": 1, "kind": "offline_pcie_iommu_check",
+            "device": device, "report_sha256": digest, "result": {"status": "unavailable"},
+            "hardware_identity": "not_verified", "dma_isolation": "not_assessed"}:
+        raise ValueError("missing PCI function must not claim an IOMMU group")
+
+
 def smoke_pcie_irqs(binary, directory, cap):
     if cap["contracts"].get("passive_pcie_irqs") != {
             "schema": 1, "scope": "explicit_pci_function_only", "max_vectors": 1024}:
@@ -811,6 +832,7 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         smoke_irq_counts(binary, directory, cap)
         smoke_network_queue_steering(binary, directory, cap)
         smoke_pcie_irqs(binary, directory, cap)
+        smoke_pcie_iommu(binary, directory, cap)
         smoke_offline_amdgpu(binary, directory)
         # Standalone outputs must meet the same producer schema as nested
         # system-health data. Separate reads can change; do not compare values.
