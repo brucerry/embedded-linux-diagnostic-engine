@@ -39,6 +39,8 @@ package version (not necessarily a release tag), target OS and architecture,
 and machine-readable contracts available in this binary. Hardware,
 permissions and real board support are not checked by this command. A
 missing contract means a consumer must not assume that feature is available.
+Use `eld-engine capabilities --help` for human-readable usage; leave off the
+flag when consuming the JSON from a script.
 
 ## Hub deployment decision
 

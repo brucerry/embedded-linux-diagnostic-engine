@@ -1440,6 +1440,20 @@ fn passive_qualification_run_id_is_bounded_and_correlates_stdout_and_evidence() 
 }
 
 #[test]
+fn capabilities_help_is_human_readable_without_changing_json_mode() {
+    for flag in ["-h", "--help"] {
+        let text = successful_output(&["capabilities", flag]);
+        assert!(text.contains("Usage: eld-engine capabilities"));
+        assert!(text.contains("one JSON record"));
+        assert!(text.contains("No hardware is probed"));
+    }
+    assert!(!run(&["capabilities", "--help", "--unknown"]).status.success());
+    assert!(
+        successful_output(&["capabilities"]).starts_with(r#"{"capabilities_schema_version":1,"#)
+    );
+}
+
+#[test]
 fn capabilities_advertises_compiled_contracts_without_checking_hardware() {
     let scratch = ScratchDirectory::create();
     let invoke = |args: &[&str]| {

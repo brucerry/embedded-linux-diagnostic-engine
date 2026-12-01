@@ -690,6 +690,12 @@ pub(crate) fn run() -> Result<(), String> {
             }
         }
         "capabilities" => {
+            if matches!(args, [flag] if flag == "--help" || flag == "-h") {
+                println!("Usage: eld-engine capabilities");
+                println!("Print one JSON record describing compiled diagnostic contracts.");
+                println!("No hardware is probed and no report is written.");
+                return Ok(());
+            }
             Options::parse("capabilities", args, &[])?;
             println!("{}", capabilities());
             return Ok(());
