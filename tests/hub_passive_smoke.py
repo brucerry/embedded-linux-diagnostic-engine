@@ -110,6 +110,32 @@ def smoke_vmstat_window(binary, directory, cap):
         raise ValueError("VM window checker accepted changed bytes")
 
 
+def smoke_network_queue_steering(binary, directory, cap):
+    if cap["contracts"].get("passive_network_queue_steering") != {
+            "schema": 1, "scope": "explicit_queue_only", "max_mask_bits": 4096}:
+        raise ValueError("network queue steering capability differs from its capture contract")
+    interface, queue = "lo", "tx-4294967295"
+    target = Path("/sys/class/net") / interface / "queues" / queue
+    if target.exists() or target.is_symlink():
+        raise ValueError("test queue unexpectedly exists")
+    report = Path(directory) / "network-queue-steering-missing.json"
+    raw = invoke(binary, "network", "queue-steering", "--interface", interface, "--queue", queue)
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_network_queue_steering.py"
+    cmd = [sys.executable, "-B", str(checker), "--report", str(report),
+           "--expected-sha256", digest, "--interface", interface, "--queue", queue]
+    if parse(invoke(*cmd)) != {
+            "schema_version": 1, "kind": "offline_network_queue_steering_check",
+            "interface": interface, "queue": queue, "report_sha256": digest,
+            "result": {"status": "unavailable"},
+            "hardware_identity": "not_verified", "traffic_steering": "not_assessed"}:
+        raise ValueError("missing network queue must not return a zero mask")
+    refused = subprocess.run([*cmd[:-1], "tx-4294967294"], capture_output=True, timeout=15)
+    if refused.returncode != 1 or refused.stdout or b"selection" not in refused.stderr:
+        raise ValueError("queue steering evidence accepted for an unrelated selection")
+
+
 def smoke_irq_counts(binary, directory, cap):
     if cap["contracts"].get("passive_irq_counts") != {
             "schema": 1, "scope": "explicit_irq_only", "sample_relation": "single_proc_read",
@@ -764,6 +790,7 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         smoke_vmstat_window(binary, directory, cap)
         smoke_irq_affinity(binary, directory, cap)
         smoke_irq_counts(binary, directory, cap)
+        smoke_network_queue_steering(binary, directory, cap)
         smoke_pcie_irqs(binary, directory, cap)
         smoke_offline_amdgpu(binary, directory)
         # Standalone outputs must meet the same producer schema as nested

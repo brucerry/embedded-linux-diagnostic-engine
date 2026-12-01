@@ -57,6 +57,7 @@ These commands do not generate test traffic or write to the selected device.
 | [PCIe IRQs](docs/pcie.md#selected-pci-function-irqs) | `eld-engine pcie irqs --device 0000:01:00.0` | Kernel IRQ label and allocated MSI/MSI-X vectors for one function |
 | [Ethernet or Wi-Fi interface](docs/network.md#passive-network-link-health) | `eld-engine network health --interface eth0 --sample-ms 1000` | Link state and comparable error/drop counter changes, not throughput |
 | [Network queues](docs/network.md#queue-topology) | `eld-engine network queues --interface eth0` | RX and TX queue IDs exposed by Linux, without sending traffic |
+| [Network queue steering](docs/network.md#selected-queue-steering) | `eld-engine network queue-steering --interface eth0 --queue tx-0` | Read configured RPS or XPS masks for one selected queue |
 | [NIC driver binding](docs/network.md#driver-binding-for-one-interface) | `eld-engine network driver --interface eth0` | Backing bus and active Linux driver or module for one interface, without sending traffic |
 | [NIC PCI device](docs/network.md#pci-device-for-one-interface) | `eld-engine network pci-device --interface eth0` | Backing PCI address for one NIC, for related PCIe diagnostics |
 | [Saved NIC driver information](docs/network.md#offline-driver-and-firmware-labels) | `eld-engine network driver-info-decode < captured-driver-info.bin` | Driver and optional firmware labels from a saved capture only |

@@ -227,3 +227,20 @@ This is neither a measured Ethernet line rate nor proof of a hardware adapter.
 · [Linux Ethernet speed mapping](https://github.com/torvalds/linux/blob/v6.12/drivers/infiniband/core/verbs.c). No GID or network address
 is captured, and no fabric or hardware qualification is implied.
 [Linux RDMA sysfs ABI](https://www.kernel.org/doc/html/v6.10/admin-guide/abi-stable.html#abi-file-stable-sysfs-class-infiniband)
+
+## Selected queue steering
+
+`eld-engine network queue-steering --interface eth0 --queue rx-0` reads the
+selected RX queue's RPS CPU mask. Use `--queue tx-0` to read the selected
+TX queue's XPS CPU and RX queue masks. These are configured index sets,
+not observed packet placement, throughput, or IRQ routing. An empty set
+is a reported zero mask. A missing attribute is `unavailable`. No setting
+is changed. Use the interface and queue confirmed on your device.
+
+```sh
+eld-engine network queue-steering --interface eth0 --queue tx-0 > steering.json
+python3 scripts/check_network_queue_steering.py --report steering.json \
+  --interface eth0 --queue tx-0 --expected-sha256 '<independently recorded SHA-256>'
+```
+
+[Linux network queue sysfs ABI](https://docs.kernel.org/admin-guide/abi-testing-files.html#abi-file-testing-sysfs-class-net-queues)
