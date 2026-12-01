@@ -12,10 +12,15 @@ QUEUE = re.compile(r"(rx|tx)-(0|[1-9][0-9]{0,9})")
 WITHHELD = ("unavailable", "inaccessible", "invalid", "limit_exceeded")
 
 
+def queue_selector(queue):
+    selected = QUEUE.fullmatch(queue) if type(queue) is str else None
+    return selected if selected is not None and int(selected[2]) < (1 << 32) else None
+
+
 def verify(raw, interface, queue, expected_sha256):
     check(type(raw) is bytes and 0 < len(raw) <= LIMIT, "invalid queue steering report size")
-    selected = QUEUE.fullmatch(queue) if type(queue) is str else None
-    check(valid_nic_interface(interface) and selected and int(selected[2]) < (1 << 32),
+    selected = queue_selector(queue)
+    check(valid_nic_interface(interface) and selected is not None,
           "invalid queue selection")
     digest = hashlib.sha256(raw).hexdigest()
     check(type(expected_sha256) is str and digest == expected_sha256,

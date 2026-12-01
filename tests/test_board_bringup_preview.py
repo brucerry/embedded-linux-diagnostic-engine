@@ -17,6 +17,31 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_queue_steering_needs_both_explicit_selectors_and_known_contract(self):
+        def selected(interface=None, queue=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           steering_interface=interface, steering_queue=queue)
+            self.assertEqual(plan["execution"], "none")
+            return [x for x in plan["steps"] if x["id"] == "selected_network_queue_steering"]
+
+        self.assertEqual(selected(), [])
+        skipped = [{"id": "selected_network_queue_steering", "status": "unsupported"}]
+        self.assertEqual(selected("lo", "tx-0"), skipped)
+        for interface, queue in (("lo", None), (None, "rx-1"), ("..", "tx-0"),
+                                 ("lo", "tx-01"), ("lo", "rx-4294967296")):
+            with self.assertRaisesRegex(ValueError, "explicit RX or TX queue"):
+                selected(interface, queue)
+        contract = {"schema": 1, "scope": "explicit_queue_only", "max_mask_bits": 4096}
+        self.cap["contracts"]["passive_network_queue_steering"] = contract
+        self.assertEqual(selected("lo", "tx-0"), [{
+            "id": "selected_network_queue_steering", "status": "planned", "scope": "standalone_readonly",
+            "interface": "lo", "queue": "tx-0", "max_stdout_bytes": 64*1024,
+            "traffic_steering": "not_assessed",
+            "argv": ["eld-engine", "network", "queue-steering", "--interface", "lo", "--queue", "tx-0"],
+        }])
+        contract["max_mask_bits"] = 4097
+        self.assertEqual(selected("lo", "tx-0"), skipped)
+
     def test_irq_counts_preview_is_explicit_and_does_not_infer_rate_or_device(self):
         def selected(irq=None):
             plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", irq_counts_number=irq)

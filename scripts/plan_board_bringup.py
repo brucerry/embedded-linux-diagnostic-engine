@@ -6,6 +6,7 @@ import re
 
 from check_irq_affinity import LIMIT as IRQ_REPORT_LIMIT, MAX_IRQ
 from check_irq_counts import LIMIT as IRQ_COUNTS_LIMIT
+from check_network_queue_steering import LIMIT as QUEUE_STEERING_LIMIT, queue_selector
 from check_pcie_irqs import LIMIT as PCIE_IRQ_REPORT_LIMIT
 from check_edac_window import LIMIT as EDAC_WINDOW_LIMIT
 from check_vmstat_window import LIMIT as VMSTAT_WINDOW_LIMIT
@@ -36,9 +37,14 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_interface=None, network_sample_ms=None, nvme_controller=None, mmc_card=None, thermal_sample_ms=None, pcie_health_device=None, pcie_health_sample_ms=None,
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
-            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None):
+            rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
+            steering_interface=None, steering_queue=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
+    steering_requested = steering_interface is not None or steering_queue is not None
+    if steering_requested:
+        check(valid_nic_interface(steering_interface) and queue_selector(steering_queue) is not None,
+              "provide a valid network interface and one explicit RX or TX queue")
     if pcie_irqs_device is not None:
         check(type(pcie_irqs_device) is str and PCI_BDF.fullmatch(pcie_irqs_device),
               "invalid requested PCI IRQ function")
@@ -191,6 +197,18 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         pressure_step.update(sample_count=pressure_samples, requested_gap_ms=pressure_gap_ms,
                              scope="system_proc_pressure", workload_execution="none")
     steps.append(pressure_step)
+    if steering_requested:
+        row = contracts.get("passive_network_queue_steering")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "explicit_queue_only"
+                    and type(row.get("max_mask_bits")) is int and row["max_mask_bits"] == 4096)
+        step = {"id": "selected_network_queue_steering", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "network", "queue-steering",
+                              "--interface", steering_interface, "--queue", steering_queue],
+                        scope="standalone_readonly", interface=steering_interface, queue=steering_queue,
+                        max_stdout_bytes=QUEUE_STEERING_LIMIT, traffic_steering="not_assessed")
+        steps.append(step)
     if pcie_irqs_device is not None:
         row = contracts.get("passive_pcie_irqs")
         selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
@@ -455,6 +473,8 @@ def main():
     cli.add_argument("--edac-controller")
     cli.add_argument("--edac-window-controller", help="preview one selected EDAC controller window")
     cli.add_argument("--edac-window-ms", type=int, help="required with --edac-window-controller")
+    cli.add_argument("--steering-interface", help="explicit Linux interface for a queue mask preview")
+    cli.add_argument("--steering-queue", help="explicit rx-N or tx-N with --steering-interface")
     cli.add_argument("--network-interface")
     cli.add_argument("--network-sample-ms", type=int)
     cli.add_argument("--network-pci-interface", help="preview a separate read-only PCI mapping")
@@ -512,7 +532,8 @@ def main():
                       hdmi_connector=args.hdmi_connector, vmstat_window_ms=args.vmstat_window_ms,
                       edac_window_controller=args.edac_window_controller, edac_window_ms=args.edac_window_ms,
                       irq_affinity_number=args.irq_affinity_number, pcie_irqs_device=args.pcie_irqs_device,
-                      irq_counts_number=args.irq_counts_number)
+                      irq_counts_number=args.irq_counts_number, steering_interface=args.steering_interface,
+                      steering_queue=args.steering_queue)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

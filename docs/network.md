@@ -244,3 +244,7 @@ python3 scripts/check_network_queue_steering.py --report steering.json \
 ```
 
 [Linux network queue sysfs ABI](https://docs.kernel.org/admin-guide/abi-testing-files.html#abi-file-testing-sysfs-class-net-queues)
+
+The offline Hub bring-up preview takes both `--steering-interface eth0` and
+`--steering-queue tx-0` with a matching captured capability. It prints a read-only
+proposal, does not auto-select a device or queue, and does not execute it.

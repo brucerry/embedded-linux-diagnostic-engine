@@ -118,8 +118,27 @@ def smoke_network_queue_steering(binary, directory, cap):
     target = Path("/sys/class/net") / interface / "queues" / queue
     if target.exists() or target.is_symlink():
         raise ValueError("test queue unexpectedly exists")
-    report = Path(directory) / "network-queue-steering-missing.json"
-    raw = invoke(binary, "network", "queue-steering", "--interface", interface, "--queue", queue)
+    folder = Path(directory)
+    cap_file = folder / "steering-capabilities.json"
+    cap_raw = invoke(binary, "capabilities")
+    cap_file.write_bytes(cap_raw)
+    planner = Path(__file__).resolve().parents[1] / "scripts" / "plan_board_bringup.py"
+    inactive = folder / "not-created-by-steering-preview.json"
+    planned = parse(invoke(sys.executable, "-B", str(planner), "--capabilities", str(cap_file),
+                           "--capabilities-sha256", hashlib.sha256(cap_raw).hexdigest(),
+                           "--evidence-path", str(inactive), "--run-id", secrets.token_hex(16),
+                           "--steering-interface", interface, "--steering-queue", queue))
+    step, = [x for x in planned["steps"] if x["id"] == "selected_network_queue_steering"]
+    if (inactive.exists() or planned["execution"] != "none" or step != {
+            "id": "selected_network_queue_steering", "status": "planned", "scope": "standalone_readonly",
+            "interface": interface, "queue": queue, "max_stdout_bytes": 64*1024,
+            "traffic_steering": "not_assessed",
+            "argv": ["eld-engine", "network", "queue-steering", "--interface", interface, "--queue", queue]}):
+        raise ValueError("unexpected queue steering preview")
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("queue steering report exceeds the preview limit")
+    report = folder / "network-queue-steering-missing.json"
     report.write_bytes(raw)
     digest = hashlib.sha256(raw).hexdigest()
     checker = Path(__file__).resolve().parents[1] / "scripts" / "check_network_queue_steering.py"
