@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from check_passive_rdma_report import SCOPE, verify
+from check_passive_rdma_report import SCOPE, compare, verify
 
 
 def pack(fields=None, **overrides):
@@ -47,3 +47,25 @@ class PassiveRdmaReport(unittest.TestCase):
                 verify(raw, "rxe0", 1)
         with self.assertRaisesRegex(ValueError, "expected selection"):
             verify(pack(), "rxe0", 2)
+
+    def test_compares_saved_attributes_without_attributing_capture(self):
+        report = pack()
+        capture = (Path(__file__).with_name("fixtures") / "rdma-rxe-fallback.json").read_bytes()
+        call = lambda raw: compare(report, raw, "rxe0", 1, hashlib.sha256(report).hexdigest(),
+                                   hashlib.sha256(raw).hexdigest())
+        match = call(capture)
+        self.assertEqual(match["status"], "match")
+        self.assertEqual(match["capture_attribution"], "not_present")
+        self.assertEqual(match["hardware_authenticity"], "not_verified")
+        self.assertFalse(match["throughput_measured"])
+        fields = json.loads(capture)
+        fields["rate"] = None
+        partial = call(json.dumps(fields).encode())
+        self.assertEqual(partial["status"], "not_comparable")
+        self.assertEqual(partial["attributes"]["rate"], "not_comparable")
+        fields["state"] = "1: DOWN"
+        self.assertEqual(call(json.dumps(fields).encode())["status"], "different")
+        with self.assertRaisesRegex(ValueError, "both independently selected"):
+            compare(report, capture, "rxe0", 1, None, hashlib.sha256(capture).hexdigest())
+        with self.assertRaisesRegex(ValueError, "capture differs"):
+            compare(report, capture, "rxe0", 1, hashlib.sha256(report).hexdigest(), "0"*64)

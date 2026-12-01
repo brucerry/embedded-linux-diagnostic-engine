@@ -6,7 +6,7 @@ import json
 import re
 
 from check_hub_evidence import check, parse, read_bounded
-from check_rdma_port_capture import FIELDS, CAPTURE_LIMIT
+from check_rdma_port_capture import FIELDS, CAPTURE_LIMIT, decode
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
 STATUSES = {"unavailable", "inaccessible", "invalid"}
@@ -58,15 +58,50 @@ def verify(raw, device, port, expected_sha256=None):
             "throughput_measured": False}
 
 
+def compare(report_raw, capture_raw, device, port, expected_report_sha256, expected_capture_sha256):
+    """Compare two separately selected saved views, never attribute the capture to a port."""
+    check(expected_report_sha256 is not None and expected_capture_sha256 is not None,
+          "comparison requires both independently selected SHA-256 digests")
+    report = verify(report_raw, device, port, expected_report_sha256)
+    capture = decode(capture_raw, expected_capture_sha256)
+    comparisons = {}
+    for key in sorted(FIELDS):
+        r = report["attributes"].get(key, {})
+        c = capture["attributes"][key]
+        if r.get("status") != "reported" or c["status"] != "reported":
+            comparisons[key] = "not_comparable"
+        else:
+            comparisons[key] = "match" if r["raw"] == c["raw"] else "different"
+    states = set(comparisons.values())
+    status = ("different" if "different" in states else "not_comparable"
+              if "not_comparable" in states else "match")
+    return {"schema_version": 1, "kind": "passive_rdma_saved_comparison", "status": status,
+            "report_selection": report["selection"], "capture_attribution": "not_present",
+            "report_sha256": report["report_sha256"], "capture_sha256": capture["capture_sha256"],
+            "attributes": comparisons, "hardware_authenticity": "not_verified",
+            "traffic_started": False, "throughput_measured": False}
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--report", required=True)
     cli.add_argument("--device", required=True)
     cli.add_argument("--port", type=int, required=True)
     cli.add_argument("--expected-sha256")
+    cli.add_argument("--capture", help="optional independently saved four-field RDMA capture")
+    cli.add_argument("--capture-sha256", help="independently known capture byte digest")
     args = cli.parse_args()
+    if args.capture is None and args.capture_sha256 is not None:
+        cli.error("--capture-sha256 requires --capture")
+    if args.capture is not None and (args.capture_sha256 is None or args.expected_sha256 is None):
+        cli.error("--capture requires --expected-sha256 and --capture-sha256")
     try:
-        out = verify(read_bounded(args.report), args.device, args.port, args.expected_sha256)
+        raw = read_bounded(args.report)
+        if args.capture is None:
+            out = verify(raw, args.device, args.port, args.expected_sha256)
+        else:
+            out = compare(raw, read_bounded(args.capture), args.device, args.port,
+                          args.expected_sha256, args.capture_sha256)
     except (OSError, ValueError, RecursionError) as e:
         cli.exit(1, f"RDMA report refused: {e}\n")
     print(json.dumps(out, sort_keys=True))

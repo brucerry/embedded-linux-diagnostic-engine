@@ -136,6 +136,24 @@ python3 -B scripts/check_passive_rdma_report.py --report rdma.json \
 This is the kernel's local port view, not a throughput or Ethernet rate
 measurement. See the [local port guide](network.md#passive-local-rdma-port).
 
+For two separately saved inputs, create an offline comparison receipt:
+
+```sh
+python3 -B scripts/import_rdma_comparison_evidence.py \
+  --report rdma.json --report-sha256 "$RDMA_SHA256" \
+  --capture attrs.json --capture-sha256 "$CAPTURE_SHA256" \
+  --device mlx5_0 --port 1
+```
+
+The versioned receipt binds the two byte digests and the explicit report port.
+It shows `match`, `different` or `not_comparable` with per-attribute statuses.
+It does not copy the raw attribute strings, authenticate either input, establish
+the capture's port, probe a device, or measure throughput. Treat this as a future
+Hub import contract, not as a currently available Hub UI feature.
+The [synthetic test catalog](../tests/fixtures/rdma-import/catalog.json) pins
+sample inputs and exact receipts for all three outcomes. Paths in the catalog
+are relative to `tests/fixtures/`. This is test data, not a hardware result.
+
 ## Selected logical I2C adapter
 
 Use `--voltage-sensor hwmon0 --voltage-channel 0` to preview a separately
