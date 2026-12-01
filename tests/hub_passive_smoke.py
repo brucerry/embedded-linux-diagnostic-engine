@@ -119,8 +119,26 @@ def smoke_irq_counts(binary, directory, cap):
     target = Path("/proc/irq") / str(irq)
     if target.exists() or target.is_symlink():
         raise ValueError("test IRQ unexpectedly exists")
-    report = Path(directory) / "irq-counts-missing.json"
-    raw = invoke(binary, "irq", "counts", "--irq", str(irq))
+    folder = Path(directory)
+    cap_file = folder / "irq-counts-capabilities.json"
+    cap_raw = invoke(binary, "capabilities")
+    cap_file.write_bytes(cap_raw)
+    planner = Path(__file__).resolve().parents[1] / "scripts" / "plan_board_bringup.py"
+    inactive = folder / "not-created-by-irq-counts-preview.json"
+    planned = parse(invoke(sys.executable, "-B", str(planner), "--capabilities", str(cap_file),
+                           "--capabilities-sha256", hashlib.sha256(cap_raw).hexdigest(),
+                           "--evidence-path", str(inactive), "--run-id", secrets.token_hex(16),
+                           "--irq-counts-number", str(irq)))
+    step, = [x for x in planned["steps"] if x["id"] == "selected_irq_counts"]
+    if (inactive.exists() or planned["execution"] != "none" or step != {
+            "id": "selected_irq_counts", "status": "planned", "scope": "standalone_readonly",
+            "irq": irq, "max_stdout_bytes": 256*1024, "rate": "not_calculated",
+            "device_attribution": "not_assessed", "argv": ["eld-engine", "irq", "counts", "--irq", str(irq)]}):
+        raise ValueError("unexpected IRQ count preview")
+    raw = invoke(binary, *step["argv"][1:])
+    if len(raw) > step["max_stdout_bytes"]:
+        raise ValueError("IRQ count report exceeds the preview limit")
+    report = folder / "irq-counts-missing.json"
     report.write_bytes(raw)
     digest = hashlib.sha256(raw).hexdigest()
     checker = Path(__file__).resolve().parents[1] / "scripts" / "check_irq_counts.py"

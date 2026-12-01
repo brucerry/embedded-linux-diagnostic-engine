@@ -574,3 +574,7 @@ eld-engine irq counts --irq 123 > irq-counts.json
 python3 scripts/check_irq_counts.py --report irq-counts.json --irq 123 \
   --expected-sha256 '<independently recorded SHA-256>'
 ```
+
+The offline Hub bring-up preview accepts `--irq-counts-number 123` only with
+a matching captured capability contract. It does not choose an IRQ, read
+procfs, or run the proposed command.

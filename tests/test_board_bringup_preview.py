@@ -17,6 +17,29 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_irq_counts_preview_is_explicit_and_does_not_infer_rate_or_device(self):
+        def selected(irq=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", irq_counts_number=irq)
+            self.assertEqual(plan["execution"], "none")
+            return [x for x in plan["steps"] if x["id"] == "selected_irq_counts"]
+
+        self.assertEqual(selected(), [])
+        skipped = [{"id": "selected_irq_counts", "status": "unsupported"}]
+        self.assertEqual(selected(0), skipped)
+        for invalid in (True, -1, 1 << 31, "0"):
+            with self.assertRaisesRegex(ValueError, "IRQ count selector"):
+                selected(invalid)
+        contract = {"schema": 1, "scope": "explicit_irq_only",
+                    "sample_relation": "single_proc_read", "max_cpu_columns": 4096}
+        self.cap["contracts"]["passive_irq_counts"] = contract
+        self.assertEqual(selected(0), [{
+            "id": "selected_irq_counts", "status": "planned", "scope": "standalone_readonly",
+            "irq": 0, "max_stdout_bytes": 256*1024, "rate": "not_calculated",
+            "device_attribution": "not_assessed", "argv": ["eld-engine", "irq", "counts", "--irq", "0"],
+        }])
+        contract["sample_relation"] = "atomic"
+        self.assertEqual(selected(0), skipped)
+
     def test_pcie_irqs_preview_requires_an_explicit_function_and_known_contract(self):
         def selected(device=None):
             plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
