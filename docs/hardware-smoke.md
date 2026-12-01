@@ -298,11 +298,17 @@ Record `observed` or `not_comparable` explicitly. A refusal validates only
 the reporting path. An observed speed is a cached kernel value, not
 throughput, permanent identity, or a test of physical re-enumeration.
 
-Recorded development smoke: Ubuntu 22.04 x86-64, non-root, one existing USB
-registration, 250 ms requested, kernel-reported 1.5 Mbit/s in both readings.
-The exact saved report passed offline digest/selection validation. The
-positive OpenWrt physical sample remains unverified; fixture tests model
-changed registration without live hotplug.
+Recorded development smoke, both non-root with a 250 ms requested window:
+
+| System | Kernel-reported speed before / after | Scope |
+| --- | --- | --- |
+| Ubuntu 22.04 x86-64 PC | 1.5 / 1.5 Mbit/s | One attached device |
+| Banana Pi BPI-R3, Ubuntu 24.04 ARM64 | 5000 / 5000 Mbit/s | One attached device on topology `2-1`; same observed sysfs registration |
+
+Both exact saved reports passed offline digest and selection validation. The
+BPI-R3 run did not mount or write to the device. A positive physical sample
+on OpenWrt is still unverified; fixture tests model changed registration
+without live hotplug.
 
 ### Optional VM event counter smoke
 
