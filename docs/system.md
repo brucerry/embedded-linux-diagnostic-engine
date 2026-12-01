@@ -558,3 +558,19 @@ The bring-up planner can preview this command with
 It does not auto-select an IRQ, run the command or write evidence.
 Use the planned output limit (240 KiB), and retain the selected IRQ
 and capture digest for the independent checker.
+
+## Selected IRQ counts
+
+`eld-engine irq counts --irq 123` reads one numeric IRQ row from
+`/proc/interrupts` and reports each named CPU's cumulative count as a decimal
+string. Zero is a reported count, not a missing row. An IRQ absent from the
+kernel's report is `unavailable`; CPU columns that aren't listed are not inferred.
+This is one procfs read, not an atomic comparison, rate measurement, or
+association with a particular device. Use a known local IRQ, not the example
+number, and compare it separately with PCI labels and affinity.
+
+```sh
+eld-engine irq counts --irq 123 > irq-counts.json
+python3 scripts/check_irq_counts.py --report irq-counts.json --irq 123 \
+  --expected-sha256 '<independently recorded SHA-256>'
+```

@@ -548,6 +548,7 @@ fn capabilities() -> String {
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
             r#""passive_kernel_module_labels":{{"schema":1,"scope":"explicit_module_only"}},"#,
             r#""passive_irq_affinity":{{"schema":1,"scope":"explicit_irq_only","sample_relation":"separate_reads"}},"#,
+            r#""passive_irq_counts":{{"schema":1,"scope":"explicit_irq_only","sample_relation":"single_proc_read","max_cpu_columns":4096}},"#,
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
