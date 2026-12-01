@@ -170,8 +170,10 @@ def main():
     args = cli.parse_args()
     if (args.expected_version is None) != (args.expected_source_commit is None):
         cli.error("--expected-version and --expected-source-commit must be used together")
-    if args.expected_source_commit and args.manifest_sha256 is None:
+    if args.expected_source_commit is not None and args.manifest_sha256 is None:
         cli.error("release selection requires --manifest-sha256")
+    if args.expected_source_commit is not None and not re.fullmatch(r"[0-9a-f]{40}", args.expected_source_commit):
+        cli.error("expected independently selected full source commit")
     if args.asset_file is not None and args.expected_source_commit is None:
         cli.error("--asset-file requires an independently selected release, source, and manifest digest")
     if args.staging_facts_sha256 is not None and args.staging_facts is None:

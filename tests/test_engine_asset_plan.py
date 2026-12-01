@@ -109,6 +109,24 @@ class AssetPreview(unittest.TestCase):
                 self.assertEqual(result["asset"] is None, expect != "metadata_candidate")
         self.assertEqual(asset_preview(data, "darwin", "aarch64")["status"], "unsupported_target")
 
+    def test_glibc_floor_compares_numeric_components_and_preserves_preview_boundary(self):
+        for observed, required, status in (
+            ("2.9", "2.34", "glibc_below_direct_floor"),
+            ("2.34", "2.34", "metadata_candidate"),
+            ("2.100", "2.34", "metadata_candidate"),
+        ):
+            with self.subTest(observed=observed, required=required):
+                manifest = fixture()
+                row = next(asset for asset in manifest["assets"]
+                           if asset["architecture"] == "x86_64")
+                row["min_direct_glibc"] = required
+                outcome = asset_preview(manifest, "linux", "x86_64", observed,
+                                        LOADER, libraries=row["needed"])
+                self.assertEqual(outcome["status"], status)
+                self.assertEqual(outcome["execution"], "none")
+                self.assertEqual(outcome["deployment"], "not_authorized")
+                self.assertEqual(outcome["asset"] is not None, status == "metadata_candidate")
+
     def test_rejects_invalid_entries(self):
         for key, value in (("file", "../eld-engine"), ("bytes", True),
                            ("qualified_targets", ["unreviewed-board"]),
@@ -231,6 +249,37 @@ class AssetPreviewCli(unittest.TestCase):
                     bad = subprocess.run([*base, *args], capture_output=True, text=True)
                     self.assertNotEqual(bad.returncode, 0)
                     self.assertEqual(bad.stdout, "")
+
+    def test_empty_supplied_commit_cannot_skip_pre_io_release_selection_gate(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "plan_engine_asset.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            absent = Path(tmp) / "never-read"
+            run = subprocess.run(
+                [sys.executable, "-B", str(script), "--manifest", str(absent),
+                 "--expected-version", "v0.3.0", "--expected-source-commit", "",
+                 "--target-os", "linux", "--target-arch", "aarch64"],
+                capture_output=True, text=True, timeout=5,
+            )
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("release selection requires --manifest-sha256", run.stderr)
+        self.assertNotIn("No such file", run.stderr)
+
+    def test_abbreviated_release_commit_refuses_before_manifest_read(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "plan_engine_asset.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            absent = Path(tmp) / "never-read"
+            run = subprocess.run(
+                [sys.executable, "-B", str(script), "--manifest", str(absent),
+                 "--manifest-sha256", "a" * 64, "--expected-version", "v0.3.0",
+                 "--expected-source-commit", "f" * 12,
+                 "--target-os", "linux", "--target-arch", "aarch64"],
+                capture_output=True, text=True, timeout=5,
+            )
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("expected independently selected full source commit", run.stderr)
+        self.assertNotIn("No such file", run.stderr)
 
     def test_staged_facts_and_manifest_bound_as_separate_cli_inputs(self):
         with tempfile.TemporaryDirectory() as work:
