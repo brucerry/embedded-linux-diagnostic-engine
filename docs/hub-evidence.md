@@ -552,6 +552,40 @@ They do not imply a device exists, authorize workload execution, or make
 raw continuity identifiers suitable for logging or upload.
 
 
+### Preview a combined passive report
+
+This example previews loopback, selected memory and storage controllers,
+thermal samples, Linux pressure, and a phase timeline. Set the inputs from
+an independently verified capability capture, a caller-generated 32-character
+lowercase hexadecimal run ID, and a fresh absolute evidence path. Replace
+the controller and interface examples with exact selections for the target.
+
+```sh
+python3 -B scripts/plan_hub_passive.py \
+  --capabilities "$CAPTURE" --capabilities-sha256 "$CAPTURE_SHA256" \
+  --run-id "$RUN_ID" --evidence-path "$EVIDENCE_PATH" \
+  --network-interface lo --network-sample-ms 100 \
+  --edac-controller mc0 --nvme-controller nvme0 \
+  --thermal-sample-ms 120 --feature system-health --feature timeline \
+  --pressure-series-samples 2 --pressure-series-gap-ms 120 > "$PLAN"
+```
+
+This only writes the local plan. It does not run or authorize diagnostics.
+Review `optional` for features the selected binary does not advertise.
+If an explicitly selected option cannot be planned, the planner fails
+rather than silently replacing it. After a separately authorized run,
+verify the saved evidence and independently captured stdout together:
+
+```sh
+python3 -B scripts/check_hub_evidence.py \
+  --evidence "$EVIDENCE_PATH" --stdout "$STDOUT_PATH" \
+  --run-id "$RUN_ID" --plan "$PLAN"
+```
+
+An unavailable controller is not a zero-error reading. Loopback is not a
+physical NIC test, samples run sequentially, and a correlated report does
+not qualify the device.
+
 ## Offline Jetson GPU capture handoff
 
 Only offer the decoder when the selected Engine advertises
