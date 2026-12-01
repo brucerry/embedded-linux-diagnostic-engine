@@ -113,6 +113,29 @@ class PassivePlan(unittest.TestCase):
                 plan(c, TOKEN, PATH, [], thermal_sample_ms=invalid)
         self.assertNotIn("--thermal-sample-ms", plan(c, TOKEN, PATH, [])["argv"])
 
+    def test_thermal_window_uses_only_the_fixed_contract_and_exact_upper_bound(self):
+        c = self.capabilities()
+        contract = {
+            "schema": 1, "qualification_flag": "--thermal-sample-ms",
+            "max_sample_wait_ms": 2000,
+        }
+        c["contracts"]["passive_thermal_window"] = contract.copy()
+        for requested in (1, 2000):
+            with self.subTest(requested=requested):
+                result = plan(c, TOKEN, PATH, [], thermal_sample_ms=requested)
+                self.assertEqual(result["argv"][-2:], ["--thermal-sample-ms", str(requested)])
+                self.assertEqual(result["execution"], "none")
+        for key, invalid in (
+            ("schema", True), ("schema", 2), ("qualification_flag", "--other"),
+            ("max_sample_wait_ms", 2001), ("max_sample_wait_ms", 0),
+            ("max_sample_wait_ms", True), ("max_sample_wait_ms", "2000"),
+        ):
+            with self.subTest(key=key, invalid=invalid), self.assertRaisesRegex(
+                ValueError, "does not advertise"
+            ):
+                c["contracts"]["passive_thermal_window"] = {**contract, key: invalid}
+                plan(c, TOKEN, PATH, [], thermal_sample_ms=1)
+
     def test_pcie_health_plans_one_explicit_snapshot(self):
         c = self.capabilities()
         with self.assertRaisesRegex(ValueError, "does not advertise"):

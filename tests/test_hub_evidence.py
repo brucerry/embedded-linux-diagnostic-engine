@@ -548,6 +548,33 @@ class Evidence(unittest.TestCase):
                 finally:
                     obj[field] = old
 
+    def test_thermal_window_must_match_the_trusted_passive_plan(self):
+        q = fixture()
+        del q["pcie_health"]
+        sample = {"status": "unavailable", "zones": []}
+        q["inventory"] = {"thermal": sample, "thermal_window": {
+            "requested_wait_ms": 3, "sample_start_interval_ms": 4,
+            "before": sample, "after": sample, "differences": [],
+        }}
+        argv = ["qualify", "passive", "--run-id", TOKEN, "--evidence-json", "/tmp/report.json"]
+        def run(observation, flags):
+            plan = {
+                "plan_schema_version": 1, "execution": "none", "max_evidence_bytes": m.MAX_BYTES,
+                "argv": argv + flags, "optional": [],
+            }
+            return m.verify(pack(observation), json.dumps(observation).encode(), TOKEN,
+                            plan)
+
+        self.assertEqual(run(q, ["--thermal-sample-ms", "3"])["status"], "correlated")
+        with self.assertRaisesRegex(ValueError, "thermal window differs"):
+            run(q, ["--thermal-sample-ms", "4"])
+        with self.assertRaisesRegex(ValueError, "unplanned thermal sample"):
+            run(q, [])
+        no_window = copy.deepcopy(q)
+        del no_window["inventory"]["thermal_window"]
+        with self.assertRaisesRegex(ValueError, "thermal window differs"):
+            run(no_window, ["--thermal-sample-ms", "3"])
+
     def test_binds_optional_observations_to_saved_passive_plan(self):
         q = fixture()
         del q["pcie_health"]
