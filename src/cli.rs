@@ -388,6 +388,7 @@ fn help() {
   eld-engine camera --device PATH [--frames N] [--timeout-ms MS]
   eld-engine pcie link --device BDF
   eld-engine pcie irqs --device BDF
+  eld-engine pcie iommu --device BDF
   eld-engine pcie locality --device BDF
   eld-engine pcie health --device BDF [--sample-ms MS | --save-snapshot]
                         [--min-width LANES] [--min-speed-gtps GT_PER_SECOND]
@@ -1201,7 +1202,7 @@ pub(crate) fn run() -> Result<(), String> {
 
 fn run_pcie(args: &[String]) -> Result<(), String> {
     let (command, args) = args.split_first().ok_or(
-        "expected 'pcie link', 'pcie irqs', 'pcie locality', 'pcie health', or 'pcie throughput'",
+        "expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie health', or 'pcie throughput'",
     )?;
     if help_requested(args) {
         help();
@@ -1212,6 +1213,10 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
             let options = Options::parse("pcie link", args, PCIE_LINK_OPTIONS)?;
             identify(Subject::PcieLink);
             pcie::link(options.text("--device")?)
+        }
+        "iommu" => {
+            let options = Options::parse("pcie iommu", args, PCIE_LINK_OPTIONS)?;
+            crate::pcie_iommu::run(options.text("--device")?)
         }
         "irqs" => {
             let options = Options::parse("pcie irqs", args, PCIE_LINK_OPTIONS)?;
@@ -1240,7 +1245,7 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
             pcie::throughput(options.text("--device")?, options.flag("--fixture"))
         }
         _ => {
-            Err("expected 'pcie link', 'pcie irqs', 'pcie locality', 'pcie health', or 'pcie throughput'".into())
+            Err("expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie health', or 'pcie throughput'".into())
         }
     }
 }
