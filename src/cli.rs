@@ -368,6 +368,7 @@ fn help() {
   eld-engine storage --dir DIR --size-mib MIB [--sync] [--timeout-ms MS]
   eld-engine network health --interface IFACE [--sample-ms MS]
   eld-engine network queues --interface IFACE
+  eld-engine network queue-steering --interface IFACE --queue rx-N|tx-N
   eld-engine network driver --interface IFACE
   eld-engine network pci-device --interface NAME
   eld-engine network driver-info-decode < captured-driver-info.bin
@@ -1027,6 +1028,11 @@ pub(crate) fn run() -> Result<(), String> {
             Some((role, args)) if role == "driver-info-decode" => {
                 Options::parse("network driver-info-decode", args, &[])?;
                 return crate::network_driver_capture::run();
+            }
+            Some((role, args)) if role == "queue-steering" => {
+                let options = Options::parse("network queue-steering", args,
+                    &[("--interface", Kind::Text), ("--queue", Kind::Text)])?;
+                return crate::network_health::run_queue_steering(options.text("--interface")?, options.text("--queue")?);
             }
             Some((role, args)) if role == "queues" => {
                 let options =

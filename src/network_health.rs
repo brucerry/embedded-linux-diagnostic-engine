@@ -421,6 +421,113 @@ pub(crate) fn run_queues(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+const STEERING_WORDS: usize = 128;
+
+fn steering_bits(value: &str) -> Result<Vec<u32>, &'static str> {
+    let mut bits = Vec::new();
+    for (word, field) in value.split(',').rev().enumerate() {
+        if word >= STEERING_WORDS {
+            return Err("limit_exceeded");
+        }
+        if field.is_empty() || field.len() > 8 || !field.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err("invalid");
+        }
+        let value = u32::from_str_radix(field, 16).map_err(|_| "invalid")?;
+        for offset in 0..32 {
+            if value & (1 << offset) != 0 {
+                bits.push((word as u32 * 32) + offset);
+            }
+        }
+    }
+    Ok(bits)
+}
+
+fn steering_field(path: &Path) -> Result<Vec<u32>, &'static str> {
+    const MAX_BYTES: usize = STEERING_WORDS * 9 + 1;
+    let mut raw = String::new();
+    open_attribute(path)
+        .map_err(reason)?
+        .take((MAX_BYTES + 1) as u64)
+        .read_to_string(&mut raw)
+        .map_err(reason)?;
+    if raw.len() > MAX_BYTES {
+        return Err("limit_exceeded");
+    }
+    steering_bits(raw.trim())
+}
+
+fn steering_report(
+    index: &Path,
+    devices: &Path,
+    name: &str,
+    queue: &str,
+) -> Result<String, String> {
+    if !interface_name(name) {
+        return Err("expected a Linux interface name of 1 to 15 safe characters".into());
+    }
+    let (dir, ordinal) = queue.split_once('-').ok_or("expected rx-N or tx-N")?;
+    let number = ordinal
+        .parse::<u32>()
+        .map_err(|_| "expected rx-N or tx-N")?;
+    if !matches!(dir, "rx" | "tx") || number.to_string() != ordinal {
+        return Err("expected rx-N or tx-N with canonical decimal N".into());
+    }
+    let interface = json_string(name);
+    let render = |result| {
+        format!(
+            r#"{{"schema_version":1,"kind":"network_queue_steering","interface":{interface},"queue":"{queue}","scope":"explicit_queue_only","result":{result}}}"#
+        )
+    };
+    let withheld = |status| format!(r#"{{"status":"{status}"}}"#);
+    let before = match identity(index, devices, name) {
+        Ok(value) => value,
+        Err(state) => return Ok(render(withheld(state))),
+    };
+    let queues = before.0.join("queues");
+    let outer = match statistics_identity(&queues) {
+        Ok(value) => value,
+        Err(state) => return Ok(render(withheld(state))),
+    };
+    let entry = queues.join(queue);
+    let queue_id = match statistics_identity(&entry) {
+        Ok(value) => value,
+        Err(state) => return Ok(render(withheld(state))),
+    };
+    let field = |key| match steering_field(&entry.join(key)) {
+        Ok(value) => format!(r#"{{"status":"observed","indices":{value:?}}}"#),
+        Err(state) => withheld(state),
+    };
+    let fields = if dir == "rx" {
+        format!(r#""rps_cpu_indices":{}"#, field("rps_cpus"))
+    } else {
+        format!(
+            r#""xps_cpu_indices":{},"xps_rx_queue_indices":{}"#,
+            field("xps_cpus"),
+            field("xps_rxqs")
+        )
+    };
+    if identity(index, devices, name).as_ref() != Ok(&before)
+        || statistics_identity(&queues) != Ok(outer)
+        || statistics_identity(&entry) != Ok(queue_id)
+    {
+        return Ok(render(withheld("changed")));
+    }
+    Ok(render(format!(r#"{{"status":"observed",{fields}}}"#)))
+}
+
+pub(crate) fn run_queue_steering(name: &str, queue: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        steering_report(
+            Path::new("/sys/class/net"),
+            Path::new("/sys/devices"),
+            name,
+            queue
+        )?
+    );
+    Ok(())
+}
+
 fn report(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
     observe(index, devices, name).map(|(json, _)| json)
 }
@@ -639,6 +746,20 @@ mod tests {
         assert!(!read().contains(root.to_str().unwrap()));
         assert!(pci_device_report(&index, &devices, &buses, "../nic0").is_err());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn queue_steering_masks_preserve_high_words_zero_and_distinct_index_spaces() {
+        assert_eq!(steering_bits("00000001,00000003"), Ok(vec![0, 1, 32]));
+        assert_eq!(steering_bits("00000000,00000000"), Ok(vec![]));
+        assert_eq!(steering_bits("80000000,00000000"), Ok(vec![63]));
+        for malformed in ["", "00000000,", "0x01", "g", "123456789", "1, 1"] {
+            assert_eq!(steering_bits(malformed), Err("invalid"));
+        }
+        assert_eq!(
+            steering_bits(&("0,".repeat(STEERING_WORDS) + "0")),
+            Err("limit_exceeded")
+        );
     }
 
     #[test]
