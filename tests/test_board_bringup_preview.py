@@ -17,6 +17,30 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_iommu_preview_is_explicit_and_nonexecuting(self):
+        def selected(device=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           pcie_iommu_device=device)
+            self.assertEqual(plan["execution"], "none")
+            return [x for x in plan["steps"] if x["id"] == "selected_pcie_iommu"]
+
+        self.assertEqual(selected(), [])
+        skipped = [{"id": "selected_pcie_iommu", "status": "unsupported"}]
+        self.assertEqual(selected("0000:01:00.0"), skipped)
+        for bad in ("../sys", "0000:01:00.8", "0000:01:20.0", "0000:01:00.0; id"):
+            with self.assertRaises(ValueError):
+                selected(bad)
+        row = {"schema": 1, "scope": "one_kernel_group", "max_members": 1024}
+        self.cap["contracts"]["passive_pcie_iommu"] = row
+        self.assertEqual(selected("0000:01:00.0"), [{
+            "id": "selected_pcie_iommu", "status": "planned",
+            "argv": ["eld-engine", "pcie", "iommu", "--device", "0000:01:00.0"],
+            "scope": "standalone_readonly", "device": "0000:01:00.0",
+            "max_stdout_bytes": 32768, "dma_isolation": "not_assessed",
+        }])
+        row["schema"] = True
+        self.assertEqual(selected("0000:01:00.0"), skipped)
+
     def test_queue_steering_needs_both_explicit_selectors_and_known_contract(self):
         def selected(interface=None, queue=None):
             plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

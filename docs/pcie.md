@@ -219,3 +219,8 @@ eld-engine pcie iommu --device 0000:01:00.0 > iommu.json
 python3 scripts/check_pcie_iommu.py --report iommu.json --device 0000:01:00.0 \
   --expected-sha256 '<independently recorded SHA-256>'
 ```
+
+The offline bring-up planner accepts `--pcie-iommu-device 0000:01:00.0`
+with a saved capabilities capture. It proposes one read-only command only
+when the advertised group contract matches. It does not execute the command,
+choose a PCI function or infer DMA isolation.

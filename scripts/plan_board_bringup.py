@@ -8,6 +8,7 @@ from check_irq_affinity import LIMIT as IRQ_REPORT_LIMIT, MAX_IRQ
 from check_irq_counts import LIMIT as IRQ_COUNTS_LIMIT
 from check_network_queue_steering import LIMIT as QUEUE_STEERING_LIMIT, queue_selector
 from check_pcie_irqs import LIMIT as PCIE_IRQ_REPORT_LIMIT
+from check_pcie_iommu import LIMIT as PCIE_IOMMU_REPORT_LIMIT
 from check_edac_window import LIMIT as EDAC_WINDOW_LIMIT
 from check_vmstat_window import LIMIT as VMSTAT_WINDOW_LIMIT
 from check_block_stats_evidence import valid_device as valid_block_device
@@ -38,13 +39,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
-            steering_interface=None, steering_queue=None):
+            steering_interface=None, steering_queue=None, pcie_iommu_device=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     steering_requested = steering_interface is not None or steering_queue is not None
     if steering_requested:
         check(valid_nic_interface(steering_interface) and queue_selector(steering_queue) is not None,
               "provide a valid network interface and one explicit RX or TX queue")
+    if pcie_iommu_device is not None:
+        check(type(pcie_iommu_device) is str and PCI_BDF.fullmatch(pcie_iommu_device),
+              "invalid selected PCI IOMMU function")
     if pcie_irqs_device is not None:
         check(type(pcie_irqs_device) is str and PCI_BDF.fullmatch(pcie_irqs_device),
               "invalid requested PCI IRQ function")
@@ -197,6 +201,17 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         pressure_step.update(sample_count=pressure_samples, requested_gap_ms=pressure_gap_ms,
                              scope="system_proc_pressure", workload_execution="none")
     steps.append(pressure_step)
+    if pcie_iommu_device is not None:
+        row = contracts.get("passive_pcie_iommu")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "one_kernel_group"
+                    and type(row.get("max_members")) is int and row["max_members"] == 1024)
+        step = {"id": "selected_pcie_iommu", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "pcie", "iommu", "--device", pcie_iommu_device],
+                        scope="standalone_readonly", device=pcie_iommu_device,
+                        max_stdout_bytes=PCIE_IOMMU_REPORT_LIMIT, dma_isolation="not_assessed")
+        steps.append(step)
     if steering_requested:
         row = contracts.get("passive_network_queue_steering")
         selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
@@ -467,6 +482,7 @@ def main():
     cli.add_argument("--run-id", required=True)
     cli.add_argument("--evidence-path", required=True)
     cli.add_argument("--require-pcie")
+    cli.add_argument("--pcie-iommu-device", help="preview read-only group membership for one PCI function")
     cli.add_argument("--pcie-irqs-device", help="preview read-only interrupt labels for one PCI function")
     cli.add_argument("--irq-counts-number", type=int, help="preview cumulative counts for one explicit Linux IRQ")
     cli.add_argument("--irq-affinity-number", type=int, help="preview read-only affinity for one explicitly selected IRQ")
@@ -533,7 +549,7 @@ def main():
                       edac_window_controller=args.edac_window_controller, edac_window_ms=args.edac_window_ms,
                       irq_affinity_number=args.irq_affinity_number, pcie_irqs_device=args.pcie_irqs_device,
                       irq_counts_number=args.irq_counts_number, steering_interface=args.steering_interface,
-                      steering_queue=args.steering_queue)
+                      steering_queue=args.steering_queue, pcie_iommu_device=args.pcie_iommu_device)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
