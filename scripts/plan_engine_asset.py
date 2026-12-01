@@ -178,6 +178,10 @@ def main():
         cli.error("--asset-file requires an independently selected release, source, and manifest digest")
     if args.staging_facts_sha256 is not None and args.staging_facts is None:
         cli.error("--staging-facts-sha256 requires --staging-facts")
+    for flag, value in (("--manifest-sha256", args.manifest_sha256),
+                        ("--staging-facts-sha256", args.staging_facts_sha256)):
+        if value is not None and not re.fullmatch(r"[0-9a-f]{64}", value):
+            cli.error(f"{flag} requires 64 lowercase hexadecimal digits")
     try:
         manifest, selection = selected_manifest(read_bounded(args.manifest), args.manifest_sha256)
         if args.expected_source_commit is not None:

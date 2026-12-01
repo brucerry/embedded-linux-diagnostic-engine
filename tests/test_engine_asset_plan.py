@@ -74,17 +74,38 @@ class AssetPreview(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "changed while reading"):
                     verify_selected_binary(path, asset)
 
-    def test_local_payload_cli_does_not_block_on_a_fifo(self):
+    def test_local_payload_cli_refuses_nonregular_inputs_without_blocking(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "eld-engine-linux-aarch64-musl"
-            os.mkfifo(path)
-            script = "import sys; from pathlib import Path; from plan_engine_asset import verify_selected_binary; " \
-                     "p=Path(sys.argv[1]); verify_selected_binary(p, dict(file=p.name, bytes=0, sha256='0'*64))"
-            env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "scripts"))
-            result = subprocess.run([sys.executable, "-B", "-c", script, str(path)], env=env,
-                                    timeout=3, capture_output=True)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn(b"expected a bounded regular file", result.stderr)
+            root = Path(tmp)
+            manifest = root / "manifest.json"
+            data = fixture()
+            manifest.write_text(json.dumps(data))
+            name = ASSETS["aarch64"][0]
+            command = [sys.executable, "-B",
+                       str(Path(__file__).resolve().parents[1] / "scripts" / "plan_engine_asset.py"),
+                       "--manifest", str(manifest),
+                       "--manifest-sha256", hashlib.sha256(manifest.read_bytes()).hexdigest(),
+                       "--expected-version", data["version"],
+                       "--expected-source-commit", data["source_commit"],
+                       "--target-os", "linux", "--target-arch", "aarch64"]
+            for case in ("fifo", "directory", "symlink"):
+                with self.subTest(file_type=case):
+                    parent = root / case
+                    parent.mkdir()
+                    path = parent / name
+                    if case == "fifo":
+                        os.mkfifo(path)
+                    elif case == "directory":
+                        path.mkdir()
+                    else:
+                        path.symlink_to(manifest)
+                    result = subprocess.run(command + ["--asset-file", str(path)],
+                                            timeout=3, capture_output=True)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertIn(b"invalid asset metadata:", result.stderr)
+                    if case != "symlink":
+                        self.assertIn(b"expected a bounded regular file", result.stderr)
 
     def test_independent_release_identity_rejects_stale_and_wrong_commit(self):
         data = fixture()
@@ -280,6 +301,25 @@ class AssetPreviewCli(unittest.TestCase):
         self.assertEqual(run.stdout, "")
         self.assertIn("expected independently selected full source commit", run.stderr)
         self.assertNotIn("No such file", run.stderr)
+
+    def test_malformed_digests_refuse_before_opening_inputs(self):
+        script = Path(__file__).resolve().parents[1] / "scripts" / "plan_engine_asset.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = [sys.executable, "-B", str(script),
+                    "--manifest", str(root / "unread-manifest"),
+                    "--staging-facts", str(root / "unread-staging"),
+                    "--target-os", "linux", "--target-arch", "aarch64"]
+            for flag in ("--manifest-sha256", "--staging-facts-sha256"):
+                for value in ("", "c" * 63, "A" * 64):
+                    with self.subTest(flag=flag, length=len(value)):
+                        run = subprocess.run([*base, flag, value], timeout=3,
+                                             capture_output=True, text=True)
+                        self.assertEqual(run.returncode, 2)
+                        self.assertEqual(run.stdout, "")
+                        self.assertIn(f"{flag} requires 64 lowercase hexadecimal digits",
+                                      run.stderr)
+                        self.assertNotIn("No such file", run.stderr)
 
     def test_staged_facts_and_manifest_bound_as_separate_cli_inputs(self):
         with tempfile.TemporaryDirectory() as work:
