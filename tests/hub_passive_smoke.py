@@ -110,6 +110,33 @@ def smoke_vmstat_window(binary, directory, cap):
         raise ValueError("VM window checker accepted changed bytes")
 
 
+def smoke_irq_counts(binary, directory, cap):
+    if cap["contracts"].get("passive_irq_counts") != {
+            "schema": 1, "scope": "explicit_irq_only", "sample_relation": "single_proc_read",
+            "max_cpu_columns": 4096}:
+        raise ValueError("IRQ count capability differs from its capture contract")
+    irq = (1 << 31) - 1
+    target = Path("/proc/irq") / str(irq)
+    if target.exists() or target.is_symlink():
+        raise ValueError("test IRQ unexpectedly exists")
+    report = Path(directory) / "irq-counts-missing.json"
+    raw = invoke(binary, "irq", "counts", "--irq", str(irq))
+    report.write_bytes(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    checker = Path(__file__).resolve().parents[1] / "scripts" / "check_irq_counts.py"
+    cmd = [sys.executable, "-B", str(checker), "--report", str(report),
+           "--expected-sha256", digest, "--irq", str(irq)]
+    if parse(invoke(*cmd)) != {
+            "schema_version": 1, "kind": "offline_irq_counts_check", "irq": irq,
+            "report_sha256": digest, "result": {"status": "unavailable"},
+            "kernel_identity": "not_verified", "device_attribution": "not_assessed",
+            "rate": "not_calculated"}:
+        raise ValueError("missing IRQ must not be mistaken for observed zero")
+    refused = subprocess.run([*cmd[:-1], str(irq - 1)], capture_output=True, timeout=15)
+    if refused.returncode != 1 or refused.stdout or b"selection" not in refused.stderr:
+        raise ValueError("IRQ count evidence accepted for an unrelated selection")
+
+
 def smoke_pcie_irqs(binary, directory, cap):
     if cap["contracts"].get("passive_pcie_irqs") != {
             "schema": 1, "scope": "explicit_pci_function_only", "max_vectors": 1024}:
@@ -718,6 +745,7 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         smoke_vmstat_capture(binary, directory, cap)
         smoke_vmstat_window(binary, directory, cap)
         smoke_irq_affinity(binary, directory, cap)
+        smoke_irq_counts(binary, directory, cap)
         smoke_pcie_irqs(binary, directory, cap)
         smoke_offline_amdgpu(binary, directory)
         # Standalone outputs must meet the same producer schema as nested
