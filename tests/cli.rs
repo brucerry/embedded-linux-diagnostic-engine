@@ -1447,7 +1447,9 @@ fn capabilities_help_is_human_readable_without_changing_json_mode() {
         assert!(text.contains("one JSON record"));
         assert!(text.contains("No hardware is probed"));
     }
-    assert!(!run(&["capabilities", "--help", "--unknown"]).status.success());
+    assert!(!run(&["capabilities", "--help", "--unknown"])
+        .status
+        .success());
     assert!(
         successful_output(&["capabilities"]).starts_with(r#"{"capabilities_schema_version":1,"#)
     );
