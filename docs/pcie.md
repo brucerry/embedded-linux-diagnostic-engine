@@ -224,3 +224,18 @@ The offline bring-up planner accepts `--pcie-iommu-device 0000:01:00.0`
 with a saved capabilities capture. It proposes one read-only command only
 when the advertised group contract matches. It does not execute the command,
 choose a PCI function or infer DMA isolation.
+
+To compare two saved observations without accessing the device, use:
+
+```sh
+python3 scripts/compare_pcie_iommu.py --device 0000:01:00.0 \
+  --before before.json --before-sha256 "$before_sha256" \
+  --after after.json --after-sha256 "$after_sha256"
+```
+
+Both files must match their independently recorded digest and the selected
+BDF. The comparison separates added/removed PCI addresses from group numbers
+and non-PCI member counts. If either observation is withheld, it reports
+`not_comparable` without a membership delta. A group number can change between
+boots, and a PCI address is not a hardware identity. This does not verify boot
+continuity, non-PCI identity, or DMA isolation.
