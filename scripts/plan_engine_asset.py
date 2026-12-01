@@ -184,7 +184,13 @@ def main():
         result = asset_preview(manifest, args.target_os, args.target_arch,
                                args.glibc, args.loader, args.library)
         result["manifest"] = selection
-        if args.asset_file is not None:
+        blocked_payload = args.asset_file is not None and result["asset"] is None
+        if blocked_payload:
+            result["asset_payload"] = {
+                "status": "not_checked_incompatible_target", "execution": "none",
+                "provenance": "not_verified", "deployment": "not_authorized",
+            }
+        elif args.asset_file is not None:
             result["asset_payload"] = verify_selected_binary(args.asset_file, result["asset"])
         if args.staging_facts:
             facts, selection = selected_input(read_bounded(args.staging_facts),
@@ -195,7 +201,8 @@ def main():
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"invalid asset metadata: {exc}\n")
     print(json.dumps(result, sort_keys=True))
+    return 1 if blocked_payload else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -150,6 +150,30 @@ class AssetPreview(unittest.TestCase):
                 staging_preview(asset, {**ready, **patch})
 
 class AssetPreviewCli(unittest.TestCase):
+    def test_incompatible_local_asset_preserves_the_target_refusal(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            manifest = root / "manifest.json"
+            raw = json.dumps(fixture()).encode()
+            manifest.write_bytes(raw)
+            script = Path(__file__).resolve().parents[1] / "scripts" / "plan_engine_asset.py"
+            rejected = subprocess.run(
+                [sys.executable, "-B", str(script), "--manifest", str(manifest),
+                 "--manifest-sha256", hashlib.sha256(raw).hexdigest(),
+                 "--expected-version", "v0.3.0", "--expected-source-commit", "f" * 40,
+                 "--target-os", "linux", "--target-arch", "x86_64",
+                 "--glibc", "2.1", "--loader", "/lib64/ld-linux-x86-64.so.2",
+                 "--asset-file", str(root / "missing-asset")],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(rejected.returncode, 1)
+            self.assertEqual(rejected.stderr, "")
+            record = json.loads(rejected.stdout)
+            self.assertEqual(record["status"], "glibc_below_direct_floor")
+            self.assertIsNone(record["asset"])
+            self.assertEqual(record["asset_payload"]["status"], "not_checked_incompatible_target")
+            self.assertEqual(record["deployment"], "not_authorized")
+
     def test_cli_local_binary_verification_checks_bytes_without_deployment(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

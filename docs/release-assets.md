@@ -78,7 +78,9 @@ a private controller workspace, add `--asset-file /path/to/the-selected-asset`
 to verify the expected filename, exact length, and SHA-256 without executing it.
 A link or a file that changes during verification is refused. The check does not
 copy the file to a target or change any permissions. A match is metadata consistency,
-not release provenance, board qualification, or authorization to deploy.
+not release provenance, board qualification, or authorization to deploy. If the
+target is incompatible, the planner does not open the payload and exits nonzero
+with the structured compatibility reason.
 
 
 An x86-64 comparison also requires the observed `--glibc`, `--loader`, and
