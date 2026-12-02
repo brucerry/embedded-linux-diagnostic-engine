@@ -62,9 +62,9 @@ mod platform {
 
     fn error_status(error: io::Error) -> &'static str {
         match error.raw_os_error() {
-            Some(19) | Some(6) => "unavailable",  // ENODEV, ENXIO
-            Some(1) | Some(13) => "inaccessible", // EPERM, EACCES
-            Some(95) | Some(25) => "unsupported", // EOPNOTSUPP, ENOTTY
+            Some(19) | Some(6) => "unavailable",             // ENODEV, ENXIO
+            Some(1) | Some(13) => "inaccessible",            // EPERM, EACCES
+            Some(95) | Some(25) | Some(38) => "unsupported", // EOPNOTSUPP, ENOTTY, ENOSYS
             _ => "unavailable",
         }
     }
