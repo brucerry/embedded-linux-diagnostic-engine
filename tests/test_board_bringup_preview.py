@@ -769,6 +769,36 @@ class BoardBringupTest(unittest.TestCase):
             "power_draw": "not_assessed", "state_change": "none",
         }])
 
+    def test_d3cold_policy_preview_does_not_claim_current_state(self):
+        key = "passive_pci_d3cold_policy"
+        contract = {"schema": 1, "scope": "kernel_policy_bit_only"}
+        bdf = "0000:01:00.0"
+
+        def steps(device=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           pci_d3cold_policy_device=device)
+            self.assertEqual(plan["execution"], "none")
+            self.assertEqual(plan["hardware_availability"], "not_checked")
+            self.assertNotIn("d3cold-policy", plan["passive_plan"]["argv"])
+            return [row for row in plan["steps"] if row["id"] == "selected_pci_d3cold_policy"]
+
+        self.assertEqual(steps(), [])
+        for device in ("../device", "0000:01:00.9", True):
+            with self.subTest(device=device), self.assertRaises(ValueError):
+                steps(device)
+        for bad in (None, {**contract, "schema": True}, {**contract, "scope": "current_d_state"},
+                    {**contract, "extra": "unknown"}):
+            self.cap["contracts"][key] = bad
+            self.assertEqual(steps(bdf), [{"id": "selected_pci_d3cold_policy", "status": "unsupported"}])
+        self.cap["contracts"][key] = contract
+        self.assertEqual(steps(), [])
+        self.assertEqual(steps(bdf), [{
+            "id": "selected_pci_d3cold_policy", "status": "planned",
+            "argv": ["eld-engine", "pcie", "d3cold-policy", "--device", bdf],
+            "scope": "standalone_readonly", "max_stdout_bytes": 2048,
+            "power_state": "not_assessed", "power_draw": "not_assessed", "state_change": "none",
+        }])
+
     def test_thp_policy_is_opt_in_and_requires_matching_global_scope(self):
         def step(requested=False):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

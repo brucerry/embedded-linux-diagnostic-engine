@@ -401,3 +401,7 @@ For saved evidence, use `python3 scripts/check_pci_d3cold_policy.py
 --report d3cold.json --device BDF --expected-sha256 SHA256`, with a digest and
 BDF supplied independently of the report. The offline check does not verify
 the hardware's identity or resample the device.
+
+For an explicit BDF, `plan_board_bringup.py --pci-d3cold-policy-device BDF`
+previews this read when the Engine advertises the matching policy-only
+contract. It does not run the check or imply that the device enters D3cold.

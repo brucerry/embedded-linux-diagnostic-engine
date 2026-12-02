@@ -42,7 +42,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
             steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None, pcie_runtime_pm_device=None,
-            pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None, pcie_aspm_policy=False, pci_power_state_device=None):
+            pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None, pcie_aspm_policy=False, pci_power_state_device=None, pci_d3cold_policy_device=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if pcie_sriov_device is not None:
@@ -57,6 +57,9 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
     if pci_power_state_device is not None:
         check(type(pci_power_state_device) is str and PCI_BDF.fullmatch(pci_power_state_device),
               "invalid selected PCI power-state BDF")
+    if pci_d3cold_policy_device is not None:
+        check(type(pci_d3cold_policy_device) is str and PCI_BDF.fullmatch(pci_d3cold_policy_device),
+              "invalid selected PCI D3cold policy BDF")
     runtime_pm_window_requested = pcie_runtime_pm_window_device is not None or pcie_runtime_pm_window_ms is not None
     if runtime_pm_window_requested:
         check(type(pcie_runtime_pm_window_device) is str and PCI_BDF.fullmatch(pcie_runtime_pm_window_device)
@@ -588,6 +591,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=2048,
                         power_draw="not_assessed", state_change="none")
         steps.append(step)
+    if pci_d3cold_policy_device is not None:
+        row = contracts.get("passive_pci_d3cold_policy")
+        supported = (type(row) is dict and type(row.get("schema")) is int
+                     and row == {"schema": 1, "scope": "kernel_policy_bit_only"})
+        step = {"id": "selected_pci_d3cold_policy", "status": "planned" if supported else "unsupported"}
+        if supported:
+            step.update(argv=["eld-engine", "pcie", "d3cold-policy", "--device", pci_d3cold_policy_device],
+                        scope="standalone_readonly", max_stdout_bytes=2048,
+                        power_state="not_assessed", power_draw="not_assessed", state_change="none")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -627,6 +640,7 @@ def main():
     cli.add_argument("--cpufreq-stats-policy", help="preview statistics for one explicit CPUFreq policy")
     cli.add_argument("--i2c-adapter-bus", type=int, help="preview a selected logical I2C label")
     cli.add_argument("--pcie-locality-device", help="preview locality for one selected PCI function")
+    cli.add_argument("--pci-d3cold-policy-device", help="preview one read-only PCI D3cold policy bit")
     cli.add_argument("--pci-power-state-device", help="preview one kernel-reported PCI D-state label")
     cli.add_argument("--pcie-reset-methods-device", help="preview read-only reset-method labels for one PCI function")
     cli.add_argument("--pcie-runtime-pm-window-device", help="preview a runtime-PM window for one selected PCI function")
@@ -686,7 +700,8 @@ def main():
                       pcie_runtime_pm_window_ms=args.pcie_runtime_pm_window_ms,
                       pcie_reset_methods_device=args.pcie_reset_methods_device,
                       pcie_aspm_policy=args.pcie_aspm_policy,
-                      pci_power_state_device=args.pci_power_state_device)
+                      pci_power_state_device=args.pci_power_state_device,
+                      pci_d3cold_policy_device=args.pci_d3cold_policy_device)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
