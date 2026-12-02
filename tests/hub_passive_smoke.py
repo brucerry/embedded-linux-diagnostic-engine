@@ -832,6 +832,28 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
                                  capture_output=True, timeout=15)
         if invalid.returncode != 1 or invalid.stdout:
             raise ValueError("version must reject extra arguments without stdout")
+        if cap["contracts"].get("passive_memory_capacity") != {"schema": 1, "scope": "procfs_meminfo"}:
+            raise ValueError("memory capacity contract differs from the capture")
+        memory = parse(invoke(binary, "memory", "capacity"))
+        fields = memory.pop("fields")
+        if memory != {"schema_version": 1, "kind": "memory_capacity",
+                      "scope": "procfs_meminfo", "pressure": "not_assessed"}:
+            raise ValueError("unexpected memory capacity scope")
+        if set(fields) != {"memory_total_bytes", "memory_available_bytes", "swap_total_bytes",
+                           "swap_free_bytes", "swap_cached_bytes", "zswap_physical_bytes",
+                           "zswap_original_bytes"}:
+            raise ValueError("unexpected memory capacity gauges")
+        for field in fields.values():
+            status = field["status"]
+            if status == "observed":
+                value = field.get("value")
+                if (set(field) != {"status", "value"} or type(value) is not str
+                        or not value.isascii() or not value.isdecimal() or len(value) > 20
+                        or str(int(value)) != value or int(value) > 2**64 - 1
+                        or int(value) % 1024 != 0):
+                    raise ValueError("invalid byte gauge")
+            elif status not in ("inaccessible", "invalid", "unavailable") or set(field) != {"status"}:
+                raise ValueError("invalid unavailable byte gauge")
         smoke_baseline_capture(binary, directory)
         smoke_vmstat_capture(binary, directory, cap)
         smoke_vmstat_window(binary, directory, cap)

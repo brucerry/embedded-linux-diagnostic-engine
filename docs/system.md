@@ -497,6 +497,20 @@ details. Do not add the details to the totals or require an exact sum
 across separate live reads. Location detail is a single observation
 and cannot be combined with the time-window option.
 
+## Read memory and swap capacity
+
+```sh
+eld-engine memory capacity
+```
+
+This read-only command reports selected system-wide gauges from one bounded
+`/proc/meminfo` read: usable RAM, estimated available RAM, configured swap, free
+swap, swap cache, and optional compressed/original zswap sizes. Values are bytes.
+Missing kernel fields remain unavailable, even when another gauge is zero.
+These gauges can overlap, do not show per-process usage, and do not measure
+paging rate or pressure; use `memory vmstat` or `pressure` for those other views.
+[Linux procfs memory fields](https://docs.kernel.org/filesystems/proc.html#meminfo)
+
 ## Read VM reclaim and swap counters
 
 Run `eld-engine memory vmstat` to read a single, bounded snapshot of

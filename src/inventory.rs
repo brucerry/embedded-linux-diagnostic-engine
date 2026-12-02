@@ -415,6 +415,39 @@ fn mem_value(input: &str, field: &str) -> Observation {
     })
 }
 
+// A standalone read of the same bounded kernel input as inventory. The
+// individual gauges can overlap; never derive a pressure or health verdict.
+fn memory_snapshot(input: Result<String, io::Error>) -> String {
+    let fields = [
+        ("MemTotal", "memory_total_bytes"),
+        ("MemAvailable", "memory_available_bytes"),
+        ("SwapTotal", "swap_total_bytes"),
+        ("SwapFree", "swap_free_bytes"),
+        ("SwapCached", "swap_cached_bytes"),
+        ("Zswap", "zswap_physical_bytes"),
+        ("Zswapped", "zswap_original_bytes"),
+    ];
+    let readings = fields
+        .iter()
+        .map(|(source, name)| {
+            let field = match &input {
+                Ok(data) => mem_value(data, source),
+                Err(err) => Observation::error(io::Error::from(err.kind())),
+            };
+            format!(r#""{name}":{}"#, field.json())
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"{{"schema_version":1,"kind":"memory_capacity","scope":"procfs_meminfo","pressure":"not_assessed","fields":{{{readings}}}}}"#
+    )
+}
+
+pub(crate) fn run_memory_capacity() -> Result<(), String> {
+    println!("{}", memory_snapshot(bounded(Path::new("/proc/meminfo"))));
+    Ok(())
+}
+
 fn resources() -> String {
     let cpus = metric("/sys/devices/system/cpu/online", |v| {
         id_count(v).map(u64::from)
@@ -1323,6 +1356,21 @@ mod tests {
         assert!(result.contains(
             r#""zone":"thermal_zone1","difference_millicelsius":{"status":"not_comparable"}"#
         ));
+    }
+
+    #[test]
+    fn memory_capacity_preserves_missing_zero_and_overflow_without_inference() {
+        let input = "MemTotal: 4096 kB\nMemAvailable: 10 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\nZswap: 18446744073709551615 kB\nSwapCached: 1 kB\nSwapCached: 2 kB\n";
+        let report = memory_snapshot(Ok(input.into()));
+        assert!(report.contains(r#""pressure":"not_assessed""#));
+        assert!(report.contains(r#""swap_total_bytes":{"status":"observed","value":"0"}"#));
+        assert!(report.contains(r#""zswap_original_bytes":{"status":"unavailable"}"#));
+        assert!(report.contains(r#""zswap_physical_bytes":{"status":"invalid"}"#));
+        assert!(report.contains(r#""swap_cached_bytes":{"status":"invalid"}"#));
+        assert!(
+            memory_snapshot(Err(io::Error::from(io::ErrorKind::PermissionDenied)))
+                .contains(r#""swap_total_bytes":{"status":"inaccessible"}"#)
+        );
     }
 
     #[test]
