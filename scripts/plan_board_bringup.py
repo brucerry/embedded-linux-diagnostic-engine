@@ -41,9 +41,12 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
-            steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False):
+            steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
+    if pcie_sriov_device is not None:
+        check(type(pcie_sriov_device) is str and PCI_BDF.fullmatch(pcie_sriov_device),
+              "invalid selected PCIe SR-IOV BDF")
     steering_requested = steering_interface is not None or steering_queue is not None
     if steering_requested:
         check(valid_nic_interface(steering_interface) and queue_selector(steering_queue) is not None,
@@ -508,6 +511,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=131072,
                         latency="not_assessed", measured_affinity="not_assessed")
         steps.append(step)
+    if pcie_sriov_device is not None:
+        row = contracts.get("passive_pcie_sriov")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "explicit_pci_function_only")
+        step = {"id": "selected_pcie_sriov", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "pcie", "sriov", "--device", pcie_sriov_device],
+                        scope="standalone_readonly", max_stdout_bytes=8192,
+                        isolation="not_assessed", state_change="none")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -547,6 +560,7 @@ def main():
     cli.add_argument("--cpufreq-stats-policy", help="preview statistics for one explicit CPUFreq policy")
     cli.add_argument("--i2c-adapter-bus", type=int, help="preview a selected logical I2C label")
     cli.add_argument("--pcie-locality-device", help="preview locality for one selected PCI function")
+    cli.add_argument("--pcie-sriov-device", help="preview SR-IOV counts for one selected PCI function")
     cli.add_argument("--hdmi-connector", help="preview one selected DRM HDMI connector")
     cli.add_argument("--kernel-module", help="preview one explicitly selected kernel-module label set")
     cli.add_argument("--hugetlb-size-kib", type=int, help="preview one explicitly selected HugeTLB pool")
@@ -593,7 +607,7 @@ def main():
                       irq_counts_number=args.irq_counts_number, steering_interface=args.steering_interface,
                       steering_queue=args.steering_queue, pcie_iommu_device=args.pcie_iommu_device,
                       cpufreq_stats_policy=args.cpufreq_stats_policy, memory_capacity=args.memory_capacity,
-                      board_firmware=args.board_firmware)
+                      board_firmware=args.board_firmware, pcie_sriov_device=args.pcie_sriov_device)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

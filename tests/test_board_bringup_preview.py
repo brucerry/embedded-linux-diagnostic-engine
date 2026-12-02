@@ -297,6 +297,32 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid requested HDMI"):
             selected("../card1-HDMI-A-1")
 
+    def test_pcie_sriov_preview_is_explicit_and_readonly(self):
+        key = "passive_pcie_sriov"
+        device = "0000:01:00.0"
+
+        def planned(address=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           pcie_sriov_device=address)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("sriov", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == "selected_pcie_sriov"]
+
+        self.assertEqual(planned(), [])
+        for malformed in ("-V", "../0000:01:00.0", "0000:01:20.0", True):
+            with self.subTest(malformed=malformed), self.assertRaises(ValueError):
+                planned(malformed)
+        for contract in (None, {"schema": True, "scope": "explicit_pci_function_only"},
+                         {"schema": 1, "scope": "all_functions"}):
+            self.cap["contracts"][key] = contract
+            self.assertEqual(planned(device), [{"id": "selected_pcie_sriov", "status": "unsupported"}])
+        self.cap["contracts"][key] = {"schema": 1, "scope": "explicit_pci_function_only"}
+        step, = planned(device)
+        self.assertEqual(step["argv"], ["eld-engine", "pcie", "sriov", "--device", device])
+        self.assertEqual(step["state_change"], "none")
+        self.assertEqual(step["isolation"], "not_assessed")
+        self.assertEqual(step["max_stdout_bytes"], 8192)
+
     def test_pcie_locality_preview_is_explicit_and_not_a_measurement(self):
         key = "passive_pcie_locality"
         def selected(device=None):
