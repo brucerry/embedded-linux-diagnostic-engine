@@ -42,6 +42,7 @@ mod numa;
 mod nvidia_capture;
 mod nvme_health;
 mod pcie;
+mod pcie_aspm;
 mod pcie_health;
 mod pcie_iommu;
 mod pcie_irqs;

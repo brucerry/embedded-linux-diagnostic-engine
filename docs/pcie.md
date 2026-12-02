@@ -343,3 +343,13 @@ python3 scripts/check_pcie_reset_methods.py --report reset-methods.json \
 
 The checker preserves kernel label order, distinguishes an empty list from
 unavailable data, and does not authorize a recovery operation.
+
+### Read the global ASPM policy
+
+Run `eld-engine pcie aspm-policy` to read only the bracketed kernel policy
+in `/sys/module/pcie_aspm/parameters/policy`. The result distinguishes
+missing or invalid input from an observed `default`. This is a global
+setting, not a measurement of any link's power state, residency, energy,
+or health. The command does not alter policy or access PCI configuration space.
+See the [Linux ASPM implementation](https://github.com/torvalds/linux/blob/master/drivers/pci/pcie/aspm.c)
+for the kernel policy labels.
