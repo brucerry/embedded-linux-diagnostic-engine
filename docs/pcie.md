@@ -308,3 +308,15 @@ out-of-bounds interval. The kernel counters are read separately and returned
 as decimal milliseconds, not power, energy, or physical residency. The
 command never modifies runtime-PM settings. The existing saved snapshot
 checker validates only single snapshots, not window reports.
+
+For saved window JSON, use the separate offline checker with the selector,
+requested delay, and independently recorded archive digest:
+
+```sh
+python3 scripts/check_pcie_runtime_pm_window.py --report runtime-pm-window.json \
+  --device 0000:01:00.0 --sample-ms 250 --expected-sha256 "$REPORT_SHA256"
+```
+
+It checks the reported delay and elapsed time when available. If the Engine
+withheld the window, those timings remain unknown. It validates the saved
+format and bytes, not physical power state or hardware identity.
