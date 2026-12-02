@@ -739,6 +739,36 @@ class BoardBringupTest(unittest.TestCase):
         self.assertEqual(planned["link_state"], "not_assessed")
         self.assertEqual(planned["state_change"], "none")
 
+    def test_pci_power_state_preview_requires_one_explicit_bdf_and_exact_scope(self):
+        key = "passive_pci_power_state"
+        contract = {"schema": 1, "scope": "kernel_reported_d_state_only"}
+        bdf = "0000:01:00.0"
+
+        def steps(device=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           pci_power_state_device=device)
+            self.assertEqual(plan["execution"], "none")
+            self.assertEqual(plan["hardware_availability"], "not_checked")
+            self.assertNotIn("power-state", plan["passive_plan"]["argv"])
+            return [row for row in plan["steps"] if row["id"] == "selected_pci_power_state"]
+
+        self.assertEqual(steps(), [])
+        for device in ("../device", "0000:01:00.9", True):
+            with self.subTest(device=device), self.assertRaises(ValueError):
+                steps(device)
+        for bad in (None, {**contract, "schema": True}, {**contract, "scope": "all_devices"},
+                    {**contract, "extra": "unknown"}):
+            self.cap["contracts"][key] = bad
+            self.assertEqual(steps(bdf), [{"id": "selected_pci_power_state", "status": "unsupported"}])
+        self.cap["contracts"][key] = contract
+        self.assertEqual(steps(), [])
+        self.assertEqual(steps(bdf), [{
+            "id": "selected_pci_power_state", "status": "planned",
+            "argv": ["eld-engine", "pcie", "power-state", "--device", bdf],
+            "scope": "standalone_readonly", "max_stdout_bytes": 2048,
+            "power_draw": "not_assessed", "state_change": "none",
+        }])
+
     def test_thp_policy_is_opt_in_and_requires_matching_global_scope(self):
         def step(requested=False):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

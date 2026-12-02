@@ -383,3 +383,7 @@ python3 scripts/check_pci_power_state.py --report power-state.json \
 Use the digest and BDF from the independently selected capture, not from the
 report itself. This verifies byte identity and schema, not the hardware’s
 identity or current state.
+
+For an explicit BDF, `plan_board_bringup.py --pci-power-state-device BDF`
+can preview this fixed command when the Engine advertises the matching
+contract. The preview neither executes the command nor checks for hardware.
