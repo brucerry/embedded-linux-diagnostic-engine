@@ -67,6 +67,11 @@ interface registration. An observed zero queue length is not the same as an
 unavailable reading. It does not measure path MTU, link throughput, current
 queue occupancy, or the hardware ring size, and never changes the settings.
 
+To validate saved JSON off-device, run
+`python3 scripts/check_network_interface_limits.py --report limits.json --interface eth0 --expected-sha256 DIGEST`.
+Use the expected digest and interface from the capture record. This verifies
+file integrity and report format, not device identity or current configuration.
+
 ## Driver binding for one interface
 
 `eld-engine network driver --interface eth0` reads only the selected
