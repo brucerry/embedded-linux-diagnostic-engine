@@ -248,6 +248,10 @@ The fields are read separately; a registered zone does not imply that the
 requested trip exists. This does not write thermal policy, measure current
 temperature, validate a safety threshold or trigger a trip.
 
+Verify a saved report without sampling a host using
+`python3 scripts/check_thermal_trip.py --report trip.json --zone thermal_zone0 --trip 0 --expected-sha256 SHA256`.
+Select the zone, trip and digest independently of the report.
+
 ## Read one thermal cooling device
 
 ```sh
