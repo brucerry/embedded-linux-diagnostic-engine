@@ -21,6 +21,35 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_thermal_trip_preview_requires_pair_and_exact_read_only_contract(self):
+        key, step_id = "passive_thermal_trip", "selected_thermal_trip"
+
+        def selected(zone=None, trip=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             thermal_trip_zone=zone, thermal_trip_index=trip)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("trip", result["passive_plan"]["argv"])
+            return [step for step in result["steps"] if step["id"] == step_id]
+
+        for zone, trip in ((None, 0), ("thermal_zone0", None), ("thermal_zone00", 0),
+                           ("../thermal_zone0", 0), (True, 0), ("thermal_zone0", -1),
+                           ("thermal_zone0", 4096), ("thermal_zone0", False), ("thermal_zone0", "0")):
+            with self.subTest(zone=zone, trip=trip), self.assertRaisesRegex(ValueError, "thermal zone and bounded trip"):
+                selected(zone, trip)
+        fallback = [{"id": step_id, "status": "unsupported"}]
+        self.assertEqual(selected("thermal_zone0", 0), fallback)
+        row = {"schema": 1, "scope": "kernel_trip_attributes_only", "sample_relation": "separate_reads"}
+        for change in ({"schema": True}, {"scope": "thermal_policy"}, {"sample_relation": "atomic"}, {"extra": 1}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected("thermal_zone0", 0), fallback)
+        self.cap["contracts"][key] = row
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected("thermal_zone0", 0), [{
+            "id": step_id, "status": "planned",
+            "argv": ["eld-engine", "thermal", "trip", "--zone", "thermal_zone0", "--trip", "0"],
+            "scope": "standalone_readonly", "max_stdout_bytes": 4096, "state_change": "none",
+        }])
+
     def test_cpu_cache_preview_is_explicit_read_only_and_contract_bound(self):
         key, step_id = "passive_cpu_cache", "selected_cpu_cache"
 

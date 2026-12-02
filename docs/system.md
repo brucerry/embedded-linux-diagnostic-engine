@@ -252,6 +252,11 @@ Verify a saved report without sampling a host using
 `python3 scripts/check_thermal_trip.py --report trip.json --zone thermal_zone0 --trip 0 --expected-sha256 SHA256`.
 Select the zone, trip and digest independently of the report.
 
+With verified saved capabilities, add
+`--thermal-trip-zone thermal_zone0 --thermal-trip-index 0` to
+`scripts/plan_board_bringup.py`. This previews only one standalone command;
+it does not run it or change the default batch.
+
 ## Read one thermal cooling device
 
 ```sh

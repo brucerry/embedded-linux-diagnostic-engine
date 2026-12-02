@@ -5,6 +5,7 @@ import json
 import re
 
 from check_cpu_cache import LIMIT as CPU_CACHE_LIMIT
+from check_thermal_trip import LIMIT as THERMAL_TRIP_LIMIT, ZONE as THERMAL_ZONE
 from check_memory_capacity_evidence import MAX_BYTES as MEMORY_CAPACITY_LIMIT
 from check_irq_affinity import LIMIT as IRQ_REPORT_LIMIT, MAX_IRQ
 from check_irq_counts import LIMIT as IRQ_COUNTS_LIMIT
@@ -44,7 +45,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
             steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None, pcie_runtime_pm_device=None,
             pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None, pcie_aspm_policy=False, pci_power_state_device=None, pci_d3cold_policy_device=None, edac_scrub_rate_controller=None, cpu_availability=False, cpu_topology_cpu=None,
-            cpu_cache_cpu=None, cpu_cache_index=None):
+            cpu_cache_cpu=None, cpu_cache_index=None, thermal_trip_zone=None, thermal_trip_index=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if pcie_sriov_device is not None:
@@ -97,6 +98,11 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         check(type(cpu_cache_cpu) is int and 0 <= cpu_cache_cpu <= 9999999
               and type(cpu_cache_index) is int and 0 <= cpu_cache_index <= 4095,
               "provide one bounded CPU and cache index together")
+    trip_selected = thermal_trip_zone is not None or thermal_trip_index is not None
+    if trip_selected:
+        check(type(thermal_trip_zone) is str and THERMAL_ZONE.fullmatch(thermal_trip_zone)
+              and type(thermal_trip_index) is int and 0 <= thermal_trip_index <= 4095,
+              "provide one thermal zone and bounded trip index together")
     if edac_scrub_rate_controller is not None:
         check(type(edac_scrub_rate_controller) is str and EDAC_CONTROLLER.fullmatch(edac_scrub_rate_controller),
               "invalid selected EDAC scrub-rate controller")
@@ -655,6 +661,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=CPU_CACHE_LIMIT,
                         performance="not_assessed", state_change="none")
         steps.append(step)
+    if trip_selected:
+        row = contracts.get("passive_thermal_trip")
+        supported = (type(row) is dict and type(row.get("schema")) is int
+                     and row == {"schema": 1, "scope": "kernel_trip_attributes_only", "sample_relation": "separate_reads"})
+        step = {"id": "selected_thermal_trip", "status": "planned" if supported else "unsupported"}
+        if supported:
+            step.update(argv=["eld-engine", "thermal", "trip", "--zone", thermal_trip_zone, "--trip", str(thermal_trip_index)],
+                        scope="standalone_readonly", max_stdout_bytes=THERMAL_TRIP_LIMIT,
+                        state_change="none")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -676,6 +692,8 @@ def main():
     cli.add_argument("--cpu-topology-cpu", type=int, help="preview topology labels for one selected logical CPU")
     cli.add_argument("--cpu-cache-cpu", type=int, help="selected logical CPU (requires --cpu-cache-index)")
     cli.add_argument("--cpu-cache-index", type=int, help="selected cache index (requires --cpu-cache-cpu)")
+    cli.add_argument("--thermal-trip-zone", help="selected thermal zone (requires --thermal-trip-index)")
+    cli.add_argument("--thermal-trip-index", type=int, help="selected thermal trip (requires --thermal-trip-zone)")
     cli.add_argument("--edac-controller")
     cli.add_argument("--edac-scrub-rate-controller", help="preview the legacy rate attribute for one EDAC controller")
     cli.add_argument("--edac-window-controller", help="preview one selected EDAC controller window")
@@ -764,7 +782,8 @@ def main():
                       edac_scrub_rate_controller=args.edac_scrub_rate_controller,
                       cpu_availability=args.cpu_availability,
                       cpu_topology_cpu=args.cpu_topology_cpu, cpu_cache_cpu=args.cpu_cache_cpu,
-                      cpu_cache_index=args.cpu_cache_index)
+                      cpu_cache_index=args.cpu_cache_index, thermal_trip_zone=args.thermal_trip_zone,
+                      thermal_trip_index=args.thermal_trip_index)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
