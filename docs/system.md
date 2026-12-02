@@ -700,3 +700,7 @@ This reads the selected controller’s [legacy Linux `sdram_scrub_rate` attribut
 The result distinguishes observed zero bytes per second, a missing attribute,
 and the kernel’s `-1` unavailable sentinel. It does not start or reconfigure
 scrubbing, assess memory coverage, or read separate CXL scrub controls.
+
+For offline readback, use `python3 scripts/check_edac_scrub_rate.py --report
+scrub.json --controller mc0 --expected-sha256 SHA256` with the selected controller
+and digest obtained independently of the report. It does not resample hardware.
