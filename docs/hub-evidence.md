@@ -795,3 +795,14 @@ matching Linux IIO contract and an explicitly selected device. It shows argv,
 a 4 KiB stdout limit for the caller to enforce, and the offline checker to use
 with an independently recorded report digest. It does not run the command,
 verify device availability, or fall back to raw I²C.
+
+### PCIe reset-method labels preview
+
+Pass `--pcie-reset-methods-device 0000:01:00.0` to
+`scripts/plan_board_bringup.py` with the independently selected
+capabilities capture and SHA-256. The planner emits a separate,
+read-only `eld-engine pcie reset-methods --device BDF` step only when the
+capture advertises the exact version-one contract. The caller must
+enforce the indicated 8 KiB stdout limit. The default passive plan is
+unchanged. The preview does not access hardware, issue a reset, prove
+reset effectiveness, or imply that Hub exposes this step in its UI.

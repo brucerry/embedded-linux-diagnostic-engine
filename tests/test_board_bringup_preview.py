@@ -1,4 +1,8 @@
+from hashlib import sha256
+import json
 from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 import sys
 import unittest
 
@@ -296,6 +300,51 @@ class BoardBringupTest(unittest.TestCase):
         self.assertEqual((step["max_stdout_bytes"], step["active_timing"]), (8192, "not_assessed"))
         with self.assertRaisesRegex(ValueError, "invalid requested HDMI"):
             selected("../card1-HDMI-A-1")
+
+    def test_reset_method_control_is_only_a_read_only_preview(self):
+        addr = "0000:01:00.0"
+        key = "passive_pcie_reset_methods"
+        cap = {"schema": 1, "scope": "explicit_pci_function_only"}
+
+        def steps(selected=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           pcie_reset_methods_device=selected)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("reset-methods", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == "selected_pcie_reset_methods"]
+
+        self.assertEqual(steps(), [])
+        with self.assertRaises(ValueError):
+            steps("--help")
+        for invalid in (None, {**cap, "schema": True}, {**cap, "writes": True}):
+            self.cap["contracts"][key] = invalid
+            self.assertEqual(steps(addr), [{"id": "selected_pcie_reset_methods", "status": "unsupported"}])
+        self.cap["contracts"][key] = cap
+        selected, = steps(addr)
+        self.assertEqual(selected["argv"], ["eld-engine", "pcie", "reset-methods", "--device", addr])
+        self.assertEqual(selected["state_change"], "none")
+        self.assertEqual(selected["reset_effectiveness"], "not_assessed")
+
+    def test_reset_method_preview_cli_validates_exact_input(self):
+        self.cap["contracts"]["passive_pcie_reset_methods"] = {
+            "schema": 1, "scope": "explicit_pci_function_only",
+        }
+        with TemporaryDirectory() as temp:
+            file = Path(temp) / "capabilities.json"
+            payload = json.dumps(self.cap).encode()
+            file.write_bytes(payload)
+            script = Path(__file__).resolve().parents[1] / "scripts/plan_board_bringup.py"
+            command = [sys.executable, "-EB", str(script), "--capabilities", str(file),
+                       "--run-id", self.run_id, "--evidence-path", temp + "/result.json",
+                       "--pcie-reset-methods-device", "0000:01:00.0", "--capabilities-sha256"]
+            ok = subprocess.run(command + [sha256(payload).hexdigest()], capture_output=True, check=True)
+            result = json.loads(ok.stdout)
+            self.assertEqual(result["execution"], "none")
+            self.assertIn("selected_pcie_reset_methods", {step["id"] for step in result["steps"]})
+            self.assertEqual(list(Path(temp).iterdir()), [file])
+            rejected = subprocess.run(command + ["0" * 64], capture_output=True)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertFalse(rejected.stdout)
 
     def test_runtime_pm_window_needs_both_selectors_and_exact_capability(self):
         key = "passive_pcie_runtime_pm_window"
