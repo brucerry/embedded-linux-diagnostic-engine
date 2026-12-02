@@ -253,3 +253,15 @@ A reported zero means zero; a missing attribute is unavailable and does not
 prove the device lacks SR-IOV. The command does not enumerate, enable, disable
 or bind virtual functions, or verify isolation or performance.
 [Linux PCI sysfs ABI](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-bus-pci)
+
+To validate a saved JSON observation without contacting the device, supply the
+same function address and the SHA-256 recorded independently when the report
+was captured:
+
+```sh
+python3 scripts/check_pcie_sriov_evidence.py --report sriov.json \
+  --device 0000:01:00.0 --expected-sha256 "$REPORT_SHA256"
+```
+
+This validates structure and byte identity, not hardware identity, live VF
+state, or isolation.
