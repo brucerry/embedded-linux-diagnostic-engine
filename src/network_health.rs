@@ -669,6 +669,56 @@ pub(crate) fn run_interface_assignment(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn link_mode(input: &str) -> Result<&'static str, &'static str> {
+    match input {
+        "0" => Ok("default"),
+        "1" => Ok("dormant"),
+        "2" => Ok("testing"),
+        _ => Err("invalid"),
+    }
+}
+
+fn link_state(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
+    if !interface_name(name) {
+        return Err("expected a Linux interface name of 1 to 15 safe characters".into());
+    }
+    let name_json = json_string(name);
+    let withheld = |state| {
+        format!(
+            r#"{{"schema_version":1,"kind":"network_link_state","interface":{name_json},"status":"{state}"}}"#
+        )
+    };
+    let initial = match identity(index, devices, name) {
+        Ok(value) => value,
+        Err(state) => return Ok(withheld(state)),
+    };
+    let port = &initial.0;
+    let before = read_field(&port.join("ifindex"), unsigned);
+    let carrier_state = read(&port.join("carrier"), carrier);
+    let dormant = read(&port.join("dormant"), carrier);
+    let testing = read(&port.join("testing"), carrier);
+    let mode = field_json(read_field(&port.join("link_mode"), link_mode), json_string);
+    let operational = read(&port.join("operstate"), operstate);
+    let after = read_field(&port.join("ifindex"), unsigned);
+    if identity(index, devices, name).as_ref() != Ok(&initial) || before != after {
+        return Ok(withheld("changed"));
+    }
+    if !matches!(before, Ok(value) if value > 0) {
+        return Ok(withheld("identity_unavailable"));
+    }
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"network_link_state","interface":{name_json},"status":"observed","sample_relation":"separate_reads","carrier":{carrier_state},"driver_dormant":{dormant},"driver_testing":{testing},"link_mode":{mode},"operstate":{operational}}}"#
+    ))
+}
+
+pub(crate) fn run_link_state(name: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        link_state(Path::new("/sys/class/net"), Path::new("/sys/devices"), name)?
+    );
+    Ok(())
+}
+
 fn report(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
     observe(index, devices, name).map(|(json, _)| json)
 }
@@ -819,6 +869,41 @@ pub(crate) fn run(name: &str, sample_ms: Option<u64>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn link_state_keeps_driver_flags_and_policy_separate() {
+        use std::os::unix::fs::symlink;
+        let root = std::env::temp_dir().join(format!("eld-net-link-state-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let nic = devices.join("fixture/net/nic0");
+        fs::create_dir_all(&index).unwrap();
+        fs::create_dir_all(&nic).unwrap();
+        symlink(&nic, index.join("nic0")).unwrap();
+        for (field, data) in [
+            ("ifindex", "7\n"),
+            ("carrier", "1\n"),
+            ("dormant", "0\n"),
+            ("link_mode", "1\n"),
+            ("operstate", "dormant\n"),
+        ] {
+            fs::write(nic.join(field), data).unwrap();
+        }
+        let report = link_state(&index, &devices, "nic0").unwrap();
+        assert!(report.contains(r#""carrier":{"status":"observed","value":true}"#));
+        assert!(report.contains(r#""driver_dormant":{"status":"observed","value":false}"#));
+        assert!(report.contains(r#""driver_testing":{"status":"unavailable"}"#));
+        assert!(report.contains(r#""link_mode":{"status":"observed","value":"dormant"}"#));
+        assert!(report.contains(r#""operstate":{"status":"observed","value":"dormant"}"#));
+        assert_eq!(link_mode("2"), Ok("testing"));
+        assert_eq!(link_mode("3"), Err("invalid"));
+        fs::remove_file(nic.join("ifindex")).unwrap();
+        let unbound = link_state(&index, &devices, "nic0").unwrap();
+        assert!(unbound.contains(r#""status":"identity_unavailable""#));
+        assert!(!unbound.contains("driver_dormant"));
+        assert!(link_state(&index, &devices, "../nic0").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn interface_assignment_codes_are_bounded_and_distinct() {

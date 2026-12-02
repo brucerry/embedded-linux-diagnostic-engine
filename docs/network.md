@@ -92,6 +92,20 @@ Supply the expected SHA-256 and interface independently. The checker validates
 the exact report format and known labels; it rejects unexpected fields, including
 a hardware address, and does not authenticate the device or resample it.
 
+## Operational link state for one interface
+
+```sh
+eld-engine network link-state --interface eth0
+```
+
+Compare carrier, the driver's dormant/testing flags, the configured link mode,
+and the kernel operational state. Values are sampled separately, not as one
+atomic snapshot. Carrier can be present while the interface remains dormant.
+A missing attribute is not false, and an operational state of `unknown` is an
+observed kernel value, not a successful connectivity check. The command does not
+read addresses, change link settings, start self-tests, or send packets.
+See the [Linux operational-state guide](https://www.kernel.org/doc/html/v6.8/networking/operstates.html).
+
 ## Driver binding for one interface
 
 `eld-engine network driver --interface eth0` reads only the selected
