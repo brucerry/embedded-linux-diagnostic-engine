@@ -527,6 +527,10 @@ stability or successful time synchronization. The command never writes a
 sysfs setting.
 [Linux clocksource implementation](https://github.com/torvalds/linux/blob/master/kernel/time/clocksource.c)
 
+Check saved JSON with `python3 scripts/check_kernel_clocksource.py --report clocksource.json`.
+Use `--expected-sha256` with a separately recorded digest to also check the
+selected bytes. The checker does not sample hardware.
+
 ## Read kernel uptime
 
 ```sh
