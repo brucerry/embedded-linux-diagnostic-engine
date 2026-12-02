@@ -65,6 +65,7 @@ These commands do not generate test traffic or write to the selected device.
 | [PCIe IOMMU membership](docs/pcie.md#selected-pci-iommu-membership) | `eld-engine pcie iommu --device 0000:01:00.0` | Read the selected PCI function’s kernel group and PCI peers |
 | [Ethernet or Wi-Fi interface](docs/network.md#passive-network-link-health) | `eld-engine network health --interface eth0 --sample-ms 1000` | Link state and comparable error/drop counter changes, not throughput |
 | [Network carrier transitions](docs/network.md#carrier-transitions-for-one-interface) | `eld-engine network carrier-directions --interface eth0` | Read kernel link-up and link-down counters separately, without sending traffic |
+| [Interface limits](docs/network.md#configured-interface-limits) | `eld-engine network interface-limits --interface eth0` | Read configured MTU and transmit queue length; no traffic or configuration change |
 | [Network queues](docs/network.md#queue-topology) | `eld-engine network queues --interface eth0` | RX and TX queue IDs exposed by Linux, without sending traffic |
 | [Network queue steering](docs/network.md#selected-queue-steering) | `eld-engine network queue-steering --interface eth0 --queue tx-0` | Read configured RPS or XPS masks for one selected queue |
 | [NIC driver binding](docs/network.md#driver-binding-for-one-interface) | `eld-engine network driver --interface eth0` | Backing bus and active Linux driver or module for one interface, without sending traffic |

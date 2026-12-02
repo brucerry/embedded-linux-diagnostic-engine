@@ -55,6 +55,18 @@ python3 scripts/check_network_carrier_directions.py --report carrier.json \
 The offline checker verifies the saved bytes and report structure. It does not
 resample the interface, measure counter changes, or establish current link health.
 
+## Configured interface limits
+
+```sh
+eld-engine network interface-limits --interface eth0
+```
+
+The command reads the configured interface MTU in bytes and the transmit queue
+length in packets from Linux sysfs, using separate reads within one observed
+interface registration. An observed zero queue length is not the same as an
+unavailable reading. It does not measure path MTU, link throughput, current
+queue occupancy, or the hardware ring size, and never changes the settings.
+
 ## Driver binding for one interface
 
 `eld-engine network driver --interface eth0` reads only the selected

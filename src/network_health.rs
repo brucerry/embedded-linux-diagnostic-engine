@@ -569,6 +569,46 @@ pub(crate) fn run_carrier_directions(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn interface_limits(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
+    if !interface_name(name) {
+        return Err("expected a Linux interface name of 1 to 15 safe characters".into());
+    }
+    let name_json = json_string(name);
+    let unavailable = |state| {
+        format!(
+            r#"{{"schema_version":1,"kind":"network_interface_limits","interface":{name_json},"status":"{state}"}}"#
+        )
+    };
+    let initial = match identity(index, devices, name) {
+        Ok(value) => value,
+        Err(state) => return Ok(unavailable(state)),
+    };
+    let port = &initial.0;
+    let before = read_field(&port.join("ifindex"), unsigned);
+    let mtu = read_field(&port.join("mtu"), decimal);
+    let queue = read_field(&port.join("tx_queue_len"), decimal);
+    let after = read_field(&port.join("ifindex"), unsigned);
+    if identity(index, devices, name).as_ref() != Ok(&initial) || before != after {
+        return Ok(unavailable("changed"));
+    }
+    if !matches!(before, Ok(value) if value > 0) {
+        return Ok(unavailable("identity_unavailable"));
+    }
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"network_interface_limits","interface":{name_json},"status":"observed","sample_relation":"separate_reads","mtu_bytes":{},"tx_queue_len_packets":{}}}"#,
+        field_json(mtu, |value| value),
+        field_json(queue, |value| value)
+    ))
+}
+
+pub(crate) fn run_interface_limits(name: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        interface_limits(Path::new("/sys/class/net"), Path::new("/sys/devices"), name)?
+    );
+    Ok(())
+}
+
 fn report(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
     observe(index, devices, name).map(|(json, _)| json)
 }
@@ -719,6 +759,31 @@ pub(crate) fn run(name: &str, sample_ms: Option<u64>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interface_limits_distinguish_missing_queue_and_configured_zero() {
+        use std::os::unix::fs::symlink;
+        let root =
+            std::env::temp_dir().join(format!("eld-net-iface-limits-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let nic = devices.join("fixture/net/nic0");
+        fs::create_dir_all(&nic).unwrap();
+        fs::create_dir_all(&index).unwrap();
+        symlink(&nic, index.join("nic0")).unwrap();
+        let run = || interface_limits(&index, &devices, "nic0").unwrap();
+        assert!(run().contains(r#""status":"identity_unavailable""#));
+        fs::write(nic.join("ifindex"), "21\n").unwrap();
+        fs::write(nic.join("mtu"), "1500\n").unwrap();
+        assert!(run().contains(r#""mtu_bytes":{"status":"observed","value":"1500"}"#));
+        assert!(run().contains(r#""tx_queue_len_packets":{"status":"unavailable"}"#));
+        fs::write(nic.join("tx_queue_len"), "0\n").unwrap();
+        assert!(run().contains(r#""tx_queue_len_packets":{"status":"observed","value":"0"}"#));
+        fs::write(nic.join("mtu"), "not-a-number\n").unwrap();
+        assert!(run().contains(r#""mtu_bytes":{"status":"invalid"}"#));
+        assert!(interface_limits(&index, &devices, "../nic0").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn carrier_directions_withhold_missing_counters_and_reject_aliases() {
