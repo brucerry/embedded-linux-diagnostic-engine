@@ -319,6 +319,12 @@ throttling claim. A measured zero remains distinct from unavailable data.
 No statistics are reset and no governor settings are changed.
 [Linux CPUFreq statistics](https://docs.kernel.org/cpu-freq/cpufreq-stats.html)
 
+Validate a saved report with
+`python3 -B scripts/check_cpufreq_stats_evidence.py --report frequency-stats.json --policy policy0`.
+For exact byte selection, pass an independently recorded `--expected-sha256`.
+An accepted report is not proof of device identity, a counter delta, or
+a thermal-throttling diagnosis.
+
 ## Read the global THP policy
 
 ```sh
