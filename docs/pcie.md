@@ -353,3 +353,8 @@ setting, not a measurement of any link's power state, residency, energy,
 or health. The command does not alter policy or access PCI configuration space.
 See the [Linux ASPM implementation](https://github.com/torvalds/linux/blob/master/drivers/pci/pcie/aspm.c)
 for the kernel policy labels.
+
+To verify saved bytes offline, use `python3 scripts/check_pcie_aspm_policy.py
+--report REPORT.json --expected-sha256 SHA256`. Select the expected digest
+independently. A verified report does not authenticate the target, read a
+current value, or establish a link power state.
