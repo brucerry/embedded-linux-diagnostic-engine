@@ -833,6 +833,23 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
                                  capture_output=True, timeout=15)
         if invalid.returncode != 1 or invalid.stdout:
             raise ValueError("version must reject extra arguments without stdout")
+        if cap["contracts"].get("passive_boot_uptime") != {
+                "schema": 1, "scope": "procfs_uptime", "unit": "centiseconds"}:
+            raise ValueError("boot uptime capability differs from the capture")
+        boot = parse(invoke(binary, "boot", "uptime"))
+        elapsed = boot.pop("elapsed")
+        if boot != {"schema_version": 1, "kind": "boot_uptime",
+                    "scope": "procfs_uptime", "unit": "centiseconds"} or type(elapsed) is not dict:
+            raise ValueError("unexpected boot uptime schema")
+        status = elapsed.get("status")
+        if status == "observed":
+            value = elapsed.get("value")
+            if (set(elapsed) != {"status", "value"} or type(value) is not str
+                    or not value.isascii() or not value.isdecimal() or len(value) > 20
+                    or str(int(value)) != value or int(value) > 2**64 - 1):
+                raise ValueError("invalid uptime gauge")
+        elif status not in ("unavailable", "invalid", "inaccessible") or set(elapsed) != {"status"}:
+            raise ValueError("invalid withheld uptime gauge")
         if cap["contracts"].get("passive_memory_capacity") != {"schema": 1, "scope": "procfs_meminfo"}:
             raise ValueError("memory capacity contract differs from the capture")
         memory = invoke(binary, "memory", "capacity")

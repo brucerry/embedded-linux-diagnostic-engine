@@ -448,6 +448,57 @@ pub(crate) fn run_memory_capacity() -> Result<(), String> {
     Ok(())
 }
 
+fn uptime_centiseconds(raw: &str) -> Option<u64> {
+    fn decimal(raw: &str) -> Option<u64> {
+        let (whole, fraction) = raw.split_once('.')?;
+        if whole.is_empty()
+            || fraction.len() != 2
+            || !whole
+                .bytes()
+                .chain(fraction.bytes())
+                .all(|b| b.is_ascii_digit())
+        {
+            return None;
+        }
+        whole
+            .parse::<u64>()
+            .ok()?
+            .checked_mul(100)?
+            .checked_add(fraction.parse().ok()?)
+    }
+
+    let line = raw.strip_suffix('\n').unwrap_or(raw);
+    if line.bytes().any(|b| b == b'\n' || b == b'\r') {
+        return None;
+    }
+    let mut tokens = line.split_ascii_whitespace();
+    let elapsed = decimal(tokens.next()?)?;
+    // Check the expected aggregate idle column, but do not include or interpret it.
+    decimal(tokens.next()?)?;
+    tokens.next().is_none().then_some(elapsed)
+}
+
+fn boot_uptime_snapshot(sample: Result<String, io::Error>) -> String {
+    let elapsed = match sample {
+        Ok(value) => uptime_centiseconds(&value)
+            .map(|n| Observation::Available(n.to_string()))
+            .unwrap_or(Observation::Invalid),
+        Err(error) => Observation::error(error),
+    };
+    format!(
+        r#"{{"schema_version":1,"kind":"boot_uptime","scope":"procfs_uptime","unit":"centiseconds","elapsed":{}}}"#,
+        elapsed.json()
+    )
+}
+
+pub(crate) fn run_boot_uptime() -> Result<(), String> {
+    println!(
+        "{}",
+        boot_uptime_snapshot(bounded(Path::new("/proc/uptime")))
+    );
+    Ok(())
+}
+
 fn resources() -> String {
     let cpus = metric("/sys/devices/system/cpu/online", |v| {
         id_count(v).map(u64::from)
@@ -1217,6 +1268,36 @@ pub(crate) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn uptime_is_exact_to_centiseconds_and_fails_closed() {
+        assert_eq!(uptime_centiseconds("27.07 870.68\n"), Some(2707));
+        assert_eq!(uptime_centiseconds("0.00 0.00"), Some(0));
+        assert_eq!(
+            uptime_centiseconds("184467440737095516.15 0.00"),
+            Some(u64::MAX)
+        );
+        for invalid in [
+            "",
+            "0.0 0.00",
+            "0.000 0.00",
+            "-1.00 0.00",
+            "+1.00 0.00",
+            "01.02",
+            "1.02 idle",
+            "1.02 3.00 0.00",
+            "1.02\n2.00",
+            "184467440737095516.16 0.00",
+        ] {
+            assert_eq!(uptime_centiseconds(invalid), None, "{invalid:?}");
+        }
+        assert!(boot_uptime_snapshot(Err(io::ErrorKind::NotFound.into())).contains("unavailable"));
+        assert!(
+            boot_uptime_snapshot(Err(io::ErrorKind::PermissionDenied.into()))
+                .contains("inaccessible")
+        );
+        assert!(boot_uptime_snapshot(Ok("invalid".into())).contains("invalid"));
+    }
 
     #[test]
     fn powercap_reports_parent_and_child_without_combining_them() {

@@ -54,6 +54,7 @@ These commands do not generate test traffic or write to the selected device.
 | [CPU, memory, I/O pressure](docs/system.md#passive-linux-pressure-snapshot) | `eld-engine pressure` | Linux PSI where available |
 | [HugeTLB pool](docs/system.md#read-a-selected-hugetlb-pool) | `eld-engine memory hugepages --size-kib 2048` | Counts for one selected Linux huge-page size |
 | [Transparent Huge Pages policy](docs/system.md#read-the-global-thp-policy) | `eld-engine memory thp-policy` | Selected global Linux THP enable and defrag settings |
+| [Boot uptime](docs/system.md#read-kernel-uptime) | `eld-engine boot uptime` | Elapsed uptime from the current procfs view, without wall-clock or boot-identity claims |
 | [Memory and swap capacity](docs/system.md#read-memory-and-swap-capacity) | `eld-engine memory capacity` | RAM headroom, swap capacity and optional zswap gauges from one kernel read |
 | [VM reclaim and swap counters](docs/system.md#read-vm-reclaim-and-swap-counters) | `eld-engine memory vmstat` | System-wide swap, reclaim, major-fault, and OOM event counters where exposed |
 | [Expected PCIe device](docs/pcie.md#check-expected-pci-devices) | `eld-engine inventory --require-pcie 0000:01:00.0=14c3:7990` | Whether the expected vendor/device is at that PCI address |

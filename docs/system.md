@@ -497,6 +497,19 @@ details. Do not add the details to the totals or require an exact sum
 across separate live reads. Location detail is a single observation
 and cannot be combined with the time-window option.
 
+## Read kernel uptime
+
+```sh
+eld-engine boot uptime
+```
+
+This command reads the current procfs view of `/proc/uptime` once and emits its
+elapsed value as a decimal string in centiseconds. It does not export aggregate
+CPU idle time, a wall-clock boot timestamp, or a boot identifier. Containers can
+have a different view from the physical host; use the same target context for
+each capture. Missing, inaccessible and malformed readings are reported
+separately from an observed zero.
+
 ## Read memory and swap capacity
 
 ```sh
