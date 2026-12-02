@@ -279,3 +279,13 @@ counter is distinct from a missing attribute, and the kernel's
 `unsupported` or `error` label is distinct from a failed read. This does not
 toggle power settings, measure energy or latency, or infer the PCI hardware
 power state. [Linux runtime power sysfs ABI](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-devices-power)
+
+Validate saved bytes offline with the same selected function and the digest
+recorded independently when the observation was captured:
+
+```sh
+python3 scripts/check_pcie_runtime_pm.py --report runtime-pm.json \
+  --device 0000:01:00.0 --expected-sha256 "$REPORT_SHA256"
+```
+
+Matching bytes do not authenticate the device or prove a physical power state.
