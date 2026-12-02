@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 
+from check_memory_capacity_evidence import MAX_BYTES as MEMORY_CAPACITY_LIMIT
 from check_irq_affinity import LIMIT as IRQ_REPORT_LIMIT, MAX_IRQ
 from check_irq_counts import LIMIT as IRQ_COUNTS_LIMIT
 from check_network_queue_steering import LIMIT as QUEUE_STEERING_LIMIT, queue_selector
@@ -40,7 +41,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
-            steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None):
+            steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     steering_requested = steering_interface is not None or steering_queue is not None
@@ -275,6 +276,17 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=EDAC_WINDOW_LIMIT,
                         requested_wait_ms=edac_window_ms, workload_execution="none",
                         memory_health="not_assessed")
+        steps.append(step)
+    check(type(memory_capacity) is bool, "memory-capacity selection must be Boolean")
+    if memory_capacity:
+        row = contracts.get("passive_memory_capacity")
+        supported = (type(row) is dict and row.keys() == {"schema", "scope"}
+                     and type(row["schema"]) is int and row["schema"] == 1
+                     and row["scope"] == "procfs_meminfo")
+        step = {"id": "selected_memory_capacity", "status": "planned" if supported else "unsupported"}
+        if supported:
+            step.update(argv=["eld-engine", "memory", "capacity"], scope="standalone_readonly",
+                        max_stdout_bytes=MEMORY_CAPACITY_LIMIT, pressure="not_assessed")
         steps.append(step)
     if vmstat_window_ms is not None:
         row = contracts.get("passive_vmstat_window")
@@ -513,6 +525,7 @@ def main():
     cli.add_argument("--thermal-sample-ms", type=int)
     cli.add_argument("--pcie-health-device")
     cli.add_argument("--pcie-health-sample-ms", type=int)
+    cli.add_argument("--memory-capacity", action="store_true", help="preview one read-only RAM and swap snapshot")
     cli.add_argument("--vmstat-window-ms", type=int, help="preview a read-only VM counter window")
     cli.add_argument("--pressure-series-samples", type=int)
     cli.add_argument("--pressure-series-gap-ms", type=int)
@@ -565,7 +578,7 @@ def main():
                       irq_affinity_number=args.irq_affinity_number, pcie_irqs_device=args.pcie_irqs_device,
                       irq_counts_number=args.irq_counts_number, steering_interface=args.steering_interface,
                       steering_queue=args.steering_queue, pcie_iommu_device=args.pcie_iommu_device,
-                      cpufreq_stats_policy=args.cpufreq_stats_policy)
+                      cpufreq_stats_policy=args.cpufreq_stats_policy, memory_capacity=args.memory_capacity)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

@@ -520,6 +520,9 @@ python3 scripts/check_memory_capacity_evidence.py --report capacity.json \
 
 The check validates the saved schema and digest. It does not sample the board,
 authenticate its origin, or interpret memory pressure.
+Use `--memory-capacity` in the board bring-up planner to include this command
+in a preview based on previously collected Engine capabilities. The planner
+does not execute the command.
 
 ## Read VM reclaim and swap counters
 

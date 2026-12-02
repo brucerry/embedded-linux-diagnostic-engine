@@ -17,6 +17,29 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_memory_capacity_preview_is_opt_in_and_requires_exact_contract(self):
+        def selected(requested=False):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", memory_capacity=requested)
+            self.assertEqual(result["execution"], "none")
+            return [step for step in result["steps"] if step["id"] == "selected_memory_capacity"]
+
+        self.assertEqual(selected(), [])
+        fallback = [{"id": "selected_memory_capacity", "status": "unsupported"}]
+        self.assertEqual(selected(True), fallback)
+        key = "passive_memory_capacity"
+        self.cap["contracts"][key] = {"schema": 1, "scope": "procfs_meminfo"}
+        self.assertEqual(selected(True), [{
+            "id": "selected_memory_capacity", "status": "planned",
+            "argv": ["eld-engine", "memory", "capacity"], "max_stdout_bytes": 8192,
+            "scope": "standalone_readonly", "pressure": "not_assessed",
+        }])
+        self.cap["contracts"][key]["schema"] = True
+        self.assertEqual(selected(True), fallback)
+        self.cap["contracts"][key] = {"schema": 1, "scope": "other"}
+        self.assertEqual(selected(True), fallback)
+        with self.assertRaises(ValueError):
+            selected("true")
+
     def test_cpufreq_stats_asks_for_exact_contract_without_executing(self):
         def selected(policy=None, ordinary=None):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
