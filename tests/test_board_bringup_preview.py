@@ -21,6 +21,30 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_cpu_availability_preview_requires_exact_opt_in_contract(self):
+        key, step_id = "passive_cpu_availability", "selected_cpu_availability"
+        def selected(flag=False):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", cpu_availability=flag)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("availability", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == step_id]
+
+        fallback = [{"id": step_id, "status": "unsupported"}]
+        self.assertEqual(selected(True), fallback)
+        row = {"schema": 1, "scope": "kernel_cpu_masks_only", "sample_relation": "separate_reads"}
+        for change in ({"schema": True}, {"scope": "process_affinity"}, {"sample_relation": "atomic"}, {"extra": 1}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected(True), fallback)
+        self.cap["contracts"][key] = row
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected(True), [{
+            "id": step_id, "status": "planned", "argv": ["eld-engine", "cpu", "availability"],
+            "scope": "standalone_readonly", "max_stdout_bytes": 524288,
+            "process_affinity": "not_assessed", "state_change": "none",
+        }])
+        with self.assertRaisesRegex(ValueError, "CPU availability"):
+            selected(1)
+
     def test_edac_scrub_preview_is_explicit_and_never_claims_coverage(self):
         key = "passive_edac_scrub_rate"
         step_id = "selected_edac_scrub_rate"

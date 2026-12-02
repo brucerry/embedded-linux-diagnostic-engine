@@ -301,6 +301,10 @@ To check a previously saved JSON report offline, use
 with a digest selected independently of the file. Counts come from each
 observed list; no comparison between masks or affinity claim is inferred.
 
+With a capability capture and independently selected digest, the
+`scripts/plan_board_bringup.py --cpu-availability` option previews the
+standalone command. It does not run it or include it in the default batch.
+
 ## Read one CPU frequency policy
 
 ```sh
