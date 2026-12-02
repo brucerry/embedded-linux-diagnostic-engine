@@ -86,6 +86,12 @@ or firmware provenance. Missing fields remain unavailable, and unrecognized
 codes are invalid rather than guessed. It does not open a socket or modify the
 interface.
 
+To verify saved JSON off-device, use
+`python3 scripts/check_network_interface_assignment.py --report assignment.json --interface eth0 --expected-sha256 DIGEST`.
+Supply the expected SHA-256 and interface independently. The checker validates
+the exact report format and known labels; it rejects unexpected fields, including
+a hardware address, and does not authenticate the device or resample it.
+
 ## Driver binding for one interface
 
 `eld-engine network driver --interface eth0` reads only the selected
