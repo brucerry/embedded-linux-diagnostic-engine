@@ -1,7 +1,9 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -53,3 +55,48 @@ class NetworkInterfaceAssignmentEvidenceTest(unittest.TestCase):
                 self.invoke(self.packet(), iface, digest)
         with self.assertRaises(ValueError):
             self.invoke(b'{"status":"observed","status":"unavailable"}')
+
+
+    def test_cli_preserves_unavailable_and_rejects_address_without_echo(self):
+        checker = Path(__file__).resolve().parents[1] / "scripts/check_network_interface_assignment.py"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "report.json"
+
+            def invoke(doc, expected_sha=None):
+                raw = json.dumps(doc, sort_keys=True).encode()
+                path.write_bytes(raw)
+                return subprocess.run(
+                    [sys.executable, "-B", str(checker), "--report", str(path),
+                     "--interface", "eth0", "--expected-sha256",
+                     expected_sha or hashlib.sha256(raw).hexdigest()],
+                    capture_output=True, check=False, timeout=5,
+                )
+
+            packet = self.packet()
+            packet["address_assignment"] = {"status": "unavailable"}
+            result = invoke(packet)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            receipt = json.loads(result.stdout)
+            self.assertEqual(receipt["address_assignment"], {"status": "unavailable"})
+            self.assertFalse(receipt["address_captured"])
+            self.assertFalse(receipt["device_sampled"])
+
+            changed = {key: packet[key] for key in ("schema_version", "interface", "kind")}
+            changed["status"] = "changed"
+            result = invoke(changed)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            receipt = json.loads(result.stdout)
+            self.assertEqual(receipt["status"], "changed")
+            self.assertNotIn("address_assignment", receipt)
+            self.assertNotIn("name_assignment", receipt)
+
+            fake_address = "02:00:00:00:00:01"
+            packet["address"] = fake_address
+            result = invoke(packet)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, b"")
+            self.assertNotIn(fake_address.encode(), result.stderr)
+            del packet["address"]
+            result = invoke(packet, "0" * 64)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, b"")
