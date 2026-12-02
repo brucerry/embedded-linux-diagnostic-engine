@@ -435,7 +435,8 @@ stress    Up to 5 rounds of concurrent CPU, RAM, and TCP loopback (default 3)
 
 cpu/ram --duration-ms  1–{MAX_DURATION_MS} (default {DEFAULT_DURATION_MS})
 ram --buffer-kib       4–32768 per buffer (default 4096)
--h, --help  Show this help",
+-h, --help  Show this help
+--version   Show the compiled package version",
         max_duration_secs = stress::MAX_DURATION_SECS,
         default_phase_ms = stress::DEFAULT_DURATION_MS,
         max_phase_ms = stress::MAX_DURATION_MS,
@@ -603,6 +604,10 @@ pub(crate) fn run() -> Result<(), String> {
         .collect::<Result<_, _>>()?;
     if args.is_empty() || help_requested(&args) {
         help();
+        return Ok(());
+    }
+    if matches!(args.as_slice(), [flag] if flag == "--version") {
+        println!("eld-engine {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     let (command, args) = args.split_first().expect("command is present");

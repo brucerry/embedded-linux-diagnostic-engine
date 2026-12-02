@@ -39,6 +39,12 @@ package version (not necessarily a release tag), target OS and architecture,
 and machine-readable contracts available in this binary. Hardware,
 permissions and real board support are not checked by this command. A
 missing contract means a consumer must not assume that feature is available.
+Use `eld-engine --version` for the locally compiled package version on builds
+that support it. Older builds report `package_version` in their capabilities
+JSON instead. For a private preflight, the manifest may add a preflight
+suffix that is not part of the compiled version. Neither string authenticates
+an executable; verify its selected digest separately.
+
 For machine consumption, always call bare `eld-engine capabilities`.
 For human-readable usage, builds with subcommand help accept
 `eld-engine capabilities --help`. If an older build rejects that flag,

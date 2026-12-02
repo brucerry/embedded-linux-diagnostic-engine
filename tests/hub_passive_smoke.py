@@ -825,6 +825,13 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
           rdma_device=None, rdma_port=None):
     with tempfile.TemporaryDirectory(prefix="eld-hub-passive-") as directory:
         cap = parse(invoke(binary, "capabilities"))
+        version = invoke(binary, "--version")
+        if version != f"eld-engine {cap['package_version']}\n".encode():
+            raise ValueError("human version output disagrees with compiled capabilities")
+        invalid = subprocess.run([str(binary), "--version", "--help"],
+                                 capture_output=True, timeout=15)
+        if invalid.returncode != 1 or invalid.stdout:
+            raise ValueError("version must reject extra arguments without stdout")
         smoke_baseline_capture(binary, directory)
         smoke_vmstat_capture(binary, directory, cap)
         smoke_vmstat_window(binary, directory, cap)
