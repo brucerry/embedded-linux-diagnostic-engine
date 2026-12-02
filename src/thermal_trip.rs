@@ -12,13 +12,19 @@ fn observed<T>(value: Result<T, &'static str>, format_value: impl FnOnce(T) -> S
     }
 }
 
-fn millidegrees(path: &Path) -> String {
+const KERNEL_TEMP_INVALID: i32 = -274_000;
+
+fn millidegrees(path: &Path, threshold: bool) -> String {
     observed(
         bounded_text(path).and_then(|raw| {
             if !name_digits(raw.strip_prefix('-').unwrap_or(&raw)) {
                 return Err("invalid");
             }
-            raw.parse::<i32>().map_err(|_| "invalid")
+            let value = raw.parse::<i32>().map_err(|_| "invalid")?;
+            if threshold && value == KERNEL_TEMP_INVALID {
+                return Err("invalid");
+            }
+            Ok(value)
         }),
         |value| json_string(&value.to_string()),
     )
@@ -63,8 +69,8 @@ fn report(class: &Path, devices: &Path, zone: &str, trip: u64) -> Result<String,
         }),
         |s| json_string(&s),
     );
-    let threshold = millidegrees(&get("temp"));
-    let hysteresis = millidegrees(&get("hyst"));
+    let threshold = millidegrees(&get("temp"), true);
+    let hysteresis = millidegrees(&get("hyst"), false);
     if identify().ok().as_ref() != Some(&initial) {
         return Ok(base("changed"));
     }
@@ -119,6 +125,9 @@ mod tests {
         )
         .unwrap();
         assert!(get().contains(r#""hysteresis_millicelsius":{"status":"invalid"}"#));
+        fs::write(zone.join("trip_point_2_temp"), "-274000\n").unwrap();
+        assert!(get().contains(r#""temperature_millicelsius":{"status":"invalid"}"#));
+        assert!(!get().contains("-274000"));
         fs::write(zone.join("trip_point_2_temp"), "2147483648\n").unwrap();
         assert!(get().contains(r#""temperature_millicelsius":{"status":"invalid"}"#));
         assert!(report(&class, &devices, "thermal_zone00", 0).is_err());

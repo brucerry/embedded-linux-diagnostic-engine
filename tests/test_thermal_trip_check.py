@@ -43,6 +43,7 @@ class ThermalTripCheck(unittest.TestCase):
         for patch in ({"trip": False}, {"sample_relation": "atomic"}, {"status": "changed"},
                       {"type": {"status": "observed", "value": "a\nb"}},
                       {"temperature_millicelsius": {"status": "observed", "value": "2147483648"}},
+                      {"temperature_millicelsius": {"status": "observed", "value": "-274000"}},
                       {"hysteresis_millicelsius": {"status": "observed", "value": "-0"}},
                       {"hysteresis_millicelsius": {"status": "unavailable", "value": "0"}},
                       {"hysteresis_millicelsius": {}}, {"policy_validated": True}):

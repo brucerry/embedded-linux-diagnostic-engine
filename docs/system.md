@@ -245,7 +245,9 @@ Reads one selected thermal zone's kernel trip type, temperature threshold
 and hysteresis in millidegrees Celsius when exposed by the
 [Linux thermal sysfs interface](https://docs.kernel.org/driver-api/thermal/sysfs-api.html).
 The fields are read separately; a registered zone does not imply that the
-requested trip exists. This does not write thermal policy, measure current
+requested trip exists. The kernel's `THERMAL_TEMP_INVALID` placeholder
+(`-274000`) is marked invalid, not shown as a configured temperature.
+This does not write thermal policy, measure current
 temperature, validate a safety threshold or trigger a trip.
 
 Verify a saved report without sampling a host using

@@ -46,6 +46,8 @@ def verify(raw, zone, trip, expected_sha256):
                 else:
                     check(re.fullmatch(r"0|-?[1-9][0-9]{0,9}", v) and -2147483648 <= int(v) <= 2147483647,
                           "invalid signed millidegrees")
+                    check(name != "temperature_millicelsius" or v != "-274000",
+                          "kernel invalid temperature is not an observed threshold")
             else:
                 check(field.keys() == {"status"} and field["status"] in WITHHELD, "invalid withheld trip attribute")
             result[name] = field
