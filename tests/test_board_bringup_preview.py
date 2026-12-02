@@ -21,6 +21,34 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_edac_scrub_preview_is_explicit_and_never_claims_coverage(self):
+        key = "passive_edac_scrub_rate"
+        step_id = "selected_edac_scrub_rate"
+        def selected(controller=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           edac_scrub_rate_controller=controller)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("edac-scrub-rate", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == step_id]
+
+        self.assertEqual(selected(), [])
+        for controller in ("", "../mc0", "--help", "mc00", True):
+            with self.subTest(controller=controller), self.assertRaisesRegex(ValueError, "EDAC scrub-rate"):
+                selected(controller)
+        row = {"schema": 1, "scope": "legacy_controller_attribute_only"}
+        fallback = [{"id": step_id, "status": "unsupported"}]
+        self.assertEqual(selected("mc0"), fallback)
+        for change in ({"schema": True}, {"schema": 2}, {"scope": "scrub_start"}, {"extra": "x"}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected("mc0"), fallback)
+        self.cap["contracts"][key] = row
+        self.assertEqual(selected("mc0"), [{
+            "id": step_id, "status": "planned",
+            "argv": ["eld-engine", "ram", "edac-scrub-rate", "--controller", "mc0"],
+            "scope": "standalone_readonly", "max_stdout_bytes": 2048,
+            "coverage": "not_assessed", "state_change": "none",
+        }])
+
     def test_board_firmware_preview_does_not_claim_board_support(self):
         def selected(explicit=False):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

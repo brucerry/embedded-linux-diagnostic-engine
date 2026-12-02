@@ -704,3 +704,9 @@ scrubbing, assess memory coverage, or read separate CXL scrub controls.
 For offline readback, use `python3 scripts/check_edac_scrub_rate.py --report
 scrub.json --controller mc0 --expected-sha256 SHA256` with the selected controller
 and digest obtained independently of the report. It does not resample hardware.
+
+For a non-executing bring-up preview, use
+`scripts/plan_board_bringup.py --edac-scrub-rate-controller mc0` with the
+usual capability capture and independent digest. The preview requires the exact
+v1 legacy attribute contract and stays outside the default passive batch. It
+does not check controller availability, start scrubbing, or validate coverage.

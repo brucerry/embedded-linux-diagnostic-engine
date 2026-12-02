@@ -42,7 +42,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
             steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None, pcie_runtime_pm_device=None,
-            pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None, pcie_aspm_policy=False, pci_power_state_device=None, pci_d3cold_policy_device=None):
+            pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None, pcie_aspm_policy=False, pci_power_state_device=None, pci_d3cold_policy_device=None, edac_scrub_rate_controller=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if pcie_sriov_device is not None:
@@ -86,6 +86,9 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
               "invalid requested VM counter window")
     if expected_pcie is not None:
         pcie_expectations(expected_pcie)
+    if edac_scrub_rate_controller is not None:
+        check(type(edac_scrub_rate_controller) is str and EDAC_CONTROLLER.fullmatch(edac_scrub_rate_controller),
+              "invalid selected EDAC scrub-rate controller")
     edac_window = edac_window_controller is not None or edac_window_ms is not None
     if edac_window:
         check(type(edac_window_controller) is str and EDAC_CONTROLLER.fullmatch(edac_window_controller)
@@ -601,6 +604,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=2048,
                         power_state="not_assessed", power_draw="not_assessed", state_change="none")
         steps.append(step)
+    if edac_scrub_rate_controller is not None:
+        row = contracts.get("passive_edac_scrub_rate")
+        supported = (type(row) is dict and type(row.get("schema")) is int
+                     and row == {"schema": 1, "scope": "legacy_controller_attribute_only"})
+        step = {"id": "selected_edac_scrub_rate", "status": "planned" if supported else "unsupported"}
+        if supported:
+            step.update(argv=["eld-engine", "ram", "edac-scrub-rate", "--controller", edac_scrub_rate_controller],
+                        scope="standalone_readonly", max_stdout_bytes=2048,
+                        coverage="not_assessed", state_change="none")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -619,6 +632,7 @@ def main():
     cli.add_argument("--irq-counts-number", type=int, help="preview cumulative counts for one explicit Linux IRQ")
     cli.add_argument("--irq-affinity-number", type=int, help="preview read-only affinity for one explicitly selected IRQ")
     cli.add_argument("--edac-controller")
+    cli.add_argument("--edac-scrub-rate-controller", help="preview the legacy rate attribute for one EDAC controller")
     cli.add_argument("--edac-window-controller", help="preview one selected EDAC controller window")
     cli.add_argument("--edac-window-ms", type=int, help="required with --edac-window-controller")
     cli.add_argument("--steering-interface", help="explicit Linux interface for a queue mask preview")
@@ -701,7 +715,8 @@ def main():
                       pcie_reset_methods_device=args.pcie_reset_methods_device,
                       pcie_aspm_policy=args.pcie_aspm_policy,
                       pci_power_state_device=args.pci_power_state_device,
-                      pci_d3cold_policy_device=args.pci_d3cold_policy_device)
+                      pci_d3cold_policy_device=args.pci_d3cold_policy_device,
+                      edac_scrub_rate_controller=args.edac_scrub_rate_controller)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
