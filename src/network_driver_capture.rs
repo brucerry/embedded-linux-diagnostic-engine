@@ -34,6 +34,16 @@ fn field(raw: &[u8], pci_only: bool) -> String {
     }
 }
 
+pub(crate) fn metadata_fields(bytes: &[u8; BYTES]) -> String {
+    format!(
+        r#""driver":{},"driver_version":{},"firmware_label":{},"pci_bdf":{}"#,
+        field(&bytes[4..36], false),
+        field(&bytes[36..68], false),
+        field(&bytes[68..100], false),
+        field(&bytes[100..132], true)
+    )
+}
+
 fn decode(source: impl Read) -> Result<String, String> {
     let mut bytes = Vec::with_capacity(BYTES + 1);
     source
@@ -46,12 +56,14 @@ fn decode(source: impl Read) -> Result<String, String> {
     Ok(format!(
         concat!(
             r#"{{"schema_version":1,"kind":"offline_network_driver_info","status":"decoded","#,
-            r#""driver":{},"driver_version":{},"firmware_label":{},"pci_bdf":{},"device_sampled":false}}"#
+            r#"{},"device_sampled":false}}"#
         ),
-        field(&bytes[4..36], false),
-        field(&bytes[36..68], false),
-        field(&bytes[68..100], false),
-        field(&bytes[100..132], true)
+        metadata_fields(
+            bytes
+                .as_slice()
+                .try_into()
+                .map_err(|_| "unexpected driver record length")?
+        )
     ))
 }
 

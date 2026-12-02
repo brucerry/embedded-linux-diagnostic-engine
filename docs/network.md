@@ -143,6 +143,17 @@ devices, missing devices and inconsistent aliases are distinct states.
 No traffic is sent and no network addresses are collected. A successful
 mapping does not imply speed, width, or hardware health.
 
+## Read one NIC driver and firmware label
+
+`eld-engine network driver-info --interface eth0` reads driver, version,
+optional firmware label and a canonical PCI address from Linux
+[ETHTOOL_GDRVINFO](https://github.com/torvalds/linux/blob/master/include/uapi/linux/ethtool.h).
+The live query currently supports little-endian Linux x86-64 and AArch64
+using glibc or musl. Other builds report unsupported. The network interface
+index is checked on both sides of the query; it is not proof of continuous
+hardware identity. No packets are sent and no configuration is changed.
+The firmware label is driver-reported metadata, not a firmware integrity check.
+
 ## Offline driver and firmware labels
 
 `eld-engine network driver-info-decode < captured-driver-info.bin` accepts one

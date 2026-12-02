@@ -37,6 +37,7 @@ These commands do not generate test traffic or write to the selected device.
 | [GPU or accelerator](docs/gpu.md) | `eld-engine accelerator inventory`<br>`eld-engine accelerator interfaces`<br>`eld-engine pcie health --device 0000:65:00.0 --sample-ms 1000` | Enumerated device, driver, registered interfaces, PCIe link, and available error counters; not a compute test |
 | [AMD GPU sensors](docs/gpu.md#amd-gpu-sensors) | `eld-engine accelerator amdgpu-hwmon --device 0000:65:00.0` | Temperature and supported power channels on the selected AMDGPU-bound device |
 | [Jetson power rails](docs/power.md#selected-ina3221-power-rail-readings) | `eld-engine power ina3221 --node 1-0040` | Voltage and current on the selected rail monitor, not necessarily GPU-only |
+| [NIC driver and firmware](docs/network.md#read-one-nic-driver-and-firmware-label) | `eld-engine network driver-info --interface eth0` | Read-only driver and firmware labels; no traffic or firmware verification |
 | [Linux powercap](docs/power.md#read-saved-linux-powercap-inventory) | `eld-engine inventory` | Kernel-reported zone counters and optional power readings; not a health verdict |
 | [Board, CPU, memory, thermal](docs/system.md#read-host-resource-inventory) | `eld-engine inventory` | Board and kernel metadata, resources, and available thermal and error counters |
 | [Thermal sampling window](docs/system.md#inspect-one-saved-thermal-zone) | `eld-engine inventory --thermal-sample-ms 240` | Two passive temperature observations and comparable changes; no cooling load test |

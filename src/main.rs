@@ -39,6 +39,7 @@ mod linux_socket;
 mod mmc_health;
 mod network;
 mod network_driver_capture;
+mod network_driver_live;
 mod network_health;
 mod network_peer;
 mod numa;

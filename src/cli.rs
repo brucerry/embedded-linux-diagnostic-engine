@@ -385,6 +385,7 @@ fn help() {
   eld-engine network queue-steering --interface IFACE --queue rx-N|tx-N
   eld-engine network driver --interface IFACE
   eld-engine network pci-device --interface NAME
+  eld-engine network driver-info --interface eth0
   eld-engine network driver-info-decode < captured-driver-info.bin
   eld-engine network [--size-mib MIB] [--timeout-ms MS]
   eld-engine network peer-server|peer-client --bind IP --peer IP --port N
@@ -1142,6 +1143,10 @@ pub(crate) fn run() -> Result<(), String> {
                 let options =
                     Options::parse("network pci-device", args, &[("--interface", Kind::Text)])?;
                 return crate::network_health::run_pci_device(options.text("--interface")?);
+            }
+            Some((role, args)) if role == "driver-info" => {
+                let opts = Options::parse("network driver-info", args, &[("--interface", Kind::Text)])?;
+                return crate::network_driver_live::run(opts.text("--interface")?);
             }
             Some((role, args)) if role == "driver-info-decode" => {
                 Options::parse("network driver-info-decode", args, &[])?;
