@@ -21,6 +21,35 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_cpu_cache_preview_is_explicit_read_only_and_contract_bound(self):
+        key, step_id = "passive_cpu_cache", "selected_cpu_cache"
+
+        def selected(cpu=None, index=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             cpu_cache_cpu=cpu, cpu_cache_index=index)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("cache", result["passive_plan"]["argv"])
+            return [step for step in result["steps"] if step["id"] == step_id]
+
+        for cpu, index in ((None, 0), (0, None), (-1, 0), (10000000, 0), (False, 0),
+                           ("0", 0), (0, -1), (0, 4096), (0, False), (0, "0")):
+            with self.subTest(cpu=cpu, index=index), self.assertRaisesRegex(ValueError, "CPU and cache index"):
+                selected(cpu, index)
+        fallback = [{"id": step_id, "status": "unsupported"}]
+        self.assertEqual(selected(0, 0), fallback)
+        row = {"schema": 1, "scope": "kernel_cache_labels_only", "sample_relation": "separate_reads"}
+        for change in ({"schema": True}, {"scope": "physical_cache"}, {"sample_relation": "atomic"}, {"extra": 1}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected(0, 0), fallback)
+        self.cap["contracts"][key] = row
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected(0, 0), [{
+            "id": step_id, "status": "planned",
+            "argv": ["eld-engine", "cpu", "cache", "--cpu", "0", "--index", "0"],
+            "scope": "standalone_readonly", "max_stdout_bytes": 131072,
+            "performance": "not_assessed", "state_change": "none",
+        }])
+
     def test_cpu_topology_preview_requires_explicit_selection_and_exact_contract(self):
         key, step_id = "passive_cpu_topology", "selected_cpu_topology"
         def selected(cpu=None):

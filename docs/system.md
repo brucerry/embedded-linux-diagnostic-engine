@@ -342,6 +342,11 @@ Saved reports can be checked offline with
 `python3 scripts/check_cpu_cache.py --report cache.json --cpu 0 --index 0 --expected-sha256 SHA256`.
 Select the CPU, index and digest independently of the report.
 
+With a capability capture and independently selected digest, add
+`--cpu-cache-cpu 0 --cpu-cache-index 0` to
+`scripts/plan_board_bringup.py` to preview this standalone command. The
+preview does not run the command, assess performance or change the default batch.
+
 ## Read one CPU frequency policy
 
 ```sh
