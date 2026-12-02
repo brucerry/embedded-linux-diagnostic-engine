@@ -510,6 +510,10 @@ have a different view from the physical host; use the same target context for
 each capture. Missing, inaccessible and malformed readings are reported
 separately from an observed zero.
 
+To verify a saved capture against a separately recorded digest, use
+`python3 scripts/check_boot_uptime.py --report uptime.json --expected-sha256 "$EXPECTED_SHA256"`.
+A match validates the bytes and fields, not the board or any reboot history.
+
 ## Read memory and swap capacity
 
 ```sh

@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from check_hub_evidence import (  # noqa: E402
     parse, read_bounded, verify, verify_numa_inventory, verify_pressure_snapshot,
 )
+from check_boot_uptime import verify as verify_boot_uptime  # noqa: E402
 from check_cpufreq_policy_evidence import verify as verify_cpufreq  # noqa: E402
 from check_memory_capacity_evidence import verify as verify_memory_capacity  # noqa: E402
 from plan_board_bringup import preview as bringup_preview  # noqa: E402
@@ -836,20 +837,10 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
         if cap["contracts"].get("passive_boot_uptime") != {
                 "schema": 1, "scope": "procfs_uptime", "unit": "centiseconds"}:
             raise ValueError("boot uptime capability differs from the capture")
-        boot = parse(invoke(binary, "boot", "uptime"))
-        elapsed = boot.pop("elapsed")
-        if boot != {"schema_version": 1, "kind": "boot_uptime",
-                    "scope": "procfs_uptime", "unit": "centiseconds"} or type(elapsed) is not dict:
-            raise ValueError("unexpected boot uptime schema")
-        status = elapsed.get("status")
-        if status == "observed":
-            value = elapsed.get("value")
-            if (set(elapsed) != {"status", "value"} or type(value) is not str
-                    or not value.isascii() or not value.isdecimal() or len(value) > 20
-                    or str(int(value)) != value or int(value) > 2**64 - 1):
-                raise ValueError("invalid uptime gauge")
-        elif status not in ("unavailable", "invalid", "inaccessible") or set(elapsed) != {"status"}:
-            raise ValueError("invalid withheld uptime gauge")
+        boot = invoke(binary, "boot", "uptime")
+        boot_check = verify_boot_uptime(boot, hashlib.sha256(boot).hexdigest())
+        if boot_check["digest_selection"] != "matched" or boot_check["device_sampled"]:
+            raise ValueError("unexpected offline boot uptime verification")
         if cap["contracts"].get("passive_memory_capacity") != {"schema": 1, "scope": "procfs_meminfo"}:
             raise ValueError("memory capacity contract differs from the capture")
         memory = invoke(binary, "memory", "capacity")
