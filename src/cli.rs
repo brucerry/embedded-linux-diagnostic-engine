@@ -403,6 +403,7 @@ fn help() {
   eld-engine pcie reset-methods --device BDF
   eld-engine pcie aspm-policy
   eld-engine pcie power-state --device BDF
+  eld-engine pcie d3cold-policy --device BDF
   eld-engine pcie runtime-pm --device BDF
   eld-engine pcie runtime-pm-window --device BDF --sample-ms 250
   eld-engine pcie health --device BDF [--sample-ms MS | --save-snapshot]
@@ -556,6 +557,7 @@ fn capabilities() -> String {
             r#""passive_pcie_sriov":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
             r#""passive_pcie_aspm_policy":{{"schema":1,"scope":"global_sysfs_setting_only"}}, "#,
             r#""passive_pcie_reset_methods":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
+            r#""passive_pci_d3cold_policy":{{"schema":1,"scope":"kernel_policy_bit_only"}},"#,
             r#""passive_pci_power_state":{{"schema":1,"scope":"kernel_reported_d_state_only"}},"#,
             r#""passive_pcie_runtime_pm":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
             r#""passive_pcie_runtime_pm_window":{{"schema":1,"scope":"explicit_pci_function_only","max_wait_ms":2000}},"#,
@@ -1274,7 +1276,7 @@ pub(crate) fn run() -> Result<(), String> {
 
 fn run_pcie(args: &[String]) -> Result<(), String> {
     let (command, args) = args.split_first().ok_or(
-        "expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie reset-methods', 'pcie aspm-policy', 'pcie power-state', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'",
+        "expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie reset-methods', 'pcie aspm-policy', 'pcie power-state', 'pcie d3cold-policy', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'",
     )?;
     if help_requested(args) {
         help();
@@ -1302,6 +1304,10 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
         "reset-methods" => {
             let options = Options::parse("pcie reset-methods", args, PCIE_LINK_OPTIONS)?;
             crate::pcie_reset_methods::run(options.text("--device")?)
+        }
+        "d3cold-policy" => {
+            let options = Options::parse("pcie d3cold-policy", args, PCIE_LINK_OPTIONS)?;
+            crate::pcie_runtime_pm::run_d3cold_policy(options.text("--device")?)
         }
         "power-state" => {
             let options = Options::parse("pcie power-state", args, PCIE_LINK_OPTIONS)?;
@@ -1349,7 +1355,7 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
             pcie::throughput(options.text("--device")?, options.flag("--fixture"))
         }
         _ => {
-            Err("expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie reset-methods', 'pcie aspm-policy', 'pcie power-state', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'".into())
+            Err("expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie reset-methods', 'pcie aspm-policy', 'pcie power-state', 'pcie d3cold-policy', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'".into())
         }
     }
 }

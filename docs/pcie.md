@@ -387,3 +387,12 @@ identity or current state.
 For an explicit BDF, `plan_board_bringup.py --pci-power-state-device BDF`
 can preview this fixed command when the Engine advertises the matching
 contract. The preview neither executes the command nor checks for hardware.
+
+## Read the PCI D3cold policy bit
+
+```sh
+eld-engine pcie d3cold-policy --device 0000:01:00.0
+```
+
+This reads the selected function’s [Linux `d3cold_allowed` attribute](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-bus-pci).
+An observed `allowed: true` means the kernel policy permits D3cold if other requirements are met. It does not show that the function is currently in D3cold or can complete a suspend/resume cycle. A false reading is distinct from unavailable, invalid, or changed registration. The command never writes the policy or measures power.

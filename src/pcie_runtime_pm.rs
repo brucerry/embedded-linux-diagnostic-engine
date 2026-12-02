@@ -258,25 +258,46 @@ pub(crate) fn run(selected: &str) -> Result<(), String> {
     Ok(())
 }
 
+enum PciRootField {
+    PowerState,
+    D3coldPolicy,
+}
+
+impl PciRootField {
+    fn attribute(&self) -> &'static str {
+        match self {
+            Self::PowerState => "power_state",
+            Self::D3coldPolicy => "d3cold_allowed",
+        }
+    }
+}
+
+fn read_pinned_pci_field(
+    index: &Path,
+    devices: &Path,
+    id: &str,
+    field: PciRootField,
+) -> Result<String, &'static str> {
+    let registration = index.join(id);
+    let handle = Registration::open(&registration, devices, id)?;
+    let pinned = Path::new("/proc/self/fd").join(handle._pci.as_raw_fd().to_string());
+    let value = bounded_text(&pinned.join(field.attribute()));
+    if !handle.matches(&registration, devices, id) {
+        Err("changed")
+    } else {
+        value
+    }
+}
+
 fn power_state_report(index: &Path, devices: &Path, selected: &str) -> Result<String, String> {
     let id = bdf(selected)?;
-    let registration = index.join(&id);
-    let value = match Registration::open(&registration, devices, &id) {
-        Ok(handle) => {
-            let pinned = Path::new("/proc/self/fd").join(handle._pci.as_raw_fd().to_string());
-            let value =
-                bounded_text(&pinned.join("power_state")).and_then(|raw| match raw.as_str() {
-                    "D0" | "D1" | "D2" | "D3hot" | "D3cold" | "unknown" | "error" => Ok(raw),
-                    _ => Err("invalid"),
-                });
-            if !handle.matches(&registration, devices, &id) {
-                Err("changed")
-            } else {
-                value
+    let value =
+        read_pinned_pci_field(index, devices, &id, PciRootField::PowerState).and_then(|raw| {
+            match raw.as_str() {
+                "D0" | "D1" | "D2" | "D3hot" | "D3cold" | "unknown" | "error" => Ok(raw),
+                _ => Err("invalid"),
             }
-        }
-        Err(status) => Err(status),
-    };
+        });
     let state = match value {
         Ok(value) => format!(r#"{{"status":"observed","value":{}}}"#, json_string(&value)),
         Err(status) => format!(r#"{{"status":"{status}"}}"#),
@@ -299,10 +320,71 @@ pub(crate) fn run_power_state(selected: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn d3cold_report(index: &Path, devices: &Path, selected: &str) -> Result<String, String> {
+    let id = bdf(selected)?;
+    let value =
+        read_pinned_pci_field(index, devices, &id, PciRootField::D3coldPolicy).and_then(|raw| {
+            match raw.as_str() {
+                "0" => Ok(false),
+                "1" => Ok(true),
+                _ => Err("invalid"),
+            }
+        });
+    let policy = match value {
+        Ok(allowed) => format!(r#"{{"status":"observed","allowed":{allowed}}}"#),
+        Err(status) => format!(r#"{{"status":"{status}"}}"#),
+    };
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"pci_d3cold_policy","device":{},"scope":"kernel_policy_bit_only","policy":{policy},"power_state":"not_assessed","power_draw":"not_assessed","state_change":"none"}}"#,
+        json_string(&id)
+    ))
+}
+
+pub(crate) fn run_d3cold_policy(selected: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        d3cold_report(
+            Path::new("/sys/bus/pci/devices"),
+            Path::new("/sys/devices"),
+            selected,
+        )?
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn d3cold_policy_preserves_false_and_never_claims_a_power_state() {
+        let root = std::env::temp_dir().join(format!("eld-pci-d3cold-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let id = "0000:01:00.0";
+        let pci = devices.join(id);
+        let field = pci.join("d3cold_allowed");
+        fs::create_dir_all(pci.join("power")).unwrap();
+        fs::create_dir(&index).unwrap();
+        symlink(&pci, index.join(id)).unwrap();
+        let snapshot = || d3cold_report(&index, &devices, id).unwrap();
+        assert!(snapshot().contains(r#""policy":{"status":"unavailable"}"#));
+        for (raw, allowed) in [("0", false), ("1", true)] {
+            fs::write(&field, format!("{raw}\n")).unwrap();
+            let row = snapshot();
+            assert!(row.contains(&format!(
+                r#""policy":{{"status":"observed","allowed":{allowed}}}"#
+            )));
+            assert!(row.contains(r#""power_state":"not_assessed""#));
+        }
+        for raw in ["2", "true", "00"] {
+            fs::write(&field, raw).unwrap();
+            assert!(snapshot().contains(r#""policy":{"status":"invalid"}"#));
+        }
+        assert!(d3cold_report(&index, &devices, "../device").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn power_state_distinguishes_kernel_labels_and_absent_data() {
