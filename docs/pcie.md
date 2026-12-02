@@ -320,3 +320,15 @@ python3 scripts/check_pcie_runtime_pm_window.py --report runtime-pm-window.json 
 It checks the reported delay and elapsed time when available. If the Engine
 withheld the window, those timings remain unknown. It validates the saved
 format and bytes, not physical power state or hardware identity.
+
+## Inspect the kernel's PCI reset-method labels (read-only)
+
+```sh
+eld-engine pcie reset-methods --device 0000:01:00.0
+```
+
+The report preserves the order Linux exposes in `reset_method`. A present but
+empty list is distinct from an unavailable attribute. The command does not
+access the reset control, change the order, reset a device, or establish that a
+reset would be safe or successful.
+[Linux PCI sysfs ABI](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-bus-pci)

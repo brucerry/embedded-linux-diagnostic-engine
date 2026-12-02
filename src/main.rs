@@ -46,6 +46,7 @@ mod pcie_health;
 mod pcie_iommu;
 mod pcie_irqs;
 mod pcie_locality;
+mod pcie_reset_methods;
 mod pcie_runtime_pm;
 mod pcie_sriov;
 mod peripheral;

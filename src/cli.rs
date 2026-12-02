@@ -400,6 +400,7 @@ fn help() {
   eld-engine pcie iommu --device BDF
   eld-engine pcie locality --device BDF
   eld-engine pcie sriov --device BDF
+  eld-engine pcie reset-methods --device BDF
   eld-engine pcie runtime-pm --device BDF
   eld-engine pcie runtime-pm-window --device BDF --sample-ms 250
   eld-engine pcie health --device BDF [--sample-ms MS | --save-snapshot]
@@ -551,6 +552,7 @@ fn capabilities() -> String {
             r#""passive_pcie_iommu":{{"schema":1,"scope":"one_kernel_group","max_members":1024}},"#,
             r#""passive_pcie_locality":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
             r#""passive_pcie_sriov":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
+            r#""passive_pcie_reset_methods":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
             r#""passive_pcie_runtime_pm":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
             r#""passive_pcie_runtime_pm_window":{{"schema":1,"scope":"explicit_pci_function_only","max_wait_ms":2000}},"#,
             r#""passive_accelerator_inventory":{{"schema":1,"scope":"pci_class_metadata_only"}},"#,
@@ -1268,7 +1270,7 @@ pub(crate) fn run() -> Result<(), String> {
 
 fn run_pcie(args: &[String]) -> Result<(), String> {
     let (command, args) = args.split_first().ok_or(
-        "expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'",
+        "expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie reset-methods', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'",
     )?;
     if help_requested(args) {
         help();
@@ -1287,6 +1289,10 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
         "irqs" => {
             let options = Options::parse("pcie irqs", args, PCIE_LINK_OPTIONS)?;
             crate::pcie_irqs::run(options.text("--device")?)
+        }
+        "reset-methods" => {
+            let options = Options::parse("pcie reset-methods", args, PCIE_LINK_OPTIONS)?;
+            crate::pcie_reset_methods::run(options.text("--device")?)
         }
         "runtime-pm" => {
             let options = Options::parse("pcie runtime-pm", args, PCIE_LINK_OPTIONS)?;
@@ -1330,7 +1336,7 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
             pcie::throughput(options.text("--device")?, options.flag("--fixture"))
         }
         _ => {
-            Err("expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'".into())
+            Err("expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie reset-methods', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'".into())
         }
     }
 }
