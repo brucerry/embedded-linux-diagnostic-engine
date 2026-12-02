@@ -332,3 +332,14 @@ empty list is distinct from an unavailable attribute. The command does not
 access the reset control, change the order, reset a device, or establish that a
 reset would be safe or successful.
 [Linux PCI sysfs ABI](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-bus-pci)
+
+To validate a saved report, use the same explicit BDF and the independent
+SHA-256 recorded at capture:
+
+```sh
+python3 scripts/check_pcie_reset_methods.py --report reset-methods.json \
+  --device 0000:01:00.0 --expected-sha256 "$REPORT_SHA256"
+```
+
+The checker preserves kernel label order, distinguishes an empty list from
+unavailable data, and does not authorize a recovery operation.
