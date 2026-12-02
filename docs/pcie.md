@@ -293,3 +293,18 @@ Matching BDFs and a valid digest also do not prove that two saved reports
 come from the same boot or PCI function registration. Do not subtract these
 standalone counters, infer uptime fractions, or report a state transition
 between files as if registration continuity had been verified.
+
+For a delta instead, ask the Engine to sample the same pinned registration
+twice in one process:
+
+```sh
+eld-engine pcie runtime-pm-window --device 0000:01:00.0 --sample-ms 250
+```
+
+The requested delay is 1 to 2,000 ms. The Engine checks the boot context and
+registration before returning deltas and withholds comparisons after a
+registration change, a counter decrease, an unavailable field, or an
+out-of-bounds interval. The kernel counters are read separately and returned
+as decimal milliseconds, not power, energy, or physical residency. The
+command never modifies runtime-PM settings. The existing saved snapshot
+checker validates only single snapshots, not window reports.

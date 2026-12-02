@@ -6,6 +6,8 @@ use std::{
     fs::{self, File},
     os::unix::{fs::MetadataExt, io::AsRawFd},
     path::{Path, PathBuf},
+    thread,
+    time::{Duration, Instant},
 };
 
 fn directory_identity(path: &Path) -> Result<(u64, u64), &'static str> {
@@ -85,14 +87,130 @@ fn state(raw: &str) -> Result<String, &'static str> {
     }
 }
 
-fn milliseconds(raw: &str) -> Result<String, &'static str> {
+fn counter(raw: &str) -> Result<u64, &'static str> {
     let value = raw.parse::<u64>().map_err(|_| "invalid")?;
     if raw == value.to_string() {
-        // Keep the whole kernel u64 value through JS/JSON readers.
-        Ok(json_string(raw))
+        Ok(value)
     } else {
         Err("invalid")
     }
+}
+
+fn milliseconds(raw: &str) -> Result<String, &'static str> {
+    // Keep the whole kernel u64 value through JS/JSON readers.
+    counter(raw).map(|_| json_string(raw))
+}
+
+pub(crate) const MAX_SAMPLE_MS: u64 = 2_000;
+
+fn boot_identity(path: &Path) -> Result<String, &'static str> {
+    let id = bounded_text(path)?;
+    if id.len() == 36
+        && id.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                b == b'-'
+            } else {
+                b.is_ascii_hexdigit()
+            }
+        })
+        && id.bytes().any(|b| !matches!(b, b'0' | b'-'))
+    {
+        Ok(id.to_ascii_lowercase())
+    } else {
+        Err("invalid")
+    }
+}
+
+fn counter_delta(before: Result<u64, &'static str>, after: Result<u64, &'static str>) -> String {
+    let reason = match (before, after) {
+        (Ok(a), Ok(b)) if b >= a => {
+            return format!(r#"{{"status":"observed","value":"{}"}}"#, b - a);
+        }
+        (Ok(_), Ok(_)) => "counter_decreased",
+        _ => "sample_not_observed",
+    };
+    format!(r#"{{"status":"not_comparable","reason":"{reason}"}}"#)
+}
+
+fn report_window(
+    index: &Path,
+    devices: &Path,
+    boot: &Path,
+    selected: &str,
+    wait_ms: u64,
+    wait: impl FnOnce(Duration),
+) -> Result<String, String> {
+    if !(1..=MAX_SAMPLE_MS).contains(&wait_ms) {
+        return Err(format!(
+            "sample delay must be 1..={MAX_SAMPLE_MS} milliseconds"
+        ));
+    }
+    let id = bdf(selected)?;
+    let device = json_string(&id);
+    let withheld = |status, reason| {
+        format!(
+            r#"{{"schema_version":1,"kind":"pcie_runtime_pm_window","device":{device},"status":"{status}","reason":"{reason}"}}"#
+        )
+    };
+    let registration = index.join(&id);
+    let before_boot = match boot_identity(boot) {
+        Ok(value) => value,
+        Err(_) => return Ok(withheld("not_comparable", "boot_identity_unavailable")),
+    };
+    let handle = match Registration::open(&registration, devices, &id) {
+        Ok(value) => value,
+        Err(status) => return Ok(withheld(status, "registration_unavailable")),
+    };
+    let power = handle.power_path();
+    let sample = || {
+        (
+            bounded_text(&power.join("runtime_active_time")).and_then(|raw| counter(&raw)),
+            bounded_text(&power.join("runtime_suspended_time")).and_then(|raw| counter(&raw)),
+        )
+    };
+    let start = Instant::now();
+    let (active_before, suspended_before) = sample();
+    if !handle.matches(&registration, devices, &id) {
+        return Ok(withheld("changed", "registration_changed"));
+    }
+    wait(Duration::from_millis(wait_ms));
+    if !handle.matches(&registration, devices, &id) {
+        return Ok(withheld("changed", "registration_changed"));
+    }
+    let (active_after, suspended_after) = sample();
+    if !handle.matches(&registration, devices, &id) {
+        return Ok(withheld("changed", "registration_changed"));
+    }
+    if boot_identity(boot).as_ref() != Ok(&before_boot) {
+        return Ok(withheld(
+            "not_comparable",
+            "boot_identity_changed_or_unavailable",
+        ));
+    }
+    let elapsed = start.elapsed().as_millis();
+    if elapsed < u128::from(wait_ms) || elapsed > u128::from(wait_ms + 500) {
+        return Ok(withheld("not_comparable", "sample_interval_out_of_bounds"));
+    }
+    let active = counter_delta(active_before, active_after);
+    let suspended = counter_delta(suspended_before, suspended_after);
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"pcie_runtime_pm_window","device":{device},"status":"observed","sample_relation":"separate_reads","registration":"same_pinned_registration","requested_wait_ms":{wait_ms},"elapsed_ms":{elapsed},"counter_unit":"milliseconds","runtime_active_delta":{active},"runtime_suspended_delta":{suspended}}}"#
+    ))
+}
+
+pub(crate) fn run_window(selected: &str, wait_ms: u64) -> Result<(), String> {
+    println!(
+        "{}",
+        report_window(
+            Path::new("/sys/bus/pci/devices"),
+            Path::new("/sys/devices"),
+            Path::new("/proc/sys/kernel/random/boot_id"),
+            selected,
+            wait_ms,
+            thread::sleep,
+        )?
+    );
+    Ok(())
 }
 
 fn report(index: &Path, devices: &Path, selected: &str) -> Result<String, String> {
@@ -226,6 +344,64 @@ mod tests {
         assert_ne!(old_identity.0, directory_identity(&pci));
         assert_ne!(old_identity.1, directory_identity(&power));
         assert_eq!(first, report(&index, &devices, id).unwrap());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn window_refuses_changed_identity_or_boot_and_preserves_counter_semantics() {
+        let root = std::env::temp_dir().join(format!("eld-pci-rpm-window-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let id = "0000:01:00.0";
+        let pci = devices.join(id);
+        let power = pci.join("power");
+        let boot = root.join("boot");
+        let boot_a = "52a4899d-d181-4201-9e70-c2f755a3108d";
+        fs::create_dir_all(&power).unwrap();
+        fs::create_dir(&index).unwrap();
+        symlink(&pci, index.join(id)).unwrap();
+        fs::write(&boot, boot_a).unwrap();
+        fs::write(power.join("runtime_active_time"), "9").unwrap();
+        fs::write(power.join("runtime_suspended_time"), "0").unwrap();
+        let stable = report_window(&index, &devices, &boot, id, 2, |delay| {
+            fs::write(power.join("runtime_active_time"), "13").unwrap();
+            thread::sleep(delay);
+        })
+        .unwrap();
+        assert!(stable.contains(r#""runtime_active_delta":{"status":"observed","value":"4"}"#));
+        assert!(stable.contains(r#""runtime_suspended_delta":{"status":"observed","value":"0"}"#));
+        assert!(!stable.contains(boot_a));
+        let decrease = report_window(&index, &devices, &boot, id, 2, |delay| {
+            fs::write(power.join("runtime_active_time"), "12").unwrap();
+            fs::remove_file(power.join("runtime_suspended_time")).unwrap();
+            thread::sleep(delay);
+        })
+        .unwrap();
+        assert!(decrease.contains(
+            r#""runtime_active_delta":{"status":"not_comparable","reason":"counter_decreased"}"#
+        ));
+        assert!(decrease.contains(r#""runtime_suspended_delta":{"status":"not_comparable","reason":"sample_not_observed"}"#));
+        let reboot = report_window(&index, &devices, &boot, id, 2, |delay| {
+            fs::write(&boot, "52a4899d-d181-4201-9e70-c2f755a3108e").unwrap();
+            thread::sleep(delay);
+        })
+        .unwrap();
+        assert!(reboot.contains(r#""reason":"boot_identity_changed_or_unavailable""#));
+        assert!(!reboot.contains("runtime_active_delta"));
+        let changed = report_window(&index, &devices, &boot, id, 2, |delay| {
+            fs::rename(&power, pci.join("old-power")).unwrap();
+            fs::create_dir(&power).unwrap();
+            thread::sleep(delay);
+        })
+        .unwrap();
+        assert!(changed.contains(r#""reason":"registration_changed""#));
+        assert!(!changed.contains("runtime_active_delta"));
+        assert!(
+            report_window(&index, &devices, &boot, id, MAX_SAMPLE_MS + 1, |_| panic!(
+                "invalid delay waited"
+            ))
+            .is_err()
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
