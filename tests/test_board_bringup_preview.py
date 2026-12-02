@@ -297,6 +297,41 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid requested HDMI"):
             selected("../card1-HDMI-A-1")
 
+    def test_runtime_pm_window_needs_both_selectors_and_exact_capability(self):
+        key = "passive_pcie_runtime_pm_window"
+        device = "0000:01:00.0"
+        cap = {"schema": 1, "scope": "explicit_pci_function_only", "max_wait_ms": 2000}
+
+        def planned(address=None, delay=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           pcie_runtime_pm_window_device=address, pcie_runtime_pm_window_ms=delay)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("runtime-pm-window", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == "selected_pcie_runtime_pm_window"]
+
+        self.assertEqual(planned(), [])
+        for address, delay in ((None, 250), (device, None), ("--help", 250), (device, 0),
+                               (device, True), (device, 2001), (device, "250")):
+            with self.subTest(address=address, delay=delay), self.assertRaises(ValueError):
+                planned(address, delay)
+        for contract in (None, {**cap, "schema": True}, {**cap, "max_wait_ms": 2000.0},
+                         {**cap, "max_wait_ms": 1000}, {**cap, "scope": "all_functions"},
+                         {**cap, "writes": True}):
+            with self.subTest(contract=contract):
+                self.cap["contracts"][key] = contract
+                self.assertEqual(planned(device, 250), [
+                    {"id": "selected_pcie_runtime_pm_window", "status": "unsupported"}])
+        self.cap["contracts"][key] = cap
+        for wait in (1, 250, 2000):
+            step, = planned(device, wait)
+            self.assertEqual(step["argv"], ["eld-engine", "pcie", "runtime-pm-window", "--device",
+                                            device, "--sample-ms", str(wait)])
+            self.assertEqual(step["scope"], "standalone_readonly")
+            self.assertEqual(step["requested_wait_ms"], wait)
+            self.assertEqual(step["state_change"], "none")
+            self.assertEqual(step["energy"], "not_assessed")
+            self.assertEqual(step["max_stdout_bytes"], 8192)
+
     def test_pcie_runtime_pm_preview_requires_explicit_bdf_and_exact_contract(self):
         key = "passive_pcie_runtime_pm"
         device = "0000:01:00.0"

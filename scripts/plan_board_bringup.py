@@ -41,7 +41,8 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
-            steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None, pcie_runtime_pm_device=None):
+            steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None, pcie_runtime_pm_device=None,
+            pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if pcie_sriov_device is not None:
@@ -50,6 +51,11 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
     if pcie_runtime_pm_device is not None:
         check(type(pcie_runtime_pm_device) is str and PCI_BDF.fullmatch(pcie_runtime_pm_device),
               "invalid selected PCIe runtime power BDF")
+    runtime_pm_window_requested = pcie_runtime_pm_window_device is not None or pcie_runtime_pm_window_ms is not None
+    if runtime_pm_window_requested:
+        check(type(pcie_runtime_pm_window_device) is str and PCI_BDF.fullmatch(pcie_runtime_pm_window_device)
+              and type(pcie_runtime_pm_window_ms) is int and 1 <= pcie_runtime_pm_window_ms <= 2000,
+              "expected explicit PCIe runtime-PM window BDF and sample delay from 1 to 2000 ms")
     steering_requested = steering_interface is not None or steering_queue is not None
     if steering_requested:
         check(valid_nic_interface(steering_interface) and queue_selector(steering_queue) is not None,
@@ -534,6 +540,17 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=8192,
                         energy="not_assessed", state_change="none")
         steps.append(step)
+    if runtime_pm_window_requested:
+        row = contracts.get("passive_pcie_runtime_pm_window")
+        supported = (type(row) is dict and type(row.get("schema")) is int and type(row.get("max_wait_ms")) is int
+                     and row == {"schema": 1, "scope": "explicit_pci_function_only", "max_wait_ms": 2000})
+        step = {"id": "selected_pcie_runtime_pm_window", "status": "planned" if supported else "unsupported"}
+        if supported:
+            step.update(argv=["eld-engine", "pcie", "runtime-pm-window", "--device", pcie_runtime_pm_window_device,
+                              "--sample-ms", str(pcie_runtime_pm_window_ms)], scope="standalone_readonly",
+                        max_stdout_bytes=8192, requested_wait_ms=pcie_runtime_pm_window_ms,
+                        energy="not_assessed", state_change="none")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -573,6 +590,8 @@ def main():
     cli.add_argument("--cpufreq-stats-policy", help="preview statistics for one explicit CPUFreq policy")
     cli.add_argument("--i2c-adapter-bus", type=int, help="preview a selected logical I2C label")
     cli.add_argument("--pcie-locality-device", help="preview locality for one selected PCI function")
+    cli.add_argument("--pcie-runtime-pm-window-device", help="preview a runtime-PM window for one selected PCI function")
+    cli.add_argument("--pcie-runtime-pm-window-ms", type=int, help="explicit runtime-PM window delay from 1 to 2000 ms")
     cli.add_argument("--pcie-runtime-pm-device", help="preview runtime power status for one selected PCI function")
     cli.add_argument("--pcie-sriov-device", help="preview SR-IOV counts for one selected PCI function")
     cli.add_argument("--hdmi-connector", help="preview one selected DRM HDMI connector")
@@ -622,7 +641,9 @@ def main():
                       steering_queue=args.steering_queue, pcie_iommu_device=args.pcie_iommu_device,
                       cpufreq_stats_policy=args.cpufreq_stats_policy, memory_capacity=args.memory_capacity,
                       board_firmware=args.board_firmware, pcie_sriov_device=args.pcie_sriov_device,
-                      pcie_runtime_pm_device=args.pcie_runtime_pm_device)
+                      pcie_runtime_pm_device=args.pcie_runtime_pm_device,
+                      pcie_runtime_pm_window_device=args.pcie_runtime_pm_window_device,
+                      pcie_runtime_pm_window_ms=args.pcie_runtime_pm_window_ms)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

@@ -671,7 +671,11 @@ locality](pcie.md#selected-pcie-function-locality),
 [SR-IOV counts](pcie.md#inspect-sr-iov-counts-on-a-selected-pci-function),
 [PCI runtime power management](pcie.md#inspect-pci-runtime-power-management),
 and [block queue geometry](storage.md#passive-block-queue-profile). Runtime
-PM previews do not change device state or measure energy.
+PM previews do not change device state or measure energy. To preview a runtime-PM counter window, select both
+`--pcie-runtime-pm-window-device 0000:01:00.0` and `--pcie-runtime-pm-window-ms 250`.
+A planned row still does not run the window; it reports bounded argv for
+explicit review. Use the [separate saved-window checker](pcie.md#inspect-pci-runtime-power-management)
+on the resulting bytes.
 
 ### Offline comparison across selected boards
 
