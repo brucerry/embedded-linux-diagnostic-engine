@@ -50,6 +50,7 @@ These commands do not generate test traffic or write to the selected device.
 | [CPU thermal throttle events](docs/system.md#read-cpu-thermal-throttle-events) | `eld-engine thermal throttle --cpu 0` | Selected logical CPU’s core and package event counters where exposed |
 | [CPU availability](docs/system.md#read-kernel-cpu-availability) | `eld-engine cpu availability` | Kernel online, offline, present, and possible logical CPU lists |
 | [CPU topology labels](docs/system.md#read-topology-labels-for-one-logical-cpu) | `eld-engine cpu topology --cpu 0` | Kernel package, die, core and thread-sibling labels for one logical CPU |
+| [CPU cache entry](docs/system.md#read-one-cpu-cache-entry) | `eld-engine cpu cache --cpu 0 --index 0` | Kernel cache type, capacity, line size and sharing labels |
 | [CPU frequency policy](docs/system.md#read-one-cpu-frequency-policy) | `eld-engine cpufreq policy --policy policy0` | Policy limits and separate driver and hardware readings where exposed |
 | [CPU frequency residency](docs/system.md#read-cpu-frequency-residency) | `eld-engine cpufreq stats --policy policy0` | Kernel counters for time at each frequency and frequency transitions where exposed |
 | [Kernel module labels](docs/system.md#read-one-kernel-modules-labels) | `eld-engine kernel module --name xhci_pci` | Selected module version and source checksum, when the running kernel exposes them |

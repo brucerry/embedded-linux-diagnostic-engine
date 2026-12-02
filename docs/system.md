@@ -325,6 +325,19 @@ With a capability capture and independently selected digest, use
 `scripts/plan_board_bringup.py --cpu-topology-cpu 0` to preview the
 standalone command without running it or adding it to the default batch.
 
+## Read one CPU cache entry
+
+```sh
+eld-engine cpu cache --cpu 0 --index 0
+```
+
+Reports the selected logical CPU and cache index using the
+[Linux cacheinfo attributes](https://github.com/torvalds/linux/blob/master/drivers/base/cacheinfo.c).
+An index is not itself a cache level. Levels, types, size, line size and
+sharing lists are separate readings. Kernel sizes reported in KiB are
+converted to bytes; unavailable attributes are not reported as zero.
+There is no cache load, latency or bandwidth measurement.
+
 ## Read one CPU frequency policy
 
 ```sh

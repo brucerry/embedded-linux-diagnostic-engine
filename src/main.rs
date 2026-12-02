@@ -13,6 +13,7 @@ mod cli;
 mod common;
 mod cpu;
 mod cpu_availability;
+mod cpu_cache;
 mod cpu_topology;
 mod cpufreq_policy;
 mod edac;

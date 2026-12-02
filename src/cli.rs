@@ -340,6 +340,7 @@ fn help() {
   eld-engine thermal throttle --cpu 0
   eld-engine cpu availability
   eld-engine cpu topology --cpu 0
+  eld-engine cpu cache --cpu 0 --index 0
   eld-engine cpufreq policy --policy policy0
   eld-engine cpufreq stats --policy policy0
   eld-engine kernel clocksource
@@ -579,6 +580,7 @@ fn capabilities() -> String {
             r#""passive_boot_uptime":{{"schema":1,"scope":"procfs_uptime","unit":"centiseconds"}}, "#,
             r#""passive_memory_capacity":{{"schema":1,"scope":"procfs_meminfo"}},"#,
             r#""passive_hugetlb_pool":{{"schema":1,"scope":"explicit_page_size_only"}},"#,
+            r#""passive_cpu_cache":{{"schema":1,"scope":"kernel_cache_labels_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpu_topology":{{"schema":1,"scope":"kernel_labels_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpu_availability":{{"schema":1,"scope":"kernel_cpu_masks_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
@@ -1020,6 +1022,14 @@ pub(crate) fn run() -> Result<(), String> {
             let opts = Options::parse("cpu topology", &args[1..],
                 &[("--cpu", Number(0, crate::cpu_topology::MAX_CPU))])?;
             return crate::cpu_topology::run(opts.number("--cpu").ok_or("missing --cpu")?);
+        }
+        "cpu" if args.first().map_or(false, |mode| mode == "cache") => {
+            if help_requested(&args[1..]) { help(); return Ok(()); }
+            let opts = Options::parse("cpu cache", &args[1..],
+                &[("--cpu", Number(0, crate::cpu_topology::MAX_CPU)),
+                  ("--index", Number(0, crate::cpu_cache::MAX_INDEX))])?;
+            return crate::cpu_cache::run(opts.number("--cpu").ok_or("missing --cpu")?,
+                opts.number("--index").ok_or("missing --index")?);
         }
         "cpu" => (CPU_OPTIONS, Subject::Cpu),
         "ram" if args.first().map_or(false, |role| role == "edac-scrub-rate") => {
