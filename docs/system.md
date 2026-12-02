@@ -324,6 +324,8 @@ Validate a saved report with
 For exact byte selection, pass an independently recorded `--expected-sha256`.
 An accepted report is not proof of device identity, a counter delta, or
 a thermal-throttling diagnosis.
+For a non-executing bring-up plan, supply the captured capability record
+and `--cpufreq-stats-policy policy0` to `scripts/plan_board_bringup.py`.
 
 ## Read the global THP policy
 

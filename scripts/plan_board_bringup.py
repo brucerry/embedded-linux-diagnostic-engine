@@ -13,6 +13,7 @@ from check_edac_window import LIMIT as EDAC_WINDOW_LIMIT
 from check_vmstat_window import LIMIT as VMSTAT_WINDOW_LIMIT
 from check_block_stats_evidence import valid_device as valid_block_device
 from check_cpufreq_policy_evidence import valid_policy
+from check_cpufreq_stats_evidence import MAX_BYTES as CPUFREQ_STATS_LIMIT
 from check_hdmi_connector import NAME as HDMI_CONNECTOR_NAME
 from check_hwmon_voltage_evidence import valid_selection as valid_hwmon_zero_based_selection
 from check_sata_link_evidence import valid_link as valid_sata_link
@@ -39,7 +40,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             pressure_samples=None, pressure_gap_ms=None, cpufreq_policy=None, kernel_taint=False,
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
-            steering_interface=None, steering_queue=None, pcie_iommu_device=None):
+            steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     steering_requested = steering_interface is not None or steering_queue is not None
@@ -94,6 +95,8 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
     if pressure_requested:
         check(valid_pressure_series(pressure_samples, pressure_gap_ms),
               "provide bounded pressure series count and gap")
+    if cpufreq_stats_policy is not None:
+        check(valid_policy(cpufreq_stats_policy), "invalid CPUFreq statistics policy")
     if cpufreq_policy is not None:
         check(valid_policy(cpufreq_policy), "invalid requested CPU frequency policy")
     if throttle_cpu is not None:
@@ -295,6 +298,17 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         cpufreq_step.update(argv=["eld-engine", "cpufreq", "policy", "--policy", cpufreq_policy],
                             scope="standalone_readonly", throttling="not_assessed")
     steps.append(cpufreq_step)
+    if cpufreq_stats_policy is not None:
+        row = contracts.get("passive_cpufreq_stats")
+        selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
+                    and row.get("scope") == "explicit_policy_only"
+                    and row.get("sample_relation") == "separate_reads")
+        step = {"id": "selected_cpufreq_stats", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "cpufreq", "stats", "--policy", cpufreq_stats_policy],
+                        scope="standalone_readonly", max_stdout_bytes=CPUFREQ_STATS_LIMIT,
+                        continuity="not_assessed", throttling="not_assessed")
+        steps.append(step)
     if throttle_cpu is not None:
         row = contracts.get("passive_cpu_thermal_throttle")
         selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
@@ -503,6 +517,7 @@ def main():
     cli.add_argument("--pressure-series-samples", type=int)
     cli.add_argument("--pressure-series-gap-ms", type=int)
     cli.add_argument("--cpufreq-policy")
+    cli.add_argument("--cpufreq-stats-policy", help="preview statistics for one explicit CPUFreq policy")
     cli.add_argument("--i2c-adapter-bus", type=int, help="preview a selected logical I2C label")
     cli.add_argument("--pcie-locality-device", help="preview locality for one selected PCI function")
     cli.add_argument("--hdmi-connector", help="preview one selected DRM HDMI connector")
@@ -549,7 +564,8 @@ def main():
                       edac_window_controller=args.edac_window_controller, edac_window_ms=args.edac_window_ms,
                       irq_affinity_number=args.irq_affinity_number, pcie_irqs_device=args.pcie_irqs_device,
                       irq_counts_number=args.irq_counts_number, steering_interface=args.steering_interface,
-                      steering_queue=args.steering_queue, pcie_iommu_device=args.pcie_iommu_device)
+                      steering_queue=args.steering_queue, pcie_iommu_device=args.pcie_iommu_device,
+                      cpufreq_stats_policy=args.cpufreq_stats_policy)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

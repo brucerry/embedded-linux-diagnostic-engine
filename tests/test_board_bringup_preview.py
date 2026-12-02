@@ -17,6 +17,29 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_cpufreq_stats_asks_for_exact_contract_without_executing(self):
+        def selected(policy=None, ordinary=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             cpufreq_stats_policy=policy, cpufreq_policy=ordinary)
+            self.assertEqual(result["execution"], "none")
+            return [step for step in result["steps"] if step["id"] == "selected_cpufreq_stats"]
+
+        self.assertEqual(selected(ordinary="policy0"), [])
+        self.assertEqual(selected("policy0"), [{"id": "selected_cpufreq_stats", "status": "unsupported"}])
+        for bad in ("../policy0", "policy00", "policy10000000", "policy0;id", True):
+            with self.assertRaises(ValueError):
+                selected(bad)
+        contract = {"schema": 1, "scope": "explicit_policy_only", "sample_relation": "separate_reads"}
+        self.cap["contracts"]["passive_cpufreq_stats"] = contract
+        self.assertEqual(selected("policy0"), [{
+            "id": "selected_cpufreq_stats", "status": "planned",
+            "argv": ["eld-engine", "cpufreq", "stats", "--policy", "policy0"],
+            "max_stdout_bytes": 16384, "scope": "standalone_readonly",
+            "continuity": "not_assessed", "throttling": "not_assessed",
+        }])
+        contract["schema"] = True
+        self.assertEqual(selected("policy0")[0]["status"], "unsupported")
+
     def test_iommu_preview_is_explicit_and_nonexecuting(self):
         def selected(device=None):
             plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
