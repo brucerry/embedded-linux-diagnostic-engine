@@ -655,7 +655,8 @@ snapshot from the exact intended Engine binary and a digest selected independent
 python3 -B scripts/plan_board_bringup.py \
   --capabilities capabilities.json --capabilities-sha256 "$CAPABILITIES_SHA256" \
   --run-id 0123456789abcdef0123456789abcdef --evidence-path /tmp/qualification.json \
-  --kernel-module xhci_pci --pcie-locality-device 0000:01:00.0 --pcie-sriov-device 0000:01:00.0 \
+  --kernel-module xhci_pci --pcie-locality-device 0000:01:00.0 \
+  --pcie-sriov-device 0000:01:00.0 --pcie-runtime-pm-device 0000:01:00.0 \
   --hugetlb-size-kib 2048 --block-queue-device nvme0n1
 ```
 
@@ -666,8 +667,11 @@ the device exists. The preview does not create the evidence file or execute
 a command. Hub should present the exact standalone command before execution
 and preserve its report and digest separately from `qualify passive`. Use the
 component guides for [kernel module and HugeTLB evidence](system.md), [PCIe
-locality](pcie.md#selected-pcie-function-locality), [SR-IOV counts](pcie.md#inspect-sr-iov-counts-on-a-selected-pci-function), and [block queue
-geometry](storage.md#passive-block-queue-profile).
+locality](pcie.md#selected-pcie-function-locality),
+[SR-IOV counts](pcie.md#inspect-sr-iov-counts-on-a-selected-pci-function),
+[PCI runtime power management](pcie.md#inspect-pci-runtime-power-management),
+and [block queue geometry](storage.md#passive-block-queue-profile). Runtime
+PM previews do not change device state or measure energy.
 
 ### Offline comparison across selected boards
 

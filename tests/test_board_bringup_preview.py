@@ -297,6 +297,37 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid requested HDMI"):
             selected("../card1-HDMI-A-1")
 
+    def test_pcie_runtime_pm_preview_requires_explicit_bdf_and_exact_contract(self):
+        key = "passive_pcie_runtime_pm"
+        device = "0000:01:00.0"
+
+        def planned(address=None):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                           pcie_runtime_pm_device=address)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("runtime-pm", plan["passive_plan"]["argv"])
+            return [step for step in plan["steps"] if step["id"] == "selected_pcie_runtime_pm"]
+
+        self.assertEqual(planned(), [])
+        for invalid in ("", "--help", "../0000:01:00.0", "0000:01:20.0", "0000:01:00.8", True):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "runtime power BDF"):
+                planned(invalid)
+        self.assertEqual(planned(device), [{"id": "selected_pcie_runtime_pm", "status": "unsupported"}])
+        for contract in (None, {"schema": True, "scope": "explicit_pci_function_only"},
+                         {"schema": 2, "scope": "explicit_pci_function_only"},
+                         {"schema": 1, "scope": "all_functions"},
+                         {"schema": 1, "scope": "explicit_pci_function_only", "writes": True}):
+            with self.subTest(contract=contract):
+                self.cap["contracts"][key] = contract
+                self.assertEqual(planned(device), [{"id": "selected_pcie_runtime_pm", "status": "unsupported"}])
+        self.cap["contracts"][key] = {"schema": 1, "scope": "explicit_pci_function_only"}
+        step, = planned(device)
+        self.assertEqual(step["argv"], ["eld-engine", "pcie", "runtime-pm", "--device", device])
+        self.assertEqual(step["scope"], "standalone_readonly")
+        self.assertEqual(step["state_change"], "none")
+        self.assertEqual(step["energy"], "not_assessed")
+        self.assertEqual(step["max_stdout_bytes"], 8192)
+
     def test_pcie_sriov_preview_is_explicit_and_readonly(self):
         key = "passive_pcie_sriov"
         device = "0000:01:00.0"
