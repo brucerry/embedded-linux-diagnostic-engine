@@ -362,6 +362,7 @@ fn help() {
   eld-engine ram [--duration-ms MS] [--buffer-kib KIB]
   eld-engine irq affinity --irq N
   eld-engine irq counts --irq N
+  eld-engine ram edac-scrub-rate --controller mc0
   eld-engine ram edac --controller mc0 [--sample-ms MS | --location DIMM_OR_RANK]
   eld-engine storage block-queue --device nvme0n1
   eld-engine storage block-stats --device nvme0n1
@@ -565,6 +566,7 @@ fn capabilities() -> String {
             r#""passive_hdmi_connector":{{"schema":1,"scope":"selected_drm_attributes_only"}}, "#,
             r#""passive_accelerator_interfaces":{{"schema":1,"scope":"kernel_registration_only"}},"#,
             r#""passive_pcie_health":{{"schema":1,"max_sample_wait_ms":2000}},"#,
+            r#""passive_edac_scrub_rate":{{"schema":1,"scope":"legacy_controller_attribute_only"}},"#,
             r#""passive_edac_health":{{"schema":1,"flag":"--edac-controller","scope":"selected_snapshot"}},"#,
             r#""passive_edac_window":{{"schema":1,"scope":"selected_controller","max_sample_wait_ms":2000}},"#,
             r#""offline_tegrastats":{{"schema":1,"input":"saved_single_line","max_input_line_bytes":{}}},"#,
@@ -1002,6 +1004,11 @@ pub(crate) fn run() -> Result<(), String> {
         }
         "irq" => return Err("expected 'irq affinity' or 'irq counts'. See --help.".into()),
         "cpu" => (CPU_OPTIONS, Subject::Cpu),
+        "ram" if args.first().map_or(false, |role| role == "edac-scrub-rate") => {
+            if help_requested(&args[1..]) { help(); return Ok(()); }
+            let options = Options::parse("ram edac-scrub-rate", &args[1..], &[("--controller", Kind::Text)])?;
+            return crate::edac::run_scrub_rate(options.text("--controller")?);
+        }
         "ram" if args.first().map_or(false, |role| role == "edac") => {
             if help_requested(&args[1..]) {
                 help();

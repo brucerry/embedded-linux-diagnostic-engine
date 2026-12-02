@@ -235,6 +235,77 @@ pub(crate) fn run(name: &str, wait_ms: Option<u64>, location: Option<&str>) -> R
     Ok(())
 }
 
+fn scrub_rate_value(raw: &str) -> Value {
+    if raw == "-1" {
+        return Err("kernel_reports_unavailable");
+    }
+    let n = raw.parse::<u64>().map_err(|_| "invalid")?;
+    if n.to_string() == raw {
+        Ok(n)
+    } else {
+        Err("invalid")
+    }
+}
+
+fn scrub_rate_report(root: &Path, name: &str) -> Result<String, String> {
+    if !controller(name) {
+        return Err("expected one explicit EDAC controller, such as mc0".into());
+    }
+    use std::{fs::File, os::unix::io::AsRawFd};
+    let dir = root.join(name);
+    let value = (|| {
+        let expected = identity(&dir)?;
+        let handle = File::open(&dir).map_err(status)?;
+        let meta = handle.metadata().map_err(status)?;
+        if !meta.is_dir() || (meta.dev(), meta.ino()) != expected {
+            return Err("changed");
+        }
+        let fd = Path::new("/proc/self/fd").join(handle.as_raw_fd().to_string());
+        let seen = crate::sysfs::bounded_text(&fd.join("sdram_scrub_rate"))
+            .and_then(|raw| scrub_rate_value(&raw));
+        if identity(&dir) != Ok(expected) {
+            return Err("changed");
+        }
+        seen
+    })();
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"edac_scrub_rate","controller":"{name}","scope":"legacy_controller_attribute_only","unit":"bytes_per_second","rate":{},"scrub_coverage":"not_assessed","state_change":"none"}}"#,
+        value_json(value),
+    ))
+}
+
+pub(crate) fn run_scrub_rate(name: &str) -> Result<(), String> {
+    println!("{}", scrub_rate_report(Path::new(ROOT), name)?);
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn scrub_rate_preserves_zero_sentinel_and_invalid_input() {
+    assert_eq!(scrub_rate_value("0"), Ok(0));
+    assert_eq!(scrub_rate_value("18446744073709551615"), Ok(u64::MAX));
+    assert_eq!(scrub_rate_value("-1"), Err("kernel_reports_unavailable"));
+    for invalid in ["-2", "00", "1.0", "+1", "18446744073709551616"] {
+        assert_eq!(scrub_rate_value(invalid), Err("invalid"));
+    }
+    let root = std::env::temp_dir().join(format!("eld-edac-scrub-{}", std::process::id()));
+    let path = root.join("mc0").join("sdram_scrub_rate");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    assert!(scrub_rate_report(&root, "mc0")
+        .unwrap()
+        .contains(r#""status":"unavailable""#));
+    fs::write(&path, "0\n").unwrap();
+    assert!(scrub_rate_report(&root, "mc0")
+        .unwrap()
+        .contains(r#""value":"0""#));
+    fs::write(&path, "-1\n").unwrap();
+    assert!(scrub_rate_report(&root, "mc0")
+        .unwrap()
+        .contains(r#""status":"kernel_reports_unavailable""#));
+    assert!(scrub_rate_report(&root, "../mc0").is_err());
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

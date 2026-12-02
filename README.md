@@ -44,6 +44,7 @@ These commands do not generate test traffic or write to the selected device.
 | [hwmon voltage](docs/power.md#read-one-hwmon-voltage-channel) | `eld-engine hwmon voltage --sensor hwmon0 --channel 0` | Kernel-reported millivolts from one selected channel |
 | [hwmon instantaneous power](docs/power.md#read-one-hwmon-power-channel) | `eld-engine hwmon power --sensor hwmon0 --channel 1` | Kernel-reported microwatts from one selected channel |
 | [hwmon fan speed](docs/system.md#read-one-hwmon-fan-channel) | `eld-engine hwmon fan --sensor hwmon0 --channel 1` | RPM from one selected tachometer channel |
+| [Memory scrub rate (EDAC)](docs/system.md#selected-edac-memory-scrub-rate) | `eld-engine ram edac-scrub-rate --controller mc0` | Read the selected legacy controller rate in bytes/s; no scrub command or change |
 | [Memory controller errors (EDAC)](docs/system.md#selected-memory-controller-error-trends) | `eld-engine ram edac --controller mc0` | Read one selected controller’s Linux counters; absent data is unavailable, not zero errors |
 | [Thermal cooling state](docs/system.md#read-one-thermal-cooling-device) | `eld-engine thermal cooling --device cooling_device0` | Current and maximum cooling state on one selected device |
 | [CPU thermal throttle events](docs/system.md#read-cpu-thermal-throttle-events) | `eld-engine thermal throttle --cpu 0` | Selected logical CPU’s core and package event counters where exposed |

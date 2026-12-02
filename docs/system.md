@@ -689,3 +689,14 @@ python3 scripts/check_irq_counts.py --report irq-counts.json --irq 123 \
 The offline Hub bring-up preview accepts `--irq-counts-number 123` only with
 a matching captured capability contract. It does not choose an IRQ, read
 procfs, or run the proposed command.
+
+## Selected EDAC memory scrub rate
+
+```sh
+eld-engine ram edac-scrub-rate --controller mc0
+```
+
+This reads the selected controller’s [legacy Linux `sdram_scrub_rate` attribute](https://docs.kernel.org/next/admin-guide/abi-testing.html#abi-sys-devices-system-edac-mc-mc-sdram-scrub-rate).
+The result distinguishes observed zero bytes per second, a missing attribute,
+and the kernel’s `-1` unavailable sentinel. It does not start or reconfigure
+scrubbing, assess memory coverage, or read separate CXL scrub controls.
