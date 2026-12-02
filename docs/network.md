@@ -72,6 +72,20 @@ To validate saved JSON off-device, run
 Use the expected digest and interface from the capture record. This verifies
 file integrity and report format, not device identity or current configuration.
 
+## Interface name and address assignment
+
+```sh
+eld-engine network interface-assignment --interface eth0
+```
+
+This read-only command reports how Linux assigned the selected interface name
+and hardware address, without reading or returning the actual address. It
+uses separate sysfs reads within one observed interface registration. A
+kernel-reported permanent assignment is a label, not proof of device identity
+or firmware provenance. Missing fields remain unavailable, and unrecognized
+codes are invalid rather than guessed. It does not open a socket or modify the
+interface.
+
 ## Driver binding for one interface
 
 `eld-engine network driver --interface eth0` reads only the selected

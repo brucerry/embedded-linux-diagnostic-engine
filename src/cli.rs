@@ -373,6 +373,7 @@ fn help() {
   eld-engine storage --dir DIR --size-mib MIB [--sync] [--timeout-ms MS]
   eld-engine network carrier-directions --interface IFACE
   eld-engine network interface-limits --interface IFACE
+  eld-engine network interface-assignment --interface IFACE
   eld-engine network health --interface IFACE [--sample-ms MS]
   eld-engine network queues --interface IFACE
   eld-engine network queue-steering --interface IFACE --queue rx-N|tx-N
@@ -593,6 +594,7 @@ fn capabilities() -> String {
             r#""passive_network_queue_topology":{{"schema":1,"scope":"explicit_interface_only"}},"#,
             r#""passive_network_queue_steering":{{"schema":1,"scope":"explicit_queue_only","max_mask_bits":4096}},"#,
             r#""passive_network_interface_limits":{{"schema":1,"scope":"explicit_interface_only","sample_relation":"separate_reads"}}, "#,
+            r#""passive_network_interface_assignment":{{"schema":1,"scope":"explicit_interface_only","sample_relation":"separate_reads"}}, "#,
             r#""passive_network_carrier_directions":{{"schema":1,"scope":"explicit_interface_only","sample_relation":"separate_reads"}}, "#,
             r#""passive_network_health":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--network-health-sample-ms"}},"#,
             r#""passive_pcie_expectation":{{"schema":1,"flag":"--require-pcie"}},"#,
@@ -1052,6 +1054,10 @@ pub(crate) fn run() -> Result<(), String> {
             Some((role, args)) if role == "interface-limits" => {
                 let options = Options::parse("network interface-limits", args, &[("--interface", Kind::Text)])?;
                 return crate::network_health::run_interface_limits(options.text("--interface")?);
+            }
+            Some((role, args)) if role == "interface-assignment" => {
+                let options = Options::parse("network interface-assignment", args, &[("--interface", Kind::Text)])?;
+                return crate::network_health::run_interface_assignment(options.text("--interface")?);
             }
             Some((role, args)) if role == "carrier-directions" => {
                 let options = Options::parse("network carrier-directions", args, &[("--interface", Kind::Text)])?;

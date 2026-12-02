@@ -609,6 +609,66 @@ pub(crate) fn run_interface_limits(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn name_assignment(input: &str) -> Result<&'static str, &'static str> {
+    match unsigned(input)? {
+        1 => Ok("kernel_enumerated"),
+        2 => Ok("kernel_predictable"),
+        3 => Ok("userspace_named"),
+        4 => Ok("renamed"),
+        _ => Err("invalid"),
+    }
+}
+
+fn address_assignment(input: &str) -> Result<&'static str, &'static str> {
+    match unsigned(input)? {
+        0 => Ok("permanent"),
+        1 => Ok("random"),
+        2 => Ok("inherited_from_device"),
+        3 => Ok("explicitly_set"),
+        _ => Err("invalid"),
+    }
+}
+
+fn interface_assignment(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
+    if !interface_name(name) {
+        return Err("expected a Linux interface name of 1 to 15 safe characters".into());
+    }
+    let name_json = json_string(name);
+    let unavailable = |state| {
+        format!(
+            r#"{{"schema_version":1,"kind":"network_interface_assignment","interface":{name_json},"status":"{state}"}}"#
+        )
+    };
+    let initial = match identity(index, devices, name) {
+        Ok(value) => value,
+        Err(state) => return Ok(unavailable(state)),
+    };
+    let port = &initial.0;
+    let before = read_field(&port.join("ifindex"), unsigned);
+    let name_kind = read_field(&port.join("name_assign_type"), name_assignment);
+    let address_kind = read_field(&port.join("addr_assign_type"), address_assignment);
+    let after = read_field(&port.join("ifindex"), unsigned);
+    if identity(index, devices, name).as_ref() != Ok(&initial) || before != after {
+        return Ok(unavailable("changed"));
+    }
+    if !matches!(before, Ok(value) if value > 0) {
+        return Ok(unavailable("identity_unavailable"));
+    }
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"network_interface_assignment","interface":{name_json},"status":"observed","sample_relation":"separate_reads","name_assignment":{},"address_assignment":{}}}"#,
+        field_json(name_kind, json_string),
+        field_json(address_kind, json_string)
+    ))
+}
+
+pub(crate) fn run_interface_assignment(name: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        interface_assignment(Path::new("/sys/class/net"), Path::new("/sys/devices"), name)?
+    );
+    Ok(())
+}
+
 fn report(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
     observe(index, devices, name).map(|(json, _)| json)
 }
@@ -759,6 +819,50 @@ pub(crate) fn run(name: &str, sample_ms: Option<u64>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interface_assignment_codes_are_bounded_and_distinct() {
+        assert_eq!(name_assignment("0"), Err("invalid"));
+        assert_eq!(name_assignment("1"), Ok("kernel_enumerated"));
+        assert_eq!(name_assignment("2"), Ok("kernel_predictable"));
+        assert_eq!(name_assignment("3"), Ok("userspace_named"));
+        assert_eq!(name_assignment("4"), Ok("renamed"));
+        assert_eq!(name_assignment("5"), Err("invalid"));
+        assert_eq!(address_assignment("0"), Ok("permanent"));
+        assert_eq!(address_assignment("1"), Ok("random"));
+        assert_eq!(address_assignment("2"), Ok("inherited_from_device"));
+        assert_eq!(address_assignment("3"), Ok("explicitly_set"));
+        assert_eq!(address_assignment("4"), Err("invalid"));
+        assert_eq!(address_assignment("address"), Err("invalid"));
+    }
+
+    #[test]
+    fn interface_assignment_reads_only_two_codes_with_stable_identity() {
+        use std::os::unix::fs::symlink;
+        let root =
+            std::env::temp_dir().join(format!("eld-net-iface-assignment-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let nic = devices.join("fixture/net/nic0");
+        fs::create_dir_all(&nic).unwrap();
+        fs::create_dir_all(&index).unwrap();
+        symlink(&nic, index.join("nic0")).unwrap();
+        let run = || interface_assignment(&index, &devices, "nic0").unwrap();
+        assert!(run().contains(r#""status":"identity_unavailable""#));
+        fs::write(nic.join("ifindex"), "21\n").unwrap();
+        fs::write(nic.join("name_assign_type"), "2\n").unwrap();
+        fs::write(nic.join("address"), "SYNTHETIC-PRIVATE-ADDRESS\n").unwrap();
+        assert!(run()
+            .contains(r#""name_assignment":{"status":"observed","value":"kernel_predictable"}"#));
+        assert!(run().contains(r#""address_assignment":{"status":"unavailable"}"#));
+        fs::write(nic.join("addr_assign_type"), "0\n").unwrap();
+        assert!(run().contains(r#""address_assignment":{"status":"observed","value":"permanent"}"#));
+        fs::write(nic.join("name_assign_type"), "0\n").unwrap();
+        assert!(run().contains(r#""name_assignment":{"status":"invalid"}"#));
+        assert!(!run().contains("SYNTHETIC-PRIVATE-ADDRESS"));
+        assert!(interface_assignment(&index, &devices, "../nic0").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn interface_limits_distinguish_missing_queue_and_configured_zero() {
