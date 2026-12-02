@@ -1,7 +1,10 @@
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -66,3 +69,38 @@ class NetworkLinkStateEvidenceTest(unittest.TestCase):
                 self.invoke(self.report(), interface, digest)
         with self.assertRaises(ValueError):
             self.invoke(b'{"status":"observed","status":"changed"}')
+
+    def test_cli_reads_only_a_regular_nonaliased_saved_report(self):
+        checker = Path(__file__).resolve().parents[1] / "scripts/check_network_link_state.py"
+        raw = json.dumps(self.report()).encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            saved = root / "state.json"
+            saved.write_bytes(raw)
+            symlink = root / "alias.json"
+            symlink.symlink_to(saved)
+            fifo = root / "pending-input"
+            os.mkfifo(fifo)
+
+            def checked(path, selector="eth0"):
+                return subprocess.run(
+                    [sys.executable, "-B", str(checker), "--report", str(path),
+                     "--interface", selector, "--expected-sha256", digest],
+                    capture_output=True, check=False, timeout=5,
+                )
+
+            result = checked(saved)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            receipt = json.loads(result.stdout)
+            self.assertEqual(receipt["report_sha256"], digest)
+            self.assertEqual(receipt["link_mode"]["value"], "dormant")
+            self.assertFalse(receipt["connectivity_evaluated"])
+            for path in (root, symlink, fifo):
+                with self.subTest(path=path.name):
+                    rejection = checked(path)
+                    self.assertEqual(rejection.returncode, 1)
+                    self.assertEqual(rejection.stdout, b"")
+            rejection = checked(saved, "../eth0")
+            self.assertEqual(rejection.returncode, 1)
+            self.assertEqual(rejection.stdout, b"")
