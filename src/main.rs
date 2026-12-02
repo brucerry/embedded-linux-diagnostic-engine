@@ -12,6 +12,7 @@ mod can;
 mod cli;
 mod common;
 mod cpu;
+mod cpu_availability;
 mod cpufreq_policy;
 mod edac;
 mod gpio;

@@ -338,6 +338,7 @@ fn help() {
   eld-engine hwmon power --sensor hwmon0 --channel 1
   eld-engine thermal cooling --device cooling_device0
   eld-engine thermal throttle --cpu 0
+  eld-engine cpu availability
   eld-engine cpufreq policy --policy policy0
   eld-engine cpufreq stats --policy policy0
   eld-engine kernel clocksource
@@ -577,6 +578,7 @@ fn capabilities() -> String {
             r#""passive_boot_uptime":{{"schema":1,"scope":"procfs_uptime","unit":"centiseconds"}}, "#,
             r#""passive_memory_capacity":{{"schema":1,"scope":"procfs_meminfo"}},"#,
             r#""passive_hugetlb_pool":{{"schema":1,"scope":"explicit_page_size_only"}},"#,
+            r#""passive_cpu_availability":{{"schema":1,"scope":"kernel_cpu_masks_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
             r#""passive_cpufreq_stats":{{"schema":1,"scope":"explicit_policy_only","sample_relation":"separate_reads"}},"#,
             r#""passive_kernel_module_labels":{{"schema":1,"scope":"explicit_module_only"}},"#,
@@ -1003,6 +1005,14 @@ pub(crate) fn run() -> Result<(), String> {
             return Ok(());
         }
         "irq" => return Err("expected 'irq affinity' or 'irq counts'. See --help.".into()),
+        "cpu" if args.first().map_or(false, |mode| mode == "availability") => {
+            match &args[1..] {
+                [] => crate::cpu_availability::run(),
+                [flag] if flag == "--help" || flag == "-h" => help(),
+                _ => return Err("cpu availability takes no options".into()),
+            }
+            return Ok(());
+        }
         "cpu" => (CPU_OPTIONS, Subject::Cpu),
         "ram" if args.first().map_or(false, |role| role == "edac-scrub-rate") => {
             if help_requested(&args[1..]) { help(); return Ok(()); }

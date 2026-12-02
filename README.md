@@ -48,6 +48,7 @@ These commands do not generate test traffic or write to the selected device.
 | [Memory controller errors (EDAC)](docs/system.md#selected-memory-controller-error-trends) | `eld-engine ram edac --controller mc0` | Read one selected controller’s Linux counters; absent data is unavailable, not zero errors |
 | [Thermal cooling state](docs/system.md#read-one-thermal-cooling-device) | `eld-engine thermal cooling --device cooling_device0` | Current and maximum cooling state on one selected device |
 | [CPU thermal throttle events](docs/system.md#read-cpu-thermal-throttle-events) | `eld-engine thermal throttle --cpu 0` | Selected logical CPU’s core and package event counters where exposed |
+| [CPU availability](docs/system.md#read-kernel-cpu-availability) | `eld-engine cpu availability` | Kernel online, offline, present, and possible logical CPU lists |
 | [CPU frequency policy](docs/system.md#read-one-cpu-frequency-policy) | `eld-engine cpufreq policy --policy policy0` | Policy limits and separate driver and hardware readings where exposed |
 | [CPU frequency residency](docs/system.md#read-cpu-frequency-residency) | `eld-engine cpufreq stats --policy policy0` | Kernel counters for time at each frequency and frequency transitions where exposed |
 | [Kernel module labels](docs/system.md#read-one-kernel-modules-labels) | `eld-engine kernel module --name xhci_pci` | Selected module version and source checksum, when the running kernel exposes them |

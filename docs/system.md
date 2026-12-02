@@ -283,6 +283,19 @@ For an exact byte match, use the independently recorded
 package membership. The checker does not calculate deltas or totals for
 several logical CPUs.
 
+## Read kernel CPU availability
+
+```sh
+eld-engine cpu availability
+```
+
+Reads the Linux [CPU availability lists](https://docs.kernel.org/admin-guide/cputopology.html)
+as separate observations, not an atomic snapshot. An empty observed list
+is different from an unavailable or malformed attribute. The kernel’s
+offline list can include IDs outside its supported CPU configuration;
+it is not computed as present minus online. This command does not report
+the current process’s affinity or change CPU state.
+
 ## Read one CPU frequency policy
 
 ```sh
