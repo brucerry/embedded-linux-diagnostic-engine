@@ -317,6 +317,10 @@ as unavailable rather than as a numeric label, distinct from zero and from
 a missing attribute. Some architectures supply defaults, so these labels do
 not verify physical topology, online state or process affinity.
 
+To verify a saved report offline without sampling the host, use
+`python3 scripts/check_cpu_topology.py --report topology.json --cpu 0 --expected-sha256 SHA256`
+with independently selected CPU and digest.
+
 ## Read one CPU frequency policy
 
 ```sh
