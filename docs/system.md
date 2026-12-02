@@ -369,6 +369,16 @@ as an atomic snapshot, so the checker preserves each observation without
 deriving counts or enforcing arithmetic across them. Missing is not zero.
 The command does not allocate memory, change kernel limits, or inspect
 transparent huge pages.
+
+For an already saved report, validate it against the independently selected
+pool size and expected report SHA-256. A missing or changed pool has no
+counter table. This checks the saved bytes, not the target or allocation.
+
+```sh
+python3 -B scripts/check_hugetlb_pool_evidence.py --report hugetlb.json \
+    --size-kib 2048 --expected-sha256 "$HUGETLB_SHA256"
+```
+
 [Linux HugeTLB pools](https://docs.kernel.org/admin-guide/mm/hugetlbpage.html) ·
 [Linux 6.6 sysfs read implementation](https://github.com/torvalds/linux/blob/v6.6/mm/hugetlb.c#L3490-L3503)
 
