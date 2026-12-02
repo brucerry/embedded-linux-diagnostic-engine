@@ -396,3 +396,8 @@ eld-engine pcie d3cold-policy --device 0000:01:00.0
 
 This reads the selected function’s [Linux `d3cold_allowed` attribute](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-bus-pci).
 An observed `allowed: true` means the kernel policy permits D3cold if other requirements are met. It does not show that the function is currently in D3cold or can complete a suspend/resume cycle. A false reading is distinct from unavailable, invalid, or changed registration. The command never writes the policy or measures power.
+
+For saved evidence, use `python3 scripts/check_pci_d3cold_policy.py
+--report d3cold.json --device BDF --expected-sha256 SHA256`, with a digest and
+BDF supplied independently of the report. The offline check does not verify
+the hardware's identity or resample the device.
