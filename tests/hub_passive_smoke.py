@@ -13,6 +13,7 @@ from check_hub_evidence import (  # noqa: E402
     parse, read_bounded, verify, verify_numa_inventory, verify_pressure_snapshot,
 )
 from check_cpufreq_policy_evidence import verify as verify_cpufreq  # noqa: E402
+from check_memory_capacity_evidence import verify as verify_memory_capacity  # noqa: E402
 from plan_board_bringup import preview as bringup_preview  # noqa: E402
 from plan_hub_passive import plan  # noqa: E402
 
@@ -834,26 +835,10 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
             raise ValueError("version must reject extra arguments without stdout")
         if cap["contracts"].get("passive_memory_capacity") != {"schema": 1, "scope": "procfs_meminfo"}:
             raise ValueError("memory capacity contract differs from the capture")
-        memory = parse(invoke(binary, "memory", "capacity"))
-        fields = memory.pop("fields")
-        if memory != {"schema_version": 1, "kind": "memory_capacity",
-                      "scope": "procfs_meminfo", "pressure": "not_assessed"}:
-            raise ValueError("unexpected memory capacity scope")
-        if set(fields) != {"memory_total_bytes", "memory_available_bytes", "swap_total_bytes",
-                           "swap_free_bytes", "swap_cached_bytes", "zswap_physical_bytes",
-                           "zswap_original_bytes"}:
-            raise ValueError("unexpected memory capacity gauges")
-        for field in fields.values():
-            status = field["status"]
-            if status == "observed":
-                value = field.get("value")
-                if (set(field) != {"status", "value"} or type(value) is not str
-                        or not value.isascii() or not value.isdecimal() or len(value) > 20
-                        or str(int(value)) != value or int(value) > 2**64 - 1
-                        or int(value) % 1024 != 0):
-                    raise ValueError("invalid byte gauge")
-            elif status not in ("inaccessible", "invalid", "unavailable") or set(field) != {"status"}:
-                raise ValueError("invalid unavailable byte gauge")
+        memory = invoke(binary, "memory", "capacity")
+        evidence = verify_memory_capacity(memory, hashlib.sha256(memory).hexdigest())
+        if evidence["digest_selection"] != "matched" or evidence["device_sampled"]:
+            raise ValueError("unexpected offline memory capacity verification")
         smoke_baseline_capture(binary, directory)
         smoke_vmstat_capture(binary, directory, cap)
         smoke_vmstat_window(binary, directory, cap)

@@ -511,6 +511,16 @@ These gauges can overlap, do not show per-process usage, and do not measure
 paging rate or pressure; use `memory vmstat` or `pressure` for those other views.
 [Linux procfs memory fields](https://docs.kernel.org/filesystems/proc.html#meminfo)
 
+To validate a saved report offline against a separately recorded, trusted digest:
+
+```sh
+python3 scripts/check_memory_capacity_evidence.py --report capacity.json \
+    --expected-sha256 "$EXPECTED_SHA256"
+```
+
+The check validates the saved schema and digest. It does not sample the board,
+authenticate its origin, or interpret memory pressure.
+
 ## Read VM reclaim and swap counters
 
 Run `eld-engine memory vmstat` to read a single, bounded snapshot of
