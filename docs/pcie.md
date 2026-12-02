@@ -372,3 +372,14 @@ eld-engine pcie power-state --device 0000:01:00.0
 
 This reads the selected PCI function’s [Linux `power_state` attribute](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-bus-pci).
 It preserves the kernel’s D-state labels, including explicit `unknown` or `error`, separately from a missing attribute or a changed device registration. This is not a measurement of power draw, a PCIe link state, or the runtime-PM scheduler status. It neither wakes a device deliberately nor writes a power control.
+
+A collector can validate a saved report without resampling the device:
+
+```sh
+python3 scripts/check_pci_power_state.py --report power-state.json \
+  --device 0000:01:00.0 --expected-sha256 "$EXPECTED_SHA256"
+```
+
+Use the digest and BDF from the independently selected capture, not from the
+report itself. This verifies byte identity and schema, not the hardware’s
+identity or current state.
