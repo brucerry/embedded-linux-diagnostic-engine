@@ -623,6 +623,7 @@ fn capabilities() -> String {
             r#""passive_network_link_state":{{"schema":1,"scope":"explicit_interface_only","sample_relation":"separate_reads"}}, "#,
             r#""passive_network_interface_assignment":{{"schema":1,"scope":"explicit_interface_only","sample_relation":"separate_reads"}}, "#,
             r#""passive_network_carrier_directions":{{"schema":1,"scope":"explicit_interface_only","sample_relation":"separate_reads"}}, "#,
+            r#""passive_network_driver_info":{{"schema":1,"scope":"driver_reported_labels_only","abi_supported":{}}},"#,
             r#""passive_network_health":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--network-health-sample-ms"}},"#,
             r#""passive_pcie_expectation":{{"schema":1,"flag":"--require-pcie"}},"#,
             r#""pressure_series":{{"schema":1,"max_samples":{},"max_gap_ms":{},"qualification_flag":"--pressure-series-samples"}}}}}}"#,
@@ -635,6 +636,7 @@ fn capabilities() -> String {
         crate::nvidia_capture::MAX_CAPTURE_BYTES,
         crate::ras_capture::LIMIT,
         crate::tegrastats_capture::LIMIT,
+        crate::network_driver_live::SUPPORTED,
         crate::pressure::MAX_SAMPLES,
         crate::pressure::MAX_INTERVAL_MS,
     )

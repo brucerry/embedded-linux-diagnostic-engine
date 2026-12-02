@@ -154,6 +154,10 @@ index is checked on both sides of the query; it is not proof of continuous
 hardware identity. No packets are sent and no configuration is changed.
 The firmware label is driver-reported metadata, not a firmware integrity check.
 
+Verify a saved live report without querying the interface using
+`python3 scripts/check_network_driver_live.py --report driver.json --interface eth0 --expected-sha256 SHA256`.
+Use the independently selected interface and digest.
+
 ## Offline driver and firmware labels
 
 `eld-engine network driver-info-decode < captured-driver-info.bin` accepts one

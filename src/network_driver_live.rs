@@ -22,6 +22,7 @@ fn name_ok(name: &str) -> bool {
 ))]
 mod platform {
     use super::IFNAME;
+    pub(super) const SUPPORTED: bool = true;
     use std::ffi::{c_void, CString};
     use std::io;
     use std::os::raw::{c_char, c_int, c_uint};
@@ -113,10 +114,13 @@ mod platform {
     any(target_env = "gnu", target_env = "musl")
 )))]
 mod platform {
+    pub(super) const SUPPORTED: bool = false;
     pub(super) fn query(_interface: &str) -> Result<[u8; 196], &'static str> {
         Err("unsupported")
     }
 }
+
+pub(crate) const SUPPORTED: bool = platform::SUPPORTED;
 
 fn report(
     name: &str,
