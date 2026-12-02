@@ -296,6 +296,11 @@ offline list can include IDs outside its supported CPU configuration;
 it is not computed as present minus online. This command does not report
 the current process’s affinity or change CPU state.
 
+To check a previously saved JSON report offline, use
+`python3 scripts/check_cpu_availability.py --report cpu.json --expected-sha256 SHA256`
+with a digest selected independently of the file. Counts come from each
+observed list; no comparison between masks or affinity claim is inferred.
+
 ## Read one CPU frequency policy
 
 ```sh
