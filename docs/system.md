@@ -514,6 +514,19 @@ in the board bring-up planner to add this read-only command to a preview; the
 planner does not run it or claim firmware fields will exist on the target.
 [Linux DMI sysfs driver](https://github.com/torvalds/linux/blob/master/drivers/firmware/dmi-id.c)
 
+## Read the Linux clocksource
+
+```sh
+eld-engine kernel clocksource
+```
+
+The command reads Linux's current timekeeping source, the list exposed by
+`clocksource0`, and the current source again. Reads are separate. Agreement means
+the label matched at both reads, not uninterrupted continuity, accuracy,
+stability or successful time synchronization. The command never writes a
+sysfs setting.
+[Linux clocksource implementation](https://github.com/torvalds/linux/blob/master/kernel/time/clocksource.c)
+
 ## Read kernel uptime
 
 ```sh

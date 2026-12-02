@@ -340,6 +340,7 @@ fn help() {
   eld-engine thermal throttle --cpu 0
   eld-engine cpufreq policy --policy policy0
   eld-engine cpufreq stats --policy policy0
+  eld-engine kernel clocksource
   eld-engine kernel taint
   eld-engine kernel module --name MODULE
   eld-engine numa inventory
@@ -561,6 +562,7 @@ fn capabilities() -> String {
             r#""passive_kernel_module_labels":{{"schema":1,"scope":"explicit_module_only"}},"#,
             r#""passive_irq_affinity":{{"schema":1,"scope":"explicit_irq_only","sample_relation":"separate_reads"}},"#,
             r#""passive_irq_counts":{{"schema":1,"scope":"explicit_irq_only","sample_relation":"single_proc_read","max_cpu_columns":4096}},"#,
+            r#""passive_kernel_clocksource":{{"schema":1,"scope":"clocksource0_sysfs","sample_relation":"separate_reads"}}, "#,
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
@@ -659,11 +661,12 @@ pub(crate) fn run() -> Result<(), String> {
             }
         },
         "kernel" => match args {
+            [mode] if mode == "clocksource" => return crate::inventory::run_clocksource(),
             [mode] if mode == "taint" => return crate::kernel_taint::run(),
             [mode, flag, name] if mode == "module" && flag == "--name" => {
                 return crate::kernel_module::run(name);
             }
-            _ => return Err("expected kernel taint or kernel module --name MODULE".into()),
+            _ => return Err("expected kernel clocksource, kernel taint, or kernel module --name MODULE".into()),
         },
         "cpufreq" => match args {
             [mode, rest @ ..] if mode == "policy" => {

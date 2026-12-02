@@ -517,6 +517,70 @@ pub(crate) fn run_board_firmware() -> Result<(), String> {
     Ok(())
 }
 
+fn clocksource_labels(raw: &str, limit: usize) -> Option<Vec<&str>> {
+    let mut labels = Vec::new();
+    for token in raw.split_ascii_whitespace() {
+        if labels.len() == limit
+            || token.len() > 64
+            || !token
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+            || labels.contains(&token)
+        {
+            return None;
+        }
+        labels.push(token);
+    }
+    (!labels.is_empty()).then_some(labels)
+}
+
+fn active_clocksource(raw: Result<String, io::Error>) -> Observation {
+    match raw {
+        Ok(data) => clocksource_labels(&data, 1)
+            .map(|labels| Observation::Available(labels[0].to_owned()))
+            .unwrap_or(Observation::Invalid),
+        Err(e) => Observation::error(e),
+    }
+}
+
+fn clocksource_snapshot(mut read: impl FnMut(&str) -> Result<String, io::Error>) -> String {
+    const CURRENT: &str = "/sys/devices/system/clocksource/clocksource0/current_clocksource";
+    const AVAILABLE: &str = "/sys/devices/system/clocksource/clocksource0/available_clocksource";
+    let first = active_clocksource(read(CURRENT));
+    let available = match read(AVAILABLE) {
+        Ok(data) => clocksource_labels(&data, 64).map_or_else(
+            || Observation::Invalid.json(),
+            |values| {
+                format!(
+                    r#"{{"status":"observed","values":[{}]}}"#,
+                    values
+                        .iter()
+                        .map(|x| json_string(x))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
+            },
+        ),
+        Err(e) => Observation::error(e).json(),
+    };
+    let last = active_clocksource(read(CURRENT));
+    let agreement = match (&first, &last) {
+        (Observation::Available(a), Observation::Available(b)) if a == b => "same_label",
+        (Observation::Available(_), Observation::Available(_)) => "different_labels",
+        _ => "not_assessed",
+    };
+    format!(
+        r#"{{"schema_version":1,"kind":"kernel_clocksource","scope":"clocksource0_sysfs","sample_relation":"separate_reads","active_label_comparison":"{agreement}","active_before":{},"listed_sources":{available},"active_after":{}}}"#,
+        first.json(),
+        last.json()
+    )
+}
+
+pub(crate) fn run_clocksource() -> Result<(), String> {
+    println!("{}", clocksource_snapshot(|path| bounded(Path::new(path))));
+    Ok(())
+}
+
 fn resources() -> String {
     let cpus = metric("/sys/devices/system/cpu/online", |v| {
         id_count(v).map(u64::from)
@@ -1286,6 +1350,29 @@ pub(crate) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clocksource_snapshot_uses_only_fixed_reads_and_preserves_switch() {
+        assert!(clocksource_labels("tsc tsc", 64).is_none());
+        assert!(clocksource_labels("/sys/tsc", 64).is_none());
+        assert_eq!(
+            clocksource_labels("tsc hpet acpi_pm", 64).unwrap(),
+            ["tsc", "hpet", "acpi_pm"]
+        );
+        let mut calls = Vec::new();
+        let mut rows = ["tsc\n", "tsc hpet\n", "hpet\n"].into_iter();
+        let report = clocksource_snapshot(|path| {
+            calls.push(path.to_owned());
+            Ok(rows.next().unwrap().to_owned())
+        });
+        assert_eq!(calls.len(), 3);
+        assert_eq!(calls[0], calls[2]);
+        assert!(calls[1].ends_with("/available_clocksource"));
+        assert!(report.contains(r#""active_label_comparison":"different_labels""#));
+        assert!(
+            clocksource_snapshot(|_| Err(io::ErrorKind::NotFound.into())).contains("not_assessed")
+        );
+    }
 
     #[test]
     fn board_firmware_scope_excludes_sensitive_attributes() {

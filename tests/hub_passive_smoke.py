@@ -834,6 +834,15 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
                                  capture_output=True, timeout=15)
         if invalid.returncode != 1 or invalid.stdout:
             raise ValueError("version must reject extra arguments without stdout")
+        if cap["contracts"].get("passive_kernel_clocksource") != {
+                "schema": 1, "scope": "clocksource0_sysfs", "sample_relation": "separate_reads"}:
+            raise ValueError("unexpected kernel clocksource capability")
+        clocksource = parse(invoke(binary, "kernel", "clocksource"))
+        if (clocksource.get("kind") != "kernel_clocksource"
+                or clocksource.get("scope") != "clocksource0_sysfs"
+                or clocksource.get("sample_relation") != "separate_reads"
+                or clocksource.get("active_label_comparison") not in ("same_label", "different_labels", "not_assessed")):
+            raise ValueError("unexpected kernel clocksource observation")
         if cap["contracts"].get("passive_board_firmware") != {
                 "schema": 1, "scope": "dmi_bios_metadata", "sample_relation": "separate_reads"}:
             raise ValueError("unexpected board firmware capability")
