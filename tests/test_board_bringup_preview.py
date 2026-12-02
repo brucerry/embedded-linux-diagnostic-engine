@@ -716,6 +716,29 @@ class BoardBringupTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 step(bad)
 
+    def test_aspm_policy_preview_is_explicit_and_never_per_link(self):
+        key = "passive_pcie_aspm_policy"
+        contract = {"schema": 1, "scope": "global_sysfs_setting_only"}
+
+        def steps(request=False):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie_aspm_policy=request)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("aspm-policy", plan["passive_plan"]["argv"])
+            return [r for r in plan["steps"] if r["id"] == "global_pcie_aspm_policy"]
+
+        self.assertEqual(steps(), [])
+        with self.assertRaises(ValueError):
+            steps(1)
+        for invalid in (None, {**contract, "schema": True}, {**contract, "scope": "per_link"}):
+            self.cap["contracts"][key] = invalid
+            self.assertEqual(steps(True), [{"id": "global_pcie_aspm_policy", "status": "unsupported"}])
+        self.cap["contracts"][key] = contract
+        planned, = steps(True)
+        self.assertEqual(planned["argv"], ["eld-engine", "pcie", "aspm-policy"])
+        self.assertEqual(planned["max_stdout_bytes"], 2048)
+        self.assertEqual(planned["link_state"], "not_assessed")
+        self.assertEqual(planned["state_change"], "none")
+
     def test_thp_policy_is_opt_in_and_requires_matching_global_scope(self):
         def step(requested=False):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",

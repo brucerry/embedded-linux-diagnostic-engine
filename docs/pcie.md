@@ -358,3 +358,8 @@ To verify saved bytes offline, use `python3 scripts/check_pcie_aspm_policy.py
 --report REPORT.json --expected-sha256 SHA256`. Select the expected digest
 independently. A verified report does not authenticate the target, read a
 current value, or establish a link power state.
+
+The offline board bring-up planner can preview this standalone command with
+`--pcie-aspm-policy` and the exact advertised global capability. It does not
+add the observation to the default run, select a link, change policy, or
+execute the command.

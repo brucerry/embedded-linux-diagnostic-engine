@@ -42,7 +42,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             network_pci_interface=None, accelerator_correlation=False, throttle_cpu=None,
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
             steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None, pcie_runtime_pm_device=None,
-            pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None):
+            pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None, pcie_aspm_policy=False):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if pcie_sriov_device is not None:
@@ -157,6 +157,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
         check(valid_cooling_device(cooling_device), "invalid requested cooling device")
     if usb_device is not None:
         check(valid_usb_device(usb_device), "invalid requested USB topology device")
+    check(type(pcie_aspm_policy) is bool, "invalid PCIe ASPM policy request")
     check(type(thp_policy) is bool, "invalid THP policy request")
     check(type(kernel_taint) is bool, "invalid kernel taint request")
     check(type(accelerator_correlation) is bool, "invalid accelerator correlation request")
@@ -403,6 +404,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                               "--port", str(rdma_port)], scope="standalone_readonly",
                         max_stdout_bytes=RDMA_REPORT_LIMIT, throughput="not_assessed")
         steps.append(step)
+    if pcie_aspm_policy:
+        row = contracts.get("passive_pcie_aspm_policy")
+        selected = (type(row) is dict and type(row.get("schema")) is int
+                    and row == {"schema": 1, "scope": "global_sysfs_setting_only"})
+        step = {"id": "global_pcie_aspm_policy", "status": "planned" if selected else "unsupported"}
+        if selected:
+            step.update(argv=["eld-engine", "pcie", "aspm-policy"], scope="standalone_readonly",
+                        max_stdout_bytes=2048, link_state="not_assessed", power="not_assessed",
+                        state_change="none")
+        steps.append(step)
     if thp_policy:
         row = contracts.get("passive_thp_policy")
         selected = (type(row) is dict and type(row.get("schema")) is int and row["schema"] == 1
@@ -624,6 +635,7 @@ def main():
     cli.add_argument("--sata-link", help="preview one selected SATA topology link")
     cli.add_argument("--thermal-cooling-device", help="preview one cooling device state")
     cli.add_argument("--usb-link-device", help="preview a selected read-only USB topology link")
+    cli.add_argument("--pcie-aspm-policy", action="store_true", help="preview a read-only global PCIe ASPM observation")
     cli.add_argument("--thp-policy", action="store_true", help="preview read-only global THP settings")
     cli.add_argument("--rdma-device", help="preview one local RDMA port with --rdma-port")
     cli.add_argument("--rdma-port", type=int)
@@ -658,7 +670,8 @@ def main():
                       pcie_runtime_pm_device=args.pcie_runtime_pm_device,
                       pcie_runtime_pm_window_device=args.pcie_runtime_pm_window_device,
                       pcie_runtime_pm_window_ms=args.pcie_runtime_pm_window_ms,
-                      pcie_reset_methods_device=args.pcie_reset_methods_device)
+                      pcie_reset_methods_device=args.pcie_reset_methods_device,
+                      pcie_aspm_policy=args.pcie_aspm_policy)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
