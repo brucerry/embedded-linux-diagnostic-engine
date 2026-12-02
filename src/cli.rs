@@ -337,6 +337,7 @@ fn help() {
   eld-engine hwmon fan --sensor hwmon0 --channel 1
   eld-engine hwmon power --sensor hwmon0 --channel 1
   eld-engine thermal cooling --device cooling_device0
+  eld-engine thermal trip --zone thermal_zone0 --trip 0
   eld-engine thermal throttle --cpu 0
   eld-engine cpu availability
   eld-engine cpu topology --cpu 0
@@ -605,6 +606,7 @@ fn capabilities() -> String {
             r#""passive_vmstat_reclaim":{{"schema":1,"scope":"system_wide_vm_event_counters"}},"#,
             r#""passive_thp_policy":{{"schema":1,"scope":"global_sysfs_settings_only"}},"#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
+            r#""passive_thermal_trip":{{"schema":1,"scope":"kernel_trip_attributes_only","sample_relation":"separate_reads"}},"#,
             r#""passive_thermal_cooling_state":{{"schema":1,"scope":"explicit_cooling_device_only"}},"#,
             r#""passive_hwmon_voltage":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"millivolt"}},"#,
             r#""passive_hwmon_fan":{{"schema":1,"scope":"explicit_sensor_channel_only","unit":"rpm"}},"#,
@@ -722,7 +724,12 @@ pub(crate) fn run() -> Result<(), String> {
                 )?;
                 return crate::thermal_throttle::run(opts.number("--cpu").ok_or("missing --cpu")?);
             }
-            _ => return Err("expected thermal cooling or throttle with explicit selection".into()),
+            [mode, rest @ ..] if mode == "trip" => {
+                let opts = Options::parse("thermal trip", rest,
+                    &[("--zone", Kind::Text), ("--trip", Number(0, crate::thermal_trip::MAX_TRIP))])?;
+                return crate::thermal_trip::run(opts.text("--zone")?, opts.number("--trip").ok_or("missing --trip")?);
+            }
+            _ => return Err("expected thermal cooling, trip or throttle with explicit selection".into()),
         },
         "hwmon" => {
             match args {

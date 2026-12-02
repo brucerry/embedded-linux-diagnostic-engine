@@ -40,6 +40,7 @@ These commands do not generate test traffic or write to the selected device.
 | [Linux powercap](docs/power.md#read-saved-linux-powercap-inventory) | `eld-engine inventory` | Kernel-reported zone counters and optional power readings; not a health verdict |
 | [Board, CPU, memory, thermal](docs/system.md#read-host-resource-inventory) | `eld-engine inventory` | Board and kernel metadata, resources, and available thermal and error counters |
 | [Thermal sampling window](docs/system.md#inspect-one-saved-thermal-zone) | `eld-engine inventory --thermal-sample-ms 240` | Two passive temperature observations and comparable changes; no cooling load test |
+| [Thermal trip point](docs/system.md#read-one-thermal-trip-point) | `eld-engine thermal trip --zone thermal_zone0 --trip 0` | One selected kernel threshold and hysteresis; no thermal policy writes or trip activation |
 | [hwmon temperature](docs/system.md#read-one-hwmon-temperature-channel) | `eld-engine hwmon temperature --sensor hwmon0 --channel 1` | One selected raw temperature-channel reading, without assuming units |
 | [hwmon voltage](docs/power.md#read-one-hwmon-voltage-channel) | `eld-engine hwmon voltage --sensor hwmon0 --channel 0` | Kernel-reported millivolts from one selected channel |
 | [hwmon instantaneous power](docs/power.md#read-one-hwmon-power-channel) | `eld-engine hwmon power --sensor hwmon0 --channel 1` | Kernel-reported microwatts from one selected channel |

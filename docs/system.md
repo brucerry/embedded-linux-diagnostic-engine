@@ -235,6 +235,19 @@ python3 -B tests/hub_passive_smoke.py ./eld-engine --fan-sensor hwmon0 --fan-cha
 An unavailable channel exercises the reporting path only; it is not a fan or
 cooling qualification. A measured zero remains a separate observation.
 
+## Read one thermal trip point
+
+```sh
+eld-engine thermal trip --zone thermal_zone0 --trip 0
+```
+
+Reads one selected thermal zone's kernel trip type, temperature threshold
+and hysteresis in millidegrees Celsius when exposed by the
+[Linux thermal sysfs interface](https://docs.kernel.org/driver-api/thermal/sysfs-api.html).
+The fields are read separately; a registered zone does not imply that the
+requested trip exists. This does not write thermal policy, measure current
+temperature, validate a safety threshold or trigger a trip.
+
 ## Read one thermal cooling device
 
 ```sh
