@@ -289,3 +289,7 @@ python3 scripts/check_pcie_runtime_pm.py --report runtime-pm.json \
 ```
 
 Matching bytes do not authenticate the device or prove a physical power state.
+Matching BDFs and a valid digest also do not prove that two saved reports
+come from the same boot or PCI function registration. Do not subtract these
+standalone counters, infer uptime fractions, or report a state transition
+between files as if registration continuity had been verified.

@@ -117,6 +117,36 @@ mod tests {
     }
 
     #[test]
+    fn version_one_snapshots_cannot_prove_registration_continuity() {
+        let root =
+            std::env::temp_dir().join(format!("eld-pci-rpm-continuity-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let id = "0000:01:00.0";
+        let pci = devices.join(id);
+        let power = pci.join("power");
+        fs::create_dir_all(&power).unwrap();
+        fs::create_dir(&index).unwrap();
+        symlink(&pci, index.join(id)).unwrap();
+        let write_sample = || {
+            fs::write(power.join("runtime_status"), "active\n").unwrap();
+            fs::write(power.join("runtime_active_time"), "5\n").unwrap();
+            fs::write(power.join("runtime_suspended_time"), "0\n").unwrap();
+        };
+        write_sample();
+        let first = report(&index, &devices, id).unwrap();
+        let old_identity = (directory_identity(&pci), directory_identity(&power));
+        // Retain the old registration so its inodes cannot be recycled.
+        fs::rename(&pci, devices.join("former-registration")).unwrap();
+        fs::create_dir_all(&power).unwrap();
+        write_sample();
+        assert_ne!(old_identity.0, directory_identity(&pci));
+        assert_ne!(old_identity.1, directory_identity(&power));
+        assert_eq!(first, report(&index, &devices, id).unwrap());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn runtime_pm_rejects_unexpected_text_and_preserves_u64() {
         assert!(state("runtime unknown").is_err());
         assert_eq!(state("unsupported").unwrap(), r#""unsupported""#);
