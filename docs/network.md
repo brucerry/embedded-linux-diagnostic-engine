@@ -106,6 +106,17 @@ observed kernel value, not a successful connectivity check. The command does not
 read addresses, change link settings, start self-tests, or send packets.
 See the [Linux operational-state guide](https://www.kernel.org/doc/html/v6.8/networking/operstates.html).
 
+For saved evidence, independently select the interface and expected SHA-256:
+
+```sh
+python3 scripts/check_network_link_state.py --interface eth0 \
+  --report link-state.json --expected-sha256 "$EXPECTED_SHA256"
+```
+
+The checker reads only the saved file. It rejects changed bytes and unexpected
+fields, keeps missing driver flags distinct from observed false, and does not
+infer connectivity from any reported state.
+
 ## Driver binding for one interface
 
 `eld-engine network driver --interface eth0` reads only the selected
