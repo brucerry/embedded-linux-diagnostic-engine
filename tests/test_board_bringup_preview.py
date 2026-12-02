@@ -17,6 +17,31 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_board_firmware_preview_does_not_claim_board_support(self):
+        def selected(explicit=False):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             board_firmware=explicit)
+            self.assertEqual(result["execution"], "none")
+            return [x for x in result["steps"] if x["id"] == "selected_board_firmware"]
+
+        self.assertEqual(selected(), [])
+        missing = [{"id": "selected_board_firmware", "status": "unsupported"}]
+        self.assertEqual(selected(True), missing)
+        key = "passive_board_firmware"
+        row = {"schema": 1, "scope": "dmi_bios_metadata", "sample_relation": "separate_reads"}
+        self.cap["contracts"][key] = row.copy()
+        self.assertEqual(selected(True), [{
+            "id": "selected_board_firmware", "status": "planned",
+            "argv": ["eld-engine", "board", "firmware"], "scope": "standalone_readonly",
+            "max_stdout_bytes": 8192, "device_tree_firmware": "not_assessed",
+            "device_support": "not_verified", "firmware_authenticity": "not_verified",
+        }])
+        for change in ({"schema": True}, {"scope": "device_tree"}, {"sample_relation": "atomic"}, {"extra": 1}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected(True), missing)
+        with self.assertRaises(ValueError):
+            selected(1)
+
     def test_memory_capacity_preview_is_opt_in_and_requires_exact_contract(self):
         def selected(requested=False):
             result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", memory_capacity=requested)

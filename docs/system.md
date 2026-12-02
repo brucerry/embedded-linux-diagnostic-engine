@@ -508,6 +508,10 @@ vendor, version and the reported date text. It does not read serial numbers,
 UUIDs, EFI variables, firmware contents, or Secure Boot state. It does not
 authenticate firmware or interpret the date label. A device-tree-only board
 or container may expose none of the fields; each field reports its own status.
+On those targets, use the board inventory for device-tree model and compatible
+labels instead. Neither label is a bootloader version. Use `--board-firmware`
+in the board bring-up planner to add this read-only command to a preview; the
+planner does not run it or claim firmware fields will exist on the target.
 [Linux DMI sysfs driver](https://github.com/torvalds/linux/blob/master/drivers/firmware/dmi-id.c)
 
 ## Read kernel uptime
