@@ -265,3 +265,17 @@ python3 scripts/check_pcie_sriov_evidence.py --report sriov.json \
 
 This validates structure and byte identity, not hardware identity, live VF
 state, or isolation.
+
+## Inspect PCI runtime power management
+
+```sh
+eld-engine pcie runtime-pm --device 0000:01:00.0
+```
+
+This reads one function's Linux runtime-PM state and accumulated active and
+suspended milliseconds. The counters are decimal strings to preserve the full
+integer in JSON consumers. The attributes are sampled separately. A zero
+counter is distinct from a missing attribute, and the kernel's
+`unsupported` or `error` label is distinct from a failed read. This does not
+toggle power settings, measure energy or latency, or infer the PCI hardware
+power state. [Linux runtime power sysfs ABI](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-devices-power)
