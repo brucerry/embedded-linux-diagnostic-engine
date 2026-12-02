@@ -21,6 +21,32 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_cpu_topology_preview_requires_explicit_selection_and_exact_contract(self):
+        key, step_id = "passive_cpu_topology", "selected_cpu_topology"
+        def selected(cpu=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", cpu_topology_cpu=cpu)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("topology", result["passive_plan"]["argv"])
+            return [step for step in result["steps"] if step["id"] == step_id]
+
+        for cpu in (-1, 10000000, False, "0"):
+            with self.subTest(cpu=cpu), self.assertRaisesRegex(ValueError, "CPU topology index"):
+                selected(cpu)
+        fallback = [{"id": step_id, "status": "unsupported"}]
+        self.assertEqual(selected(0), fallback)
+        row = {"schema": 1, "scope": "kernel_labels_only", "sample_relation": "separate_reads"}
+        for change in ({"schema": True}, {"scope": "physical_verified"}, {"sample_relation": "atomic"}, {"extra": 1}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected(0), fallback)
+        self.cap["contracts"][key] = row
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected(0), [{
+            "id": step_id, "status": "planned",
+            "argv": ["eld-engine", "cpu", "topology", "--cpu", "0"],
+            "scope": "standalone_readonly", "max_stdout_bytes": 131072,
+            "physical_topology": "not_verified", "state_change": "none",
+        }])
+
     def test_cpu_availability_preview_requires_exact_opt_in_contract(self):
         key, step_id = "passive_cpu_availability", "selected_cpu_availability"
         def selected(flag=False):

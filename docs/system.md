@@ -321,6 +321,10 @@ To verify a saved report offline without sampling the host, use
 `python3 scripts/check_cpu_topology.py --report topology.json --cpu 0 --expected-sha256 SHA256`
 with independently selected CPU and digest.
 
+With a capability capture and independently selected digest, use
+`scripts/plan_board_bringup.py --cpu-topology-cpu 0` to preview the
+standalone command without running it or adding it to the default batch.
+
 ## Read one CPU frequency policy
 
 ```sh
