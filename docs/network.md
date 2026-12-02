@@ -44,6 +44,17 @@ carrier transitions for the current interface registration, not throughput,
 packet loss, or the cause of a link flap. This command does not send traffic,
 reconfigure interfaces, or compute changes between invocations.
 
+To check a saved report without touching the board, provide the interface and
+the SHA-256 from its trusted capture record:
+
+```sh
+python3 scripts/check_network_carrier_directions.py --report carrier.json \
+  --interface eth0 --expected-sha256 "$EXPECTED_SHA256"
+```
+
+The offline checker verifies the saved bytes and report structure. It does not
+resample the interface, measure counter changes, or establish current link health.
+
 ## Driver binding for one interface
 
 `eld-engine network driver --interface eth0` reads only the selected
