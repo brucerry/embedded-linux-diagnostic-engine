@@ -338,6 +338,10 @@ sharing lists are separate readings. Kernel sizes reported in KiB are
 converted to bytes; unavailable attributes are not reported as zero.
 There is no cache load, latency or bandwidth measurement.
 
+Saved reports can be checked offline with
+`python3 scripts/check_cpu_cache.py --report cache.json --cpu 0 --index 0 --expected-sha256 SHA256`.
+Select the CPU, index and digest independently of the report.
+
 ## Read one CPU frequency policy
 
 ```sh
