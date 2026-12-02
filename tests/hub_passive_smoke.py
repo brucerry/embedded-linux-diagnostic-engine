@@ -834,6 +834,27 @@ def smoke(binary, pcie_health_device=None, cpufreq_policy=None, usb_device=None,
                                  capture_output=True, timeout=15)
         if invalid.returncode != 1 or invalid.stdout:
             raise ValueError("version must reject extra arguments without stdout")
+        if cap["contracts"].get("passive_board_firmware") != {
+                "schema": 1, "scope": "dmi_bios_metadata", "sample_relation": "separate_reads"}:
+            raise ValueError("unexpected board firmware capability")
+        firmware = parse(invoke(binary, "board", "firmware"))
+        fields = firmware.pop("fields")
+        if firmware != {"schema_version": 1, "kind": "board_firmware",
+                        "scope": "dmi_bios_metadata", "sample_relation": "separate_reads"}:
+            raise ValueError("unexpected board firmware scope")
+        if type(fields) is not dict or fields.keys() != {"vendor", "version", "date_label"}:
+            raise ValueError("unexpected board firmware fields")
+        for field in fields.values():
+            if type(field) is not dict:
+                raise ValueError("unexpected board firmware value")
+            status = field.get("status")
+            if status == "observed":
+                value = field.get("value")
+                if (field.keys() != {"status", "value"} or type(value) is not str
+                        or not 0 < len(value.encode("utf-8")) <= 256):
+                    raise ValueError("invalid observed DMI label")
+            elif status not in ("invalid", "unavailable", "inaccessible") or field.keys() != {"status"}:
+                raise ValueError("invalid withheld DMI label")
         if cap["contracts"].get("passive_boot_uptime") != {
                 "schema": 1, "scope": "procfs_uptime", "unit": "centiseconds"}:
             raise ValueError("boot uptime capability differs from the capture")

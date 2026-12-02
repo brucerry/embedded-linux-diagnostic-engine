@@ -324,6 +324,7 @@ fn help() {
         "Usage:
   eld-engine capabilities
   eld-engine memory hugepages --size-kib 2048
+  eld-engine board firmware
   eld-engine boot uptime
   eld-engine memory capacity
   eld-engine memory thp-policy
@@ -551,6 +552,7 @@ fn capabilities() -> String {
             r#""pcie_saved_snapshot":{{"schema":1,"flag":"--save-snapshot","continuity_metadata":"private_export"}},"#,
             r#""network_peer_receipt":{{"schema":1,"flag":"--peer-receipt","traffic":"explicit_peer_only"}},"#,
             r#""passive_observation_timeline":{{"schema":1,"flag":"--include-timeline","execution":"sequential"}},"#,
+            r#""passive_board_firmware":{{"schema":1,"scope":"dmi_bios_metadata","sample_relation":"separate_reads"}}, "#,
             r#""passive_boot_uptime":{{"schema":1,"scope":"procfs_uptime","unit":"centiseconds"}}, "#,
             r#""passive_memory_capacity":{{"schema":1,"scope":"procfs_meminfo"}},"#,
             r#""passive_hugetlb_pool":{{"schema":1,"scope":"explicit_page_size_only"}},"#,
@@ -618,6 +620,10 @@ pub(crate) fn run() -> Result<(), String> {
     }
     let (command, args) = args.split_first().expect("command is present");
     let (spec, subject) = match command.as_str() {
+        "board" => match args {
+            [mode] if mode == "firmware" => return crate::inventory::run_board_firmware(),
+            _ => return Err("expected 'board firmware'. See --help.".into()),
+        },
         "boot" => match args {
             [mode] if mode == "uptime" => return crate::inventory::run_boot_uptime(),
             _ => return Err("expected 'boot uptime'. See --help.".into()),

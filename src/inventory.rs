@@ -499,6 +499,24 @@ pub(crate) fn run_boot_uptime() -> Result<(), String> {
     Ok(())
 }
 
+fn board_firmware_snapshot(mut read: impl FnMut(&str) -> Observation) -> String {
+    // Limit the public report to version metadata: no host/board serials, UUIDs or firmware contents.
+    let vendor = read("/sys/class/dmi/id/bios_vendor");
+    let version = read("/sys/class/dmi/id/bios_version");
+    let date = read("/sys/class/dmi/id/bios_date");
+    format!(
+        r#"{{"schema_version":1,"kind":"board_firmware","scope":"dmi_bios_metadata","sample_relation":"separate_reads","fields":{{"vendor":{},"version":{},"date_label":{}}}}}"#,
+        vendor.json(),
+        version.json(),
+        date.json()
+    )
+}
+
+pub(crate) fn run_board_firmware() -> Result<(), String> {
+    println!("{}", board_firmware_snapshot(text));
+    Ok(())
+}
+
 fn resources() -> String {
     let cpus = metric("/sys/devices/system/cpu/online", |v| {
         id_count(v).map(u64::from)
@@ -1268,6 +1286,31 @@ pub(crate) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn board_firmware_scope_excludes_sensitive_attributes() {
+        let mut read = Vec::new();
+        let report = board_firmware_snapshot(|path| {
+            read.push(path.to_owned());
+            match path.rsplit('/').next() {
+                Some("bios_vendor") => Observation::Available("Vendor \"quoted\"".into()),
+                Some("bios_version") => Observation::Unavailable,
+                Some("bios_date") => Observation::Inaccessible,
+                _ => panic!("unexpected firmware attribute"),
+            }
+        });
+        assert_eq!(
+            read,
+            [
+                "/sys/class/dmi/id/bios_vendor",
+                "/sys/class/dmi/id/bios_version",
+                "/sys/class/dmi/id/bios_date",
+            ]
+        );
+        assert!(report.contains(r#""vendor":{"status":"observed","value":"Vendor \"quoted\""}"#));
+        assert!(report.contains(r#""version":{"status":"unavailable"}"#));
+        assert!(report.contains(r#""date_label":{"status":"inaccessible"}"#));
+    }
 
     #[test]
     fn uptime_is_exact_to_centiseconds_and_fails_closed() {

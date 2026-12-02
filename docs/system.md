@@ -497,6 +497,19 @@ details. Do not add the details to the totals or require an exact sum
 across separate live reads. Location detail is a single observation
 and cannot be combined with the time-window option.
 
+## Read DMI firmware labels
+
+```sh
+eld-engine board firmware
+```
+
+This command makes three separate, bounded reads of Linux DMI BIOS labels:
+vendor, version and the reported date text. It does not read serial numbers,
+UUIDs, EFI variables, firmware contents, or Secure Boot state. It does not
+authenticate firmware or interpret the date label. A device-tree-only board
+or container may expose none of the fields; each field reports its own status.
+[Linux DMI sysfs driver](https://github.com/torvalds/linux/blob/master/drivers/firmware/dmi-id.c)
+
 ## Read kernel uptime
 
 ```sh
