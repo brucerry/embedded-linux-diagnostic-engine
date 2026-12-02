@@ -375,7 +375,7 @@ pool size and expected report SHA-256. A missing or changed pool has no
 counter table. This checks the saved bytes, not the target or allocation.
 
 ```sh
-python3 -B scripts/check_hugetlb_pool_evidence.py --report hugetlb.json \
+python3 -B scripts/check_hugetlb_evidence.py --report hugetlb.json \
     --size-kib 2048 --expected-sha256 "$HUGETLB_SHA256"
 ```
 

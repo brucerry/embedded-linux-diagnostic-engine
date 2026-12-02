@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -84,3 +85,26 @@ class HugeTLBEvidenceTest(unittest.TestCase):
                 )
                 self.assertEqual(refused.returncode, 1)
                 self.assertEqual(refused.stdout, "")
+
+
+    def test_external_report_must_be_a_bounded_regular_file(self):
+        raw = json.dumps(self.observed()).encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        script = Path(__file__).resolve().parents[1] / "scripts/check_hugetlb_evidence.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            actual = root / "actual.json"
+            actual.write_bytes(raw)
+            alias = root / "alias.json"
+            alias.symlink_to(actual)
+            fifo = root / "report.pipe"
+            os.mkfifo(fifo)
+            for path in (root, alias, fifo):
+                with self.subTest(path=path.name):
+                    refused = subprocess.run(
+                        [sys.executable, "-B", str(script), "--report", str(path),
+                         "--size-kib", "2048", "--expected-sha256", digest],
+                        timeout=5, capture_output=True, check=False,
+                    )
+                    self.assertEqual(refused.returncode, 1)
+                    self.assertEqual(refused.stdout, b"")
