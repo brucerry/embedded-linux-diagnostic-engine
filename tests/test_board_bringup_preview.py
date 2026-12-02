@@ -21,6 +21,35 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_network_driver_preview_requires_explicit_interface_and_supported_abi(self):
+        key, step_id = "passive_network_driver_info", "selected_network_driver_info"
+
+        def selected(interface=None):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json",
+                             network_driver_interface=interface)
+            self.assertEqual(result["execution"], "none")
+            self.assertNotIn("driver-info", result["passive_plan"]["argv"])
+            return [step for step in result["steps"] if step["id"] == step_id]
+
+        for interface in (True, "../eth0", ".", "..", "eth0;cmd", "", "1234567890123456"):
+            with self.subTest(interface=interface), self.assertRaisesRegex(ValueError, "NIC driver"):
+                selected(interface)
+        fallback = [{"id": step_id, "status": "unsupported"}]
+        self.assertEqual(selected("eth0"), fallback)
+        row = {"schema": 1, "scope": "driver_reported_labels_only", "abi_supported": True}
+        for change in ({"abi_supported": False}, {"abi_supported": 1}, {"schema": True},
+                       {"scope": "firmware_verified"}, {"extra": 1}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected("eth0"), fallback)
+        self.cap["contracts"][key] = row
+        self.assertEqual(selected(), [])
+        self.assertEqual(selected("eth0.1"), [{
+            "id": step_id, "status": "planned",
+            "argv": ["eld-engine", "network", "driver-info", "--interface", "eth0.1"],
+            "scope": "standalone_readonly", "max_stdout_bytes": 4096,
+            "hardware_health": "not_assessed", "state_change": "none",
+        }])
+
     def test_thermal_trip_preview_requires_pair_and_exact_read_only_contract(self):
         key, step_id = "passive_thermal_trip", "selected_thermal_trip"
 

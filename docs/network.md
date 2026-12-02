@@ -158,6 +158,10 @@ Verify a saved live report without querying the interface using
 `python3 scripts/check_network_driver_live.py --report driver.json --interface eth0 --expected-sha256 SHA256`.
 Use the independently selected interface and digest.
 
+With verified saved capabilities, add `--network-driver-interface eth0`
+to `scripts/plan_board_bringup.py` for a read-only command preview.
+An unsupported ABI produces no command; nothing runs or joins the default batch.
+
 ## Offline driver and firmware labels
 
 `eld-engine network driver-info-decode < captured-driver-info.bin` accepts one

@@ -6,6 +6,7 @@ import re
 
 from check_cpu_cache import LIMIT as CPU_CACHE_LIMIT
 from check_thermal_trip import LIMIT as THERMAL_TRIP_LIMIT, ZONE as THERMAL_ZONE
+from check_network_driver_live import IFNAME as DRIVER_IFNAME, LIMIT as DRIVER_REPORT_LIMIT
 from check_memory_capacity_evidence import MAX_BYTES as MEMORY_CAPACITY_LIMIT
 from check_irq_affinity import LIMIT as IRQ_REPORT_LIMIT, MAX_IRQ
 from check_irq_counts import LIMIT as IRQ_COUNTS_LIMIT
@@ -45,7 +46,8 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             rdma_device=None, rdma_port=None, thp_policy=False, i2c_bus=None, usb_device=None, cooling_device=None, sata_link=None, block_device=None, voltage_sensor=None, voltage_channel=None, block_queue_device=None, fan_sensor=None, fan_channel=None, power_sensor=None, power_channel=None, temperature_sensor=None, temperature_channel=None, hugetlb_size_kib=None, kernel_module=None, pcie_locality_device=None, hdmi_connector=None, vmstat_window_ms=None, edac_window_controller=None, edac_window_ms=None, irq_affinity_number=None, pcie_irqs_device=None, irq_counts_number=None,
             steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None, pcie_runtime_pm_device=None,
             pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None, pcie_aspm_policy=False, pci_power_state_device=None, pci_d3cold_policy_device=None, edac_scrub_rate_controller=None, cpu_availability=False, cpu_topology_cpu=None,
-            cpu_cache_cpu=None, cpu_cache_index=None, thermal_trip_zone=None, thermal_trip_index=None):
+            cpu_cache_cpu=None, cpu_cache_index=None, thermal_trip_zone=None, thermal_trip_index=None,
+            network_driver_interface=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if pcie_sriov_device is not None:
@@ -118,6 +120,9 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
     if nic_requested:
         check(valid_nic_interface(network_interface) and type(network_sample_ms) is int
               and 1 <= network_sample_ms <= 2000, "provide one interface and a bounded NIC window")
+    if network_driver_interface is not None:
+        check(type(network_driver_interface) is str and DRIVER_IFNAME.fullmatch(network_driver_interface)
+              and network_driver_interface not in (".", ".."), "invalid NIC driver interface")
     if network_pci_interface is not None:
         check(valid_nic_interface(network_pci_interface), "invalid requested PCI mapping interface")
     if nvme_controller is not None:
@@ -671,6 +676,17 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
                         scope="standalone_readonly", max_stdout_bytes=THERMAL_TRIP_LIMIT,
                         state_change="none")
         steps.append(step)
+    if network_driver_interface is not None:
+        row = contracts.get("passive_network_driver_info")
+        supported = (type(row) is dict and type(row.get("schema")) is int
+                     and row.get("abi_supported") is True
+                     and row == {"schema": 1, "scope": "driver_reported_labels_only", "abi_supported": True})
+        step = {"id": "selected_network_driver_info", "status": "planned" if supported else "unsupported"}
+        if supported:
+            step.update(argv=["eld-engine", "network", "driver-info", "--interface", network_driver_interface],
+                        scope="standalone_readonly", max_stdout_bytes=DRIVER_REPORT_LIMIT,
+                        hardware_health="not_assessed", state_change="none")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -702,6 +718,7 @@ def main():
     cli.add_argument("--steering-queue", help="explicit rx-N or tx-N with --steering-interface")
     cli.add_argument("--network-interface")
     cli.add_argument("--network-sample-ms", type=int)
+    cli.add_argument("--network-driver-interface", help="preview read-only driver labels for one selected interface")
     cli.add_argument("--network-pci-interface", help="preview a separate read-only PCI mapping")
     cli.add_argument("--nvme-controller")
     cli.add_argument("--mmc-card")
@@ -783,7 +800,7 @@ def main():
                       cpu_availability=args.cpu_availability,
                       cpu_topology_cpu=args.cpu_topology_cpu, cpu_cache_cpu=args.cpu_cache_cpu,
                       cpu_cache_index=args.cpu_cache_index, thermal_trip_zone=args.thermal_trip_zone,
-                      thermal_trip_index=args.thermal_trip_index)
+                      thermal_trip_index=args.thermal_trip_index, network_driver_interface=args.network_driver_interface)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))
