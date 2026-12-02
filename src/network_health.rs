@@ -528,6 +528,47 @@ pub(crate) fn run_queue_steering(name: &str, queue: &str) -> Result<(), String> 
     Ok(())
 }
 
+fn carrier_directions(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
+    if !interface_name(name) {
+        return Err("expected a Linux interface name of 1 to 15 safe characters".into());
+    }
+    let name_json = json_string(name);
+    let from = || identity(index, devices, name);
+    let unavailable = |state| {
+        format!(
+            r#"{{"schema_version":1,"kind":"network_carrier_directions","interface":{name_json},"status":"{state}"}}"#
+        )
+    };
+    let initial = match from() {
+        Ok(value) => value,
+        Err(state) => return Ok(unavailable(state)),
+    };
+    let port = &initial.0;
+    let before = read_field(&port.join("ifindex"), unsigned);
+    let up = read_field(&port.join("carrier_up_count"), decimal);
+    let down = read_field(&port.join("carrier_down_count"), decimal);
+    let after = read_field(&port.join("ifindex"), unsigned);
+    if from().as_ref() != Ok(&initial) || before != after {
+        return Ok(unavailable("changed"));
+    }
+    if !matches!(before, Ok(number) if number > 0) {
+        return Ok(unavailable("identity_unavailable"));
+    }
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"network_carrier_directions","interface":{name_json},"status":"observed","sample_relation":"separate_reads","carrier_up_count":{},"carrier_down_count":{}}}"#,
+        field_json(up, |text| text),
+        field_json(down, |text| text)
+    ))
+}
+
+pub(crate) fn run_carrier_directions(name: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        carrier_directions(Path::new("/sys/class/net"), Path::new("/sys/devices"), name)?
+    );
+    Ok(())
+}
+
 fn report(index: &Path, devices: &Path, name: &str) -> Result<String, String> {
     observe(index, devices, name).map(|(json, _)| json)
 }
@@ -678,6 +719,32 @@ pub(crate) fn run(name: &str, sample_ms: Option<u64>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn carrier_directions_withhold_missing_counters_and_reject_aliases() {
+        use std::os::unix::fs::symlink;
+        let root =
+            std::env::temp_dir().join(format!("eld-net-carrier-directions-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let nic = devices.join("fixture/net/nic0");
+        fs::create_dir_all(&nic).unwrap();
+        fs::create_dir_all(&index).unwrap();
+        symlink(&nic, index.join("nic0")).unwrap();
+        let run = || carrier_directions(&index, &devices, "nic0").unwrap();
+        assert!(run().contains(r#""status":"identity_unavailable""#));
+        fs::write(nic.join("ifindex"), "21\n").unwrap();
+        fs::write(nic.join("carrier_up_count"), "0\n").unwrap();
+        assert!(run().contains(r#""carrier_up_count":{"status":"observed","value":"0"}"#));
+        assert!(run().contains(r#""carrier_down_count":{"status":"unavailable"}"#));
+        fs::write(nic.join("carrier_down_count"), "9\n").unwrap();
+        assert!(run().contains(r#""carrier_down_count":{"status":"observed","value":"9"}"#));
+        assert!(carrier_directions(&index, &devices, "../nic0").is_err());
+        fs::remove_file(index.join("nic0")).unwrap();
+        symlink(&index, index.join("nic0")).unwrap();
+        assert!(run().contains(r#""status":"invalid""#));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn driver_binding_requires_the_selected_network_devices_real_backing_bus() {

@@ -27,6 +27,23 @@ Unchanged endpoint carrier states may still hide transitions recorded by
 precise rate, loss percentage, or proof that no transient reset occurred.
 Boot identifiers are not printed.
 
+## Carrier transitions for one interface
+
+```sh
+eld-engine network carrier-directions --interface eth0
+```
+
+This passive command reads Linux's `carrier_up_count` and `carrier_down_count`
+for one explicitly selected interface. It verifies the interface registration
+around the reads. Each value is a decimal string when observed, so an observed
+`"0"` is distinct from a missing or unreadable counter. An unavailable or changed
+interface registration yields no counter values.
+
+The counters are separate sysfs reads, not an atomic pair. They report kernel
+carrier transitions for the current interface registration, not throughput,
+packet loss, or the cause of a link flap. This command does not send traffic,
+reconfigure interfaces, or compute changes between invocations.
+
 ## Driver binding for one interface
 
 `eld-engine network driver --interface eth0` reads only the selected

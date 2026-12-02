@@ -371,6 +371,7 @@ fn help() {
   eld-engine storage mmc-health --card mmc0:0001
   eld-engine storage nvme-smart-decode < captured-smart-log.bin
   eld-engine storage --dir DIR --size-mib MIB [--sync] [--timeout-ms MS]
+  eld-engine network carrier-directions --interface IFACE
   eld-engine network health --interface IFACE [--sample-ms MS]
   eld-engine network queues --interface IFACE
   eld-engine network queue-steering --interface IFACE --queue rx-N|tx-N
@@ -590,6 +591,7 @@ fn capabilities() -> String {
             r#""offline_network_driver_info":{{"schema":1,"scope":"saved_capture_only","bytes":196,"byte_order":"little_endian"}},"#,
             r#""passive_network_queue_topology":{{"schema":1,"scope":"explicit_interface_only"}},"#,
             r#""passive_network_queue_steering":{{"schema":1,"scope":"explicit_queue_only","max_mask_bits":4096}},"#,
+            r#""passive_network_carrier_directions":{{"schema":1,"scope":"explicit_interface_only","sample_relation":"separate_reads"}}, "#,
             r#""passive_network_health":{{"schema":1,"max_sample_wait_ms":2000,"qualification_flag":"--network-health-sample-ms"}},"#,
             r#""passive_pcie_expectation":{{"schema":1,"flag":"--require-pcie"}},"#,
             r#""pressure_series":{{"schema":1,"max_samples":{},"max_gap_ms":{},"qualification_flag":"--pressure-series-samples"}}}}}}"#,
@@ -1045,6 +1047,10 @@ pub(crate) fn run() -> Result<(), String> {
         }
         "storage" => (STORAGE_OPTIONS, Subject::Storage),
         "network" => match args.split_first() {
+            Some((role, args)) if role == "carrier-directions" => {
+                let options = Options::parse("network carrier-directions", args, &[("--interface", Kind::Text)])?;
+                return crate::network_health::run_carrier_directions(options.text("--interface")?);
+            }
             Some((role, args)) if role == "health" => {
                 let options = Options::parse("network health", args, NETWORK_HEALTH_OPTIONS)?;
                 return crate::network_health::run(
