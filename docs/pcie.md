@@ -239,3 +239,17 @@ and non-PCI member counts. If either observation is withheld, it reports
 `not_comparable` without a membership delta. A group number can change between
 boots, and a PCI address is not a hardware identity. This does not verify boot
 continuity, non-PCI identity, or DMA isolation.
+
+## Inspect SR-IOV counts on a selected PCI function
+
+```sh
+eld-engine pcie sriov --device 0000:01:00.0
+```
+
+The command reads the kernel's current VF limit and enabled VF count for the
+selected PCI function. Drivers can reduce the reported VF limit. The counts
+are read separately, so the tool does not enforce arithmetic between them.
+A reported zero means zero; a missing attribute is unavailable and does not
+prove the device lacks SR-IOV. The command does not enumerate, enable, disable
+or bind virtual functions, or verify isolation or performance.
+[Linux PCI sysfs ABI](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-bus-pci)

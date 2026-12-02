@@ -399,6 +399,7 @@ fn help() {
   eld-engine pcie irqs --device BDF
   eld-engine pcie iommu --device BDF
   eld-engine pcie locality --device BDF
+  eld-engine pcie sriov --device BDF
   eld-engine pcie health --device BDF [--sample-ms MS | --save-snapshot]
                         [--min-width LANES] [--min-speed-gtps GT_PER_SECOND]
   eld-engine pcie throughput --device BDF --fixture
@@ -547,6 +548,7 @@ fn capabilities() -> String {
             r#""passive_pcie_irqs":{{"schema":1,"scope":"explicit_pci_function_only","max_vectors":1024}},"#,
             r#""passive_pcie_iommu":{{"schema":1,"scope":"one_kernel_group","max_members":1024}},"#,
             r#""passive_pcie_locality":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
+            r#""passive_pcie_sriov":{{"schema":1,"scope":"explicit_pci_function_only"}},"#,
             r#""passive_accelerator_inventory":{{"schema":1,"scope":"pci_class_metadata_only"}},"#,
             r#""passive_hdmi_connector":{{"schema":1,"scope":"selected_drm_attributes_only"}}, "#,
             r#""passive_accelerator_interfaces":{{"schema":1,"scope":"kernel_registration_only"}},"#,
@@ -1262,7 +1264,7 @@ pub(crate) fn run() -> Result<(), String> {
 
 fn run_pcie(args: &[String]) -> Result<(), String> {
     let (command, args) = args.split_first().ok_or(
-        "expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie health', or 'pcie throughput'",
+        "expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie health', or 'pcie throughput'",
     )?;
     if help_requested(args) {
         help();
@@ -1281,6 +1283,10 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
         "irqs" => {
             let options = Options::parse("pcie irqs", args, PCIE_LINK_OPTIONS)?;
             crate::pcie_irqs::run(options.text("--device")?)
+        }
+        "sriov" => {
+            let options = Options::parse("pcie sriov", args, PCIE_LINK_OPTIONS)?;
+            crate::pcie_sriov::run(options.text("--device")?)
         }
         "locality" => {
             let options = Options::parse("pcie locality", args, PCIE_LINK_OPTIONS)?;
@@ -1305,7 +1311,7 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
             pcie::throughput(options.text("--device")?, options.flag("--fixture"))
         }
         _ => {
-            Err("expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie health', or 'pcie throughput'".into())
+            Err("expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie health', or 'pcie throughput'".into())
         }
     }
 }

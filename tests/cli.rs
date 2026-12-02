@@ -1990,3 +1990,33 @@ fn vmstat_is_passive_and_rejects_user_supplied_paths() {
     assert!(!invalid.status.success());
     assert!(invalid.stdout.is_empty());
 }
+
+#[test]
+fn pcie_sriov_only_accepts_one_explicit_selector() {
+    let caps = successful_output(&["capabilities"]);
+    assert!(
+        caps.contains(r#""passive_pcie_sriov":{"schema":1,"scope":"explicit_pci_function_only"}"#)
+    );
+    let missing = (0..8)
+        .map(|function| format!("ffff:ff:1f.{function}"))
+        .find(|bdf| {
+            !std::path::Path::new("/sys/bus/pci/devices")
+                .join(bdf)
+                .exists()
+        })
+        .expect("one absent PCI function");
+    let result = successful_output(&["pcie", "sriov", "--device", &missing]);
+    assert!(result.contains(r#""kind":"pcie_sriov""#));
+    assert!(result.contains(r#""status":"unavailable""#));
+    assert!(!result.contains("enabled_vfs"));
+    for args in [
+        vec!["pcie", "sriov"],
+        vec!["pcie", "sriov", "--device", "../01:00.0"],
+        vec!["pcie", "sriov", "--device", &missing, "--device", &missing],
+        vec!["pcie", "sriov", "--device", &missing, "--enable", "1"],
+    ] {
+        let refused = run(&args);
+        assert!(!refused.status.success());
+        assert!(refused.stdout.is_empty());
+    }
+}

@@ -46,6 +46,7 @@ mod pcie_health;
 mod pcie_iommu;
 mod pcie_irqs;
 mod pcie_locality;
+mod pcie_sriov;
 mod peripheral;
 mod pressure;
 mod qualification;
