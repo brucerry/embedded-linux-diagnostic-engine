@@ -336,6 +336,7 @@ fn help() {
   eld-engine thermal cooling --device cooling_device0
   eld-engine thermal throttle --cpu 0
   eld-engine cpufreq policy --policy policy0
+  eld-engine cpufreq stats --policy policy0
   eld-engine kernel taint
   eld-engine kernel module --name MODULE
   eld-engine numa inventory
@@ -550,6 +551,7 @@ fn capabilities() -> String {
             r#""passive_observation_timeline":{{"schema":1,"flag":"--include-timeline","execution":"sequential"}},"#,
             r#""passive_hugetlb_pool":{{"schema":1,"scope":"explicit_page_size_only"}},"#,
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
+            r#""passive_cpufreq_stats":{{"schema":1,"scope":"explicit_policy_only","sample_relation":"separate_reads"}},"#,
             r#""passive_kernel_module_labels":{{"schema":1,"scope":"explicit_module_only"}},"#,
             r#""passive_irq_affinity":{{"schema":1,"scope":"explicit_irq_only","sample_relation":"separate_reads"}},"#,
             r#""passive_irq_counts":{{"schema":1,"scope":"explicit_irq_only","sample_relation":"single_proc_read","max_cpu_columns":4096}},"#,
@@ -653,7 +655,11 @@ pub(crate) fn run() -> Result<(), String> {
                 let opts = Options::parse("cpufreq policy", rest, &[("--policy", Kind::Text)])?;
                 return crate::cpufreq_policy::run(opts.text("--policy")?);
             }
-            _ => return Err("expected cpufreq policy with an explicit policy".into()),
+            [mode, rest @ ..] if mode == "stats" => {
+                let opts = Options::parse("cpufreq stats", rest, &[("--policy", Kind::Text)])?;
+                return crate::cpufreq_policy::run_stats(opts.text("--policy")?);
+            }
+            _ => return Err("expected cpufreq policy or stats with an explicit policy".into()),
         },
         "thermal" => match args {
             [mode, rest @ ..] if mode == "cooling" => {

@@ -1,5 +1,6 @@
 """Verify explicit passive checks don't turn absent selectors into zero readings."""
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -32,4 +33,14 @@ output = result.stdout.decode("utf-8")
 for _, _, label in candidates:
     if output.count(f"Selected passive {label}: unavailable ") != 1:
         raise SystemExit(f"Missing exact unavailable result for {label}.")
-print(f"{len(candidates)} explicit absent selectors passed without inventing observed data.")
+policy = "policy9999999"
+policy_path = Path("/sys/devices/system/cpu/cpufreq") / policy
+if policy_path.exists() or policy_path.is_symlink():
+    parser.error("explicitly absent CPUFreq stats fixture unexpectedly exists")
+engine = str(args.engine.resolve(strict=True))
+stats = subprocess.run([engine, "cpufreq", "stats", "--policy", policy],
+                       capture_output=True, check=True, timeout=5)
+if json.loads(stats.stdout) != {"schema_version": 1, "kind": "cpufreq_stats",
+                                "policy": policy, "status": "unavailable"} or stats.stderr:
+    raise SystemExit("CPUFreq stats did not preserve unavailable.")
+print(f"{len(candidates) + 1} explicit absent selectors passed without inventing observed data.")

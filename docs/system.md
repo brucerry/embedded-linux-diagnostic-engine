@@ -304,6 +304,21 @@ An independently recorded `--expected-sha256` can select exact bytes.
 The checker does not infer hardware frequency from driver output or assess
 thermal throttling from independent samples.
 
+## Read CPU frequency residency
+
+```sh
+eld-engine cpufreq stats --policy policy0
+```
+
+This reads only one policy's kernel frequency statistics when available:
+total transitions and time in each recorded frequency in kHz. The
+residency values are cumulative kernel user-time ticks, not elapsed
+wall-clock measurements. They may restart when kernel statistics reset.
+The fields are separate reads, so the report makes no continuity or
+throttling claim. A measured zero remains distinct from unavailable data.
+No statistics are reset and no governor settings are changed.
+[Linux CPUFreq statistics](https://docs.kernel.org/cpu-freq/cpufreq-stats.html)
+
 ## Read the global THP policy
 
 ```sh
