@@ -305,6 +305,18 @@ With a capability capture and independently selected digest, the
 `scripts/plan_board_bringup.py --cpu-availability` option previews the
 standalone command. It does not run it or include it in the default batch.
 
+## Read topology labels for one logical CPU
+
+```sh
+eld-engine cpu topology --cpu 0
+```
+
+Reports the selected logical CPU's separate [kernel topology labels](https://docs.kernel.org/admin-guide/cputopology.html):
+package, die, core, and thread siblings. A kernel `-1` ID is reported
+as unavailable rather than as a numeric label, distinct from zero and from
+a missing attribute. Some architectures supply defaults, so these labels do
+not verify physical topology, online state or process affinity.
+
 ## Read one CPU frequency policy
 
 ```sh

@@ -339,6 +339,7 @@ fn help() {
   eld-engine thermal cooling --device cooling_device0
   eld-engine thermal throttle --cpu 0
   eld-engine cpu availability
+  eld-engine cpu topology --cpu 0
   eld-engine cpufreq policy --policy policy0
   eld-engine cpufreq stats --policy policy0
   eld-engine kernel clocksource
@@ -578,6 +579,7 @@ fn capabilities() -> String {
             r#""passive_boot_uptime":{{"schema":1,"scope":"procfs_uptime","unit":"centiseconds"}}, "#,
             r#""passive_memory_capacity":{{"schema":1,"scope":"procfs_meminfo"}},"#,
             r#""passive_hugetlb_pool":{{"schema":1,"scope":"explicit_page_size_only"}},"#,
+            r#""passive_cpu_topology":{{"schema":1,"scope":"kernel_labels_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpu_availability":{{"schema":1,"scope":"kernel_cpu_masks_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
             r#""passive_cpufreq_stats":{{"schema":1,"scope":"explicit_policy_only","sample_relation":"separate_reads"}},"#,
@@ -1012,6 +1014,12 @@ pub(crate) fn run() -> Result<(), String> {
                 _ => return Err("cpu availability takes no options".into()),
             }
             return Ok(());
+        }
+        "cpu" if args.first().map_or(false, |mode| mode == "topology") => {
+            if help_requested(&args[1..]) { help(); return Ok(()); }
+            let opts = Options::parse("cpu topology", &args[1..],
+                &[("--cpu", Number(0, crate::cpu_topology::MAX_CPU))])?;
+            return crate::cpu_topology::run(opts.number("--cpu").ok_or("missing --cpu")?);
         }
         "cpu" => (CPU_OPTIONS, Subject::Cpu),
         "ram" if args.first().map_or(false, |role| role == "edac-scrub-rate") => {
