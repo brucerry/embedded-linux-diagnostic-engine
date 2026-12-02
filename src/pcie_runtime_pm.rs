@@ -258,10 +258,76 @@ pub(crate) fn run(selected: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn power_state_report(index: &Path, devices: &Path, selected: &str) -> Result<String, String> {
+    let id = bdf(selected)?;
+    let registration = index.join(&id);
+    let value = match Registration::open(&registration, devices, &id) {
+        Ok(handle) => {
+            let pinned = Path::new("/proc/self/fd").join(handle._pci.as_raw_fd().to_string());
+            let value =
+                bounded_text(&pinned.join("power_state")).and_then(|raw| match raw.as_str() {
+                    "D0" | "D1" | "D2" | "D3hot" | "D3cold" | "unknown" | "error" => Ok(raw),
+                    _ => Err("invalid"),
+                });
+            if !handle.matches(&registration, devices, &id) {
+                Err("changed")
+            } else {
+                value
+            }
+        }
+        Err(status) => Err(status),
+    };
+    let state = match value {
+        Ok(value) => format!(r#"{{"status":"observed","value":{}}}"#, json_string(&value)),
+        Err(status) => format!(r#"{{"status":"{status}"}}"#),
+    };
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"pci_power_state","device":{},"scope":"kernel_reported_d_state_only","power_state":{state},"power_draw":"not_assessed","state_change":"none"}}"#,
+        json_string(&id)
+    ))
+}
+
+pub(crate) fn run_power_state(selected: &str) -> Result<(), String> {
+    println!(
+        "{}",
+        power_state_report(
+            Path::new("/sys/bus/pci/devices"),
+            Path::new("/sys/devices"),
+            selected
+        )?
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn power_state_distinguishes_kernel_labels_and_absent_data() {
+        let root = std::env::temp_dir().join(format!("eld-pci-power-state-{}", std::process::id()));
+        let index = root.join("index");
+        let devices = root.join("devices");
+        let id = "0000:01:00.0";
+        let pci = devices.join(id);
+        let field = pci.join("power_state");
+        fs::create_dir_all(pci.join("power")).unwrap();
+        fs::create_dir(&index).unwrap();
+        symlink(&pci, index.join(id)).unwrap();
+        let snapshot = || power_state_report(&index, &devices, id).unwrap();
+        assert!(snapshot().contains(r#""power_state":{"status":"unavailable"}"#));
+        for value in ["D0", "D1", "D2", "D3hot", "D3cold", "unknown", "error"] {
+            fs::write(&field, format!("{value}\n")).unwrap();
+            assert!(snapshot().contains(&format!(
+                r#""power_state":{{"status":"observed","value":"{value}"}}"#
+            )));
+        }
+        fs::write(&field, "active\n").unwrap();
+        assert!(snapshot().contains(r#""power_state":{"status":"invalid"}"#));
+        assert!(power_state_report(&index, &devices, "../device").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn runtime_pm_keeps_kernel_states_zero_and_missing_separate() {

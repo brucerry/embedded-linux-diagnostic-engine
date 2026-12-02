@@ -363,3 +363,12 @@ The offline board bring-up planner can preview this standalone command with
 `--pcie-aspm-policy` and the exact advertised global capability. It does not
 add the observation to the default run, select a link, change policy, or
 execute the command.
+
+## Read the kernel-reported PCI power state
+
+```sh
+eld-engine pcie power-state --device 0000:01:00.0
+```
+
+This reads the selected PCI function’s [Linux `power_state` attribute](https://github.com/torvalds/linux/blob/master/Documentation/ABI/testing/sysfs-bus-pci).
+It preserves the kernel’s D-state labels, including explicit `unknown` or `error`, separately from a missing attribute or a changed device registration. This is not a measurement of power draw, a PCIe link state, or the runtime-PM scheduler status. It neither wakes a device deliberately nor writes a power control.
