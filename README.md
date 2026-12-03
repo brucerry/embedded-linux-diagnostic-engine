@@ -55,6 +55,7 @@ These commands do not generate test traffic or write to the selected device.
 | [CPU availability](docs/system.md#read-kernel-cpu-availability) | `eld-engine cpu availability` | Kernel online, offline, present, and possible logical CPU lists |
 | [CPU topology labels](docs/system.md#read-topology-labels-for-one-logical-cpu) | `eld-engine cpu topology --cpu 0` | Kernel package, die, core and thread-sibling labels for one logical CPU |
 | [CPU scheduler capacity](docs/system.md#read-scheduler-capacity-for-one-logical-cpu) | `eld-engine cpu capacity --cpu 0` | Kernel scheduler scale for one logical CPU, if exposed |
+| [CPU idle-state descriptor](docs/system.md#read-one-cpu-idle-state-descriptor) | `eld-engine cpu idle-state --cpu 0 --state 2` | Kernel state label, declared exit latency and target residency, and per-CPU disable flag |
 | [CPU cache entry](docs/system.md#read-one-cpu-cache-entry) | `eld-engine cpu cache --cpu 0 --index 0` | Kernel cache type, capacity, line size and sharing labels |
 | [CPU frequency policy](docs/system.md#read-one-cpu-frequency-policy) | `eld-engine cpufreq policy --policy policy0` | Policy limits and separate driver and hardware readings where exposed |
 | [CPU frequency residency](docs/system.md#read-cpu-frequency-residency) | `eld-engine cpufreq stats --policy policy0` | Kernel counters for time at each frequency and frequency transitions where exposed |

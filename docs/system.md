@@ -816,3 +816,23 @@ SHA-256 obtained independently from your capture record:
 ```sh
 python3 scripts/check_cpu_capacity.py --report cpu0-capacity.json --cpu 0 --expected-sha256 "$REPORT_SHA256"
 ```
+
+### Read one CPU idle-state descriptor
+
+```sh
+eld-engine cpu idle-state --cpu 0 --state 2
+```
+
+Select a logical CPU and its kernel idle-state index. If the kernel exposes the
+state, the command reads its label, declared exit latency and target residency
+in microseconds, and that CPU's state-disable flag. The fields are separate
+reads. A zero latency is an observed value, not a missing field. Target residency
+is a policy parameter, not the time the CPU actually spent idle. No frequency,
+power, or residency measurements are collected, and no settings are changed.
+
+A saved report can be verified offline against an independently recorded selector
+and SHA-256:
+
+```sh
+python3 scripts/check_cpu_idle_state.py --report idle-state.json --cpu 0 --state 2 --expected-sha256 "$REPORT_SHA256"
+```

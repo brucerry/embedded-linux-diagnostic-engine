@@ -342,6 +342,7 @@ fn help() {
   eld-engine cpu availability
   eld-engine cpu topology --cpu 0
   eld-engine cpu capacity --cpu 0
+  eld-engine cpu idle-state --cpu 0 --state 2
   eld-engine cpu cache --cpu 0 --index 0
   eld-engine cpufreq policy --policy policy0
   eld-engine cpufreq stats --policy policy0
@@ -588,6 +589,7 @@ fn capabilities() -> String {
             r#""passive_cpu_cache":{{"schema":1,"scope":"kernel_cache_labels_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpu_topology":{{"schema":1,"scope":"kernel_labels_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpu_capacity":{{"schema":1,"scope":"kernel_scheduler_scale","kernel_abi_optional":true,"performance_measured":false}},"#,
+            r#""passive_cpu_idle_state":{{"schema":1,"scope":"kernel_idle_state_descriptor","kernel_abi_optional":true,"runtime_residency_measured":false}},"#,
             r#""passive_cpu_availability":{{"schema":1,"scope":"kernel_cpu_masks_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpufreq_policy":{{"schema":1,"scope":"explicit_policy_only","unit":"kHz"}},"#,
             r#""passive_cpufreq_stats":{{"schema":1,"scope":"explicit_policy_only","sample_relation":"separate_reads"}},"#,
@@ -1059,6 +1061,15 @@ pub(crate) fn run() -> Result<(), String> {
             )?;
             crate::cpu_capacity::run(opts.number("--cpu").ok_or("missing --cpu")?);
             return Ok(());
+        }
+        "cpu" if args.first().map_or(false, |mode| mode == "idle-state") => {
+            if help_requested(&args[1..]) { help(); return Ok(()); }
+            let opts=Options::parse("cpu idle-state", &args[1..], &[
+                ("--cpu", Number(0, crate::cpu_topology::MAX_CPU)),
+                ("--state", Number(0, crate::cpu_idle::MAX_STATE)),
+            ])?;
+            return crate::cpu_idle::run(opts.number("--cpu").ok_or("missing --cpu")?,
+                opts.number("--state").ok_or("missing --state")?);
         }
         "cpu" if args.first().map_or(false, |mode| mode == "cache") => {
             if help_requested(&args[1..]) { help(); return Ok(()); }
