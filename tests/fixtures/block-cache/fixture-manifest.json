@@ -1,0 +1,12 @@
+{
+  "sourceCommit": "722a682eb065675ee44dbf3ee3db067841007955",
+  "gnuBinarySha256": "358c6ff4c7702859c91d1b8e2b7fad99cb3f64b7e93dae675b07ec08620e4cf7",
+  "job": 47111951628,
+  "venue": "synthetic_sysfs_no_network",
+  "physicalBoard": false,
+  "fixtures": {
+    "capabilities.json": "6d602444ce8a6307696c2d5afcc2b17acafdcbeecd9b1755d6266e293d7cc3e7",
+    "eldmissing.json": "8244d86cb7fcce4f178921f1d7486b1b0fac04f0cbc5ab624ef496543a0455fe",
+    "eldsample.json": "6bd92fa0e2db5ca4a398ac89dccd23c7a78a5c6d7b26e5e2001f456b80d13b62"
+  }
+}

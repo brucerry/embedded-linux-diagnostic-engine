@@ -1,0 +1,1 @@
+{"schema_version":1,"kind":"linux_block_queue_cache","scope":"kernel_queue_labels_only","device":"eldsample","sample_relation":"separate_reads","device_opened":false,"state_change":"none","durability_tested":false,"result":{"status":"observed","write_cache":{"status":"observed","value":"write_back"},"fua":{"status":"observed","value":false}}}

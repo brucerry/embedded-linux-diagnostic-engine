@@ -806,3 +806,26 @@ capture advertises the exact version-one contract. The caller must
 enforce the indicated 8 KiB stdout limit. The default passive plan is
 unchanged. The preview does not access hardware, issue a reset, prove
 reset effectiveness, or imply that Hub exposes this step in its UI.
+
+### Passive block queue cache labels
+
+The reference handoff plans or validates only, with no SSH, device I/O,
+subprocess launch, cache changes, or durability claim:
+
+```sh
+python3 scripts/plan_hub_block_cache.py --device nvme0n1 \
+  --capabilities /path/to/capabilities.json --capabilities-sha256 <trusted-capabilities-sha256>
+```
+
+For a saved report, also pass `--report /path/to/block-cache.json
+--report-sha256 <trusted-report-sha256>`. Digests must come from a trusted
+selection independent of the files being validated. A digest binds bytes;
+it does not authenticate the emitting host. The preview requires the explicit
+Linux capability and one whole-disk name, and is never authorization to run.
+The two attributes are separate kernel reads. Preserve an observed FUA
+`false` exactly; a missing, inaccessible, invalid, or changed result has
+no observed value. Do not relabel any of these as measured durability.
+
+The checked-in fixtures came from the pinned Engine build with a read-only
+synthetic sysfs and no external network. They do not show any board state or
+storage performance. See `tests/fixtures/block-cache/fixture-manifest.json`.
