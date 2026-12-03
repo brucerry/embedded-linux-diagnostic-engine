@@ -2020,3 +2020,36 @@ fn pcie_sriov_only_accepts_one_explicit_selector() {
         assert!(refused.stdout.is_empty());
     }
 }
+
+#[test]
+fn zoned_storage_capability_and_absent_disk_are_read_only() {
+    let help = successful_output(&["--help"]);
+    assert!(help.contains("storage block-zoned --device"));
+    let caps = successful_output(&["capabilities"]);
+    assert!(caps.contains(
+        r#""passive_block_zoned":{"schema":1,"scope":"kernel_queue_labels_only","count_encoding":"decimal_string","zone_command_issued":false}"#
+    ));
+
+    let absent = format!("eld_missing_zoned_{}", std::process::id());
+    assert!(!std::path::Path::new("/sys/block").join(&absent).exists());
+    let output = successful_output(&["storage", "block-zoned", "--device", &absent]);
+    assert_eq!(
+        output.trim_end(),
+        format!(
+            r#"{{"schema_version":1,"kind":"linux_block_zoned","scope":"kernel_queue_labels_only","device":"{absent}","sample_relation":"separate_reads","device_opened":false,"zone_command_issued":false,"state_change":"none","result":{{"status":"unavailable"}}}}"#
+        )
+    );
+}
+
+#[test]
+fn zoned_storage_refuses_non_inventory_arguments() {
+    for args in [
+        &["storage", "block-zoned"][..],
+        &["storage", "block-zoned", "--device", "../loop0"],
+        &["storage", "block-zoned", "--device", "loop0", "--reset"],
+    ] {
+        let o = run(args);
+        assert!(!o.status.success(), "{o:?}");
+        assert!(o.stdout.is_empty(), "{o:?}");
+    }
+}

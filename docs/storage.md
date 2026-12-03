@@ -299,3 +299,18 @@ test of the underlying hardware.
 The command never opens the block device, changes queue settings,
 or issues discard, UNMAP, TRIM, zeroing, or writes. See the
 [Linux block queue sysfs documentation](https://www.kernel.org/doc/html/v5.7/block/queue-sysfs.html).
+
+## Passive zoned block queue labels
+
+`eld-engine storage block-zoned --device nvme0n1` accepts one explicit Linux
+whole-disk name. It reads `zoned`, `nr_zones`, `max_open_zones`, and
+`max_active_zones` under the selected disk's sysfs queue. The model is reported
+as `none`, `host_aware`, or `host_managed`. Counts are exact decimal strings;
+a missing or malformed field is not zero. On a kernel-reported zoned device,
+an observed zero for either limit has the kernel ABI's no-limit meaning. That
+interpretation does not apply to a non-zoned device or to an unavailable label.
+
+These are separate kernel reads, not an atomic snapshot, an enumeration of
+individual zones, or a test of actual zone availability. The command does not open
+the device, issue zone commands, or change settings. See the
+[Linux sysfs block ABI](https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/ABI/stable/sysfs-block).
