@@ -97,6 +97,7 @@ These commands do not generate test traffic or write to the selected device.
 | [Block queue cache labels](docs/storage.md#passive-block-queue-cache-labels) | `eld-engine storage block-cache --device nvme0n1` | Reads kernel write-cache policy and Force Unit Access support labels without opening the device |
 | [Block discard limits](docs/storage.md#passive-block-discard-limits) | `eld-engine storage block-discard-limits --device nvme0n1` | Read discard granularity and hardware/configured queue limits; never issue a discard |
 | [Zoned block queue labels](docs/storage.md#passive-zoned-block-queue-labels) | `eld-engine storage block-zoned --device nvme0n1` | Read the zone model, count and configured queue limits; never issue a zone command |
+| [Block I/O scheduler label](docs/storage.md#passive-block-io-scheduler) | `eld-engine storage block-scheduler --device nvme0n1` | Read the current and advertised scheduler names without changing settings |
 | [Block I/O counters](docs/storage.md#passive-block-io-counters) | `eld-engine storage block-stats --device nvme0n1` | Kernel statistics for one selected block device; no I/O workload |
 | [SATA link](docs/storage.md#passive-sata-link-speed) | `eld-engine storage sata-link --link link1` | Negotiated speed and driver/hardware limits when Linux exposes them; not disk throughput |
 | [eMMC](docs/storage.md#passive-mmc-wear-observations) | `eld-engine storage mmc-health --card mmc0:0001` | Cached wear indicators when the driver exposes them; not SD card support |

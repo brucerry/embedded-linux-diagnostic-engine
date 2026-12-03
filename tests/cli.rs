@@ -2053,3 +2053,38 @@ fn zoned_storage_refuses_non_inventory_arguments() {
         assert!(o.stdout.is_empty(), "{o:?}");
     }
 }
+
+#[test]
+fn scheduler_report_covers_absence_and_refuses_state_changes() {
+    let help = successful_output(&["--help"]);
+    assert!(help.contains("storage block-scheduler --device"));
+    let caps = successful_output(&["capabilities"]);
+    assert!(caps.contains(
+        r#""passive_block_scheduler":{"schema":1,"scope":"kernel_queue_scheduler_labels_only","state_change":"none"}"#
+    ));
+    let absent = format!("eld_missing_sched_{}", std::process::id());
+    assert!(!std::path::Path::new("/sys/block").join(&absent).exists());
+    let output = successful_output(&["storage", "block-scheduler", "--device", &absent]);
+    assert_eq!(
+        output.trim_end(),
+        format!(
+            r#"{{"schema_version":1,"kind":"linux_block_scheduler","scope":"kernel_queue_scheduler_labels_only","device":"{absent}","device_opened":false,"state_change":"none","result":{{"status":"unavailable"}}}}"#
+        )
+    );
+    for args in [
+        &["storage", "block-scheduler"][..],
+        &["storage", "block-scheduler", "--device", "../loop0"],
+        &[
+            "storage",
+            "block-scheduler",
+            "--device",
+            "loop0",
+            "--set",
+            "none",
+        ],
+    ] {
+        let out = run(args);
+        assert!(!out.status.success(), "{out:?}");
+        assert!(out.stdout.is_empty(), "{out:?}");
+    }
+}

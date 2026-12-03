@@ -324,3 +324,16 @@ The verified report keeps observed, missing, invalid and inaccessible
 values separate. It labels an observed zero limit as no reported limit
 only when a zoned model was also observed. This is not an authenticated
 device identity or a runtime availability check.
+
+## Passive block I/O scheduler
+
+`eld-engine storage block-scheduler --device nvme0n1` reads one whole disk's
+Linux `queue/scheduler` attribute. For a bracketed list, the bracketed label
+is the active choice and the ordered list shows what the kernel advertised
+at that instant. A bare `none` is reported separately as `none_only`;
+that form does not publish a list of selectable schedulers. Missing or
+malformed output is not treated as either kind of `none`.
+
+This command does not open the selected block device, issue I/O, load a
+module, change the scheduler or benchmark performance. See the
+[Linux sysfs block ABI](https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/ABI/stable/sysfs-block).

@@ -380,6 +380,7 @@ fn help() {
   eld-engine storage block-cache --device nvme0n1
   eld-engine storage block-discard-limits --device nvme0n1
   eld-engine storage block-zoned --device nvme0n1
+  eld-engine storage block-scheduler --device nvme0n1
   eld-engine storage block-stats --device nvme0n1
   eld-engine storage block-window --device nvme0n1 --sample-ms 250
   eld-engine storage sata-link --link link1
@@ -611,6 +612,7 @@ fn capabilities() -> String {
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
+            r#""passive_block_scheduler":{{"schema":1,"scope":"kernel_queue_scheduler_labels_only","state_change":"none"}},"#,
             r#""passive_block_zoned":{{"schema":1,"scope":"kernel_queue_labels_only","count_encoding":"decimal_string","zone_command_issued":false}},"#,
             r#""passive_block_discard_limits":{{"schema":1,"scope":"kernel_queue_limits_only","value_encoding":"decimal_string","discard_issued":false}},"#,
             r#""passive_block_queue_cache":{{"schema":1,"scope":"kernel_queue_labels_only","durability_tested":false}},"#,
@@ -1146,6 +1148,10 @@ pub(crate) fn run() -> Result<(), String> {
             );
         }
         "ram" => (RAM_OPTIONS, Subject::Ram),
+        "storage" if args.first().map_or(false, |role| role == "block-scheduler") => {
+            let options = Options::parse("storage block-scheduler", &args[1..], &[("--device", Kind::Text)])?;
+            return crate::block_scheduler::run(options.text("--device")?);
+        }
         "storage" if args.first().map_or(false, |role| role == "block-zoned") => {
             let options = Options::parse("storage block-zoned", &args[1..], &[("--device", Kind::Text)])?;
             return crate::block_zoned::run(options.text("--device")?);
