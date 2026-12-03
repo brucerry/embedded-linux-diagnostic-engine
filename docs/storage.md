@@ -360,3 +360,13 @@ For an offline handoff, use `scripts/plan_hub_block_transfer_limits.py` with the
 explicit disk name, the saved capabilities and report, and independently
 recorded SHA-256 digests for both. This checks the schema and units without
 sampling the host or authorizing deployment.
+
+### Block queue policy labels
+
+`eld-engine storage block-queue-policy --device nvme0n1` reads the Linux
+filesystem read-ahead setting in bytes, the kernel request allocation limit
+as a count, and the request completion affinity policy for one whole disk.
+The request count is not a measurement of in-flight I/O or hardware queue
+depth; it applies to a read or write allocation pool and may apply per block
+cgroup. The completion policy is not a measurement of where requests
+actually completed. This command reads sysfs only and never tunes the disk.

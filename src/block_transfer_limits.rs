@@ -43,7 +43,11 @@ fn read_limit(path: &Path, multiplier: u64) -> Status<u64> {
     decimal(&raw, multiplier)
 }
 
-fn sample(root: &Path, name: &str) -> Status<[Status<u64>; 4]> {
+pub(crate) fn sample_labels<const N: usize>(
+    root: &Path,
+    name: &str,
+    labels: [(&str, u64); N],
+) -> Status<[Status<u64>; N]> {
     if !valid(name) {
         return Err("invalid");
     }
@@ -56,11 +60,19 @@ fn sample(root: &Path, name: &str) -> Status<[Status<u64>; 4]> {
             .ok_or("invalid")
     };
     let before = queue_id()?;
-    let data = LABELS.map(|(file, _, _, factor)| read_limit(&queue.join(file), factor));
+    let data = labels.map(|(file, factor)| read_limit(&queue.join(file), factor));
     if identify(root, name) != Ok(disk) || queue_id() != Ok(before) {
         return Err("changed");
     }
     Ok(data)
+}
+
+fn sample(root: &Path, name: &str) -> Status<[Status<u64>; 4]> {
+    sample_labels(
+        root,
+        name,
+        LABELS.map(|(file, _, _, multiplier)| (file, multiplier)),
+    )
 }
 
 pub(crate) fn run(name: &str) -> Result<(), String> {

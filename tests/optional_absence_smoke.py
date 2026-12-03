@@ -60,4 +60,16 @@ invalid = subprocess.run([engine, "storage", "block-transfer-limits", "--device"
                          capture_output=True, timeout=5)
 if invalid.returncode == 0 or invalid.stdout:
     raise SystemExit("Invalid explicit whole-disk selector was accepted.")
-print(f"{len(candidates) + 2} explicit absent selectors passed without inventing observed data.")
+policy = subprocess.run([engine, "storage", "block-queue-policy", "--device", missing_disk],
+                        capture_output=True, check=True, timeout=5)
+if json.loads(policy.stdout) != {
+        "schema_version": 1, "kind": "linux_block_queue_policy",
+        "scope": "kernel_queue_policy_labels_only", "device": missing_disk,
+        "sample_relation": "separate_reads", "device_opened": False,
+        "state_change": "none", "result": {"status": "unavailable"}} or policy.stderr:
+    raise SystemExit("Block queue policy did not preserve unavailable.")
+invalid = subprocess.run([engine, "storage", "block-queue-policy", "--device", "../loop0"],
+                         capture_output=True, timeout=5)
+if invalid.returncode == 0 or invalid.stdout:
+    raise SystemExit("Invalid whole-disk queue selector was accepted.")
+print(f"{len(candidates) + 3} explicit absent selectors passed without inventing observed data.")

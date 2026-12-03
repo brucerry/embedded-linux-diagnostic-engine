@@ -382,6 +382,7 @@ fn help() {
   eld-engine storage block-zoned --device nvme0n1
   eld-engine storage block-scheduler --device nvme0n1
   eld-engine storage block-transfer-limits --device nvme0n1
+  eld-engine storage block-queue-policy --device nvme0n1
   eld-engine storage block-stats --device nvme0n1
   eld-engine storage block-window --device nvme0n1 --sample-ms 250
   eld-engine storage sata-link --link link1
@@ -613,6 +614,7 @@ fn capabilities() -> String {
             r#""passive_kernel_taint":{{"schema":1,"scope":"current_kernel_only"}}, "#,
             r#""stress_cooperative_stop":{{"schema":1,"flag":"--cancel-on-stdin-close","transport":"owned_stdin_pipe","boundary":"before_next_round","completion":"cancelled_nonzero"}},"#,
             r#""stress_evidence_run_id":{{"schema":1,"flag":"--run-id","id":"nonzero_hex32","scope":"summary_and_events"}},"#,
+            r#""passive_block_queue_policy":{{"schema":1,"scope":"kernel_queue_policy_labels_only","state_change":"none"}},"#,
             r#""passive_block_transfer_limits":{{"schema":1,"scope":"kernel_queue_transfer_limits_only","value_encoding":"decimal_string","state_change":"none"}},"#,
             r#""passive_block_scheduler":{{"schema":1,"scope":"kernel_queue_scheduler_labels_only","state_change":"none"}},"#,
             r#""passive_block_zoned":{{"schema":1,"scope":"kernel_queue_labels_only","count_encoding":"decimal_string","zone_command_issued":false}},"#,
@@ -1150,6 +1152,14 @@ pub(crate) fn run() -> Result<(), String> {
             );
         }
         "ram" => (RAM_OPTIONS, Subject::Ram),
+        "storage" if args.first().map_or(false, |role| role == "block-queue-policy") => {
+            let options = Options::parse(
+                "storage block-queue-policy",
+                &args[1..],
+                &[("--device", Kind::Text)],
+            )?;
+            return crate::block_queue_policy::run(options.text("--device")?);
+        }
         "storage" if args.first().map_or(false, |role| role == "block-transfer-limits") => {
             let options = Options::parse(
                 "storage block-transfer-limits",
