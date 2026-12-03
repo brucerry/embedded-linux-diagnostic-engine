@@ -49,6 +49,46 @@ class BoardBringupTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "IPMI inventory"):
             selected(1)
 
+    def test_ipmi_cli_rejects_unselected_or_changed_capability_bytes(self):
+        self.cap["contracts"]["passive_ipmi_class_inventory"] = {
+            "schema": 1, "scope": "sysfs_class_registrations_only", "bmc_commands": False,
+        }
+        payload = json.dumps(self.cap).encode()
+        digest = sha256(payload).hexdigest()
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            saved, output = root / "capabilities.json", root / "uncreated" / "run.json"
+            saved.write_bytes(payload)
+            cli = [sys.executable, "-B", str(Path(__file__).resolve().parents[1]
+                                           / "scripts" / "plan_board_bringup.py"),
+                   "--capabilities", str(saved), "--run-id", self.run_id,
+                   "--evidence-path", str(output), "--ipmi-inventory"]
+
+            def run(*args):
+                return subprocess.run(cli + list(args), capture_output=True, timeout=5)
+
+            for args, error in (((), b"selected capabilities SHA-256"),
+                                (("--capabilities-sha256", "0" * 64), b"differ from expected")):
+                with self.subTest(args=args):
+                    result = run(*args)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(result.stdout)
+                    self.assertIn(error, result.stderr)
+                    self.assertFalse(output.parent.exists())
+            result = run("--capabilities-sha256", digest)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            row = json.loads(result.stdout)
+            self.assertEqual(row["execution"], "none")
+            self.assertEqual(next(x["argv"] for x in row["steps"]
+                                  if x["id"] == "selected_ipmi_class_inventory"),
+                             ["eld-engine", "inventory", "ipmi"])
+            self.assertFalse(output.parent.exists())
+            saved.write_bytes(payload + b" ")
+            result = run("--capabilities-sha256", digest)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(result.stdout)
+            self.assertIn(b"differ from expected", result.stderr)
+
     def test_network_driver_preview_requires_explicit_interface_and_supported_abi(self):
         key, step_id = "passive_network_driver_info", "selected_network_driver_info"
 
