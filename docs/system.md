@@ -837,7 +837,27 @@ recorded digest:
 python3 scripts/check_cpu_idle_driver.py --report idle-driver.json --expected-sha256 "$REPORT_SHA256"
 ```
 
-### Read one CPU idle accounting snapshot
+### Read the Linux SMT snapshot
+
+```sh
+eld-engine cpu smt
+```
+
+Reads the kernel's SMT activity and control policy as separate observations.
+An enabled policy does not itself establish that sibling threads are active.
+On kernels that expose a numeric setting, the policy label retains the
+configured thread limit as a decimal string. A missing interface is reported
+as unavailable. The diagnostic does
+not change policy, verify physical topology, or assess vulnerability status.
+See the [Linux kernel SMT interface](https://kernel.org/doc/html/v6.5/admin-guide/hw-vuln/l1tf.html).
+
+The saved report can be checked offline against an independently selected digest:
+
+```sh
+python3 scripts/check_cpu_smt.py --report smt.json --expected-sha256 "$EXPECTED_SHA256"
+```
+
+## Read one CPU idle accounting snapshot
 
 ```sh
 eld-engine cpu idle-accounting --cpu 0 --state 2

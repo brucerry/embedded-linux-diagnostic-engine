@@ -56,6 +56,7 @@ These commands do not generate test traffic or write to the selected device.
 | [CPU topology labels](docs/system.md#read-topology-labels-for-one-logical-cpu) | `eld-engine cpu topology --cpu 0` | Kernel package, die, core and thread-sibling labels for one logical CPU |
 | [CPU scheduler capacity](docs/system.md#read-scheduler-capacity-for-one-logical-cpu) | `eld-engine cpu capacity --cpu 0` | Kernel scheduler scale for one logical CPU, if exposed |
 | [CPU idle driver and governor](docs/system.md#read-cpu-idle-driver-and-governor) | `eld-engine cpu idle-driver` | Kernel CPUIdle driver and active governor labels only |
+| [CPU SMT snapshot](docs/system.md#read-the-linux-smt-snapshot) | `eld-engine cpu smt` | Read-only kernel SMT activity and control-policy labels |
 | [CPU idle accounting](docs/system.md#read-one-cpu-idle-accounting-snapshot) | `eld-engine cpu idle-accounting --cpu 0 --state 2` | Linux CPUIdle usage, time and rejected counters for one state |
 | [CPU idle-state descriptor](docs/system.md#read-one-cpu-idle-state-descriptor) | `eld-engine cpu idle-state --cpu 0 --state 2` | Kernel state label, declared exit latency and target residency, and per-CPU disable flag |
 | [CPU cache entry](docs/system.md#read-one-cpu-cache-entry) | `eld-engine cpu cache --cpu 0 --index 0` | Kernel cache type, capacity, line size and sharing labels |
