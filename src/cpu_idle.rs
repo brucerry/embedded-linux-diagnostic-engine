@@ -74,10 +74,78 @@ pub(crate) fn run(cpu: u64, index: u64) -> Result<(), String> {
     Ok(())
 }
 
+fn idle_label(dir: &Path, name: &str) -> Result<String, &'static str> {
+    bounded_text(&dir.join(name)).and_then(|value| {
+        if value == "none" {
+            Err("unavailable")
+        } else if value.is_empty()
+            || !value
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+        {
+            Err("invalid")
+        } else {
+            Ok(value)
+        }
+    })
+}
+
+fn driver_report(root: &Path) -> String {
+    let dir = root.join("cpuidle");
+    let result = (|| {
+        let baseline = identity(&dir)?;
+        let driver = field(idle_label(&dir, "current_driver"), |v| json_string(&v));
+        let mut attribute = "current_governor_ro";
+        let mut governor = idle_label(&dir, attribute);
+        if governor == Err("unavailable") {
+            attribute = "current_governor";
+            governor = idle_label(&dir, attribute);
+        }
+        let governor = field(governor, |v| json_string(&v));
+        if identity(&dir).ok() != Some(baseline) {
+            return Err("changed");
+        }
+        Ok(format!(
+            r#"{{"status":"observed","driver":{driver},"governor":{governor},"governor_attribute":"{attribute}"}}"#
+        ))
+    })()
+    .unwrap_or_else(|status| format!(r#"{{"status":"{status}"}}"#));
+    format!(
+        r#"{{"schema_version":1,"kind":"linux_cpu_idle_driver","scope":"kernel_cpuidle_policy_labels","sample_relation":"separate_reads","runtime_residency_measured":false,"state_change":"none","result":{result}}}"#
+    )
+}
+
+pub(crate) fn run_driver() {
+    println!("{}", driver_report(Path::new("/sys/devices/system/cpu")));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn driver_and_governor_are_optional_read_only_labels() {
+        let root = std::env::temp_dir().join(format!("eld-cpu-idle-driver-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        assert!(driver_report(&root).contains(r#""result":{"status":"unavailable"}"#));
+        let dir = root.join("cpuidle");
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("current_driver"), "intel_idle\n").unwrap();
+        fs::write(dir.join("current_governor"), "menu\n").unwrap();
+        let alternate = driver_report(&root);
+        assert!(alternate.contains(r#""governor_attribute":"current_governor""#));
+        assert!(alternate.contains(r#""driver":{"status":"observed","value":"intel_idle"}"#));
+        assert!(alternate.contains(r#""governor":{"status":"observed","value":"menu"}"#));
+        fs::write(dir.join("current_governor_ro"), "teo\n").unwrap();
+        let preferred = driver_report(&root);
+        assert!(preferred.contains(r#""governor_attribute":"current_governor_ro""#));
+        assert!(preferred.contains(r#""governor":{"status":"observed","value":"teo"}"#));
+        fs::write(dir.join("current_governor_ro"), "bad label\n").unwrap();
+        assert!(driver_report(&root).contains(r#""governor":{"status":"invalid"}"#));
+        assert_eq!(fs::read(dir.join("current_governor")).unwrap(), b"menu\n");
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn distinguishes_zero_disabled_missing_and_malformed_without_writes() {

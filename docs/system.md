@@ -817,6 +817,26 @@ SHA-256 obtained independently from your capture record:
 python3 scripts/check_cpu_capacity.py --report cpu0-capacity.json --cpu 0 --expected-sha256 "$REPORT_SHA256"
 ```
 
+### Read CPU idle driver and governor
+
+```sh
+eld-engine cpu idle-driver
+```
+
+Reads Linux's current CPUIdle driver and governor labels. The result identifies
+which governor attribute was read; the read-only variant is preferred when
+available. Missing labels are not reconstructed from the CPU model. Reads are
+separate, do not change policy, and do not measure idle residency or power.
+See the [kernel CPUIdle guide](https://docs.kernel.org/admin-guide/pm/cpuidle.html)
+for the difference between a driver and a governor.
+
+To verify a saved report without reading sysfs again, pass its independently
+recorded digest:
+
+```sh
+python3 scripts/check_cpu_idle_driver.py --report idle-driver.json --expected-sha256 "$REPORT_SHA256"
+```
+
 ### Read one CPU idle-state descriptor
 
 ```sh
