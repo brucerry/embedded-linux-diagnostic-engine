@@ -148,3 +148,14 @@ request, or establish that a physical BMC exists or is healthy. The report is
 separate from saved Redfish sensor reports. See the [Linux IPMI driver
 documentation](https://docs.kernel.org/driver-api/ipmi.html) and
 [kernel class implementation](https://github.com/torvalds/linux/blob/master/drivers/char/ipmi/ipmi_devintf.c).
+
+To validate a saved report offline, pass the SHA-256 from the trusted capture
+record (not a digest calculated from a file you have not yet verified):
+
+```sh
+python3 scripts/check_ipmi_inventory.py --report ipmi.json --expected-sha256 "$REPORT_SHA256"
+```
+
+The verifier preserves the distinction between unavailable, observed empty,
+and observed labels. A valid receipt does not prove BMC health or authenticate
+where or when the report was captured.
