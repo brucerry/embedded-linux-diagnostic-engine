@@ -159,3 +159,8 @@ python3 scripts/check_ipmi_inventory.py --report ipmi.json --expected-sha256 "$R
 The verifier preserves the distinction between unavailable, observed empty,
 and observed labels. A valid receipt does not prove BMC health or authenticate
 where or when the report was captured.
+
+The bring-up planner can preview this read with `--ipmi-inventory` and an
+independently selected `--capabilities-sha256`. It emits a fixed command only
+when the saved capabilities advertise the exact passive contract; it does not
+execute the command or infer that a BMC is available.

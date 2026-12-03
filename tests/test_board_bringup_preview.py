@@ -21,6 +21,34 @@ class BoardBringupTest(unittest.TestCase):
     def check(self, pcie=None, edac=None):
         return preview(self.cap, self.run_id, "/tmp/new-run/result.json", pcie, edac)
 
+    def test_ipmi_class_preview_is_opt_in_and_requires_exact_passive_contract(self):
+        key = "passive_ipmi_class_inventory"
+        step_id = "selected_ipmi_class_inventory"
+        row = {"schema": 1, "scope": "sysfs_class_registrations_only", "bmc_commands": False}
+
+        def selected(flag):
+            result = preview(self.cap, self.run_id, "/tmp/new-run/result.json", ipmi_inventory=flag)
+            self.assertEqual(result["execution"], "none")
+            self.assertEqual(result["hardware_availability"], "not_checked")
+            self.assertNotIn("ipmi", result["passive_plan"]["argv"])
+            return [step for step in result["steps"] if step["id"] == step_id]
+
+        fallback = [{"id": step_id, "status": "unsupported"}]
+        self.assertEqual(selected(True), fallback)
+        for change in ({"schema": True}, {"bmc_commands": 0}, {"bmc_commands": True},
+                       {"scope": "bmc_health"}, {"extra": False}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected(True), fallback)
+        self.cap["contracts"][key] = row
+        self.assertEqual(selected(False), [])
+        self.assertEqual(selected(True), [{
+            "id": step_id, "status": "planned",
+            "argv": ["eld-engine", "inventory", "ipmi"], "scope": "standalone_readonly",
+            "max_stdout_bytes": 4096, "bmc_health": "not_assessed", "state_change": "none",
+        }])
+        with self.assertRaisesRegex(ValueError, "IPMI inventory"):
+            selected(1)
+
     def test_network_driver_preview_requires_explicit_interface_and_supported_abi(self):
         key, step_id = "passive_network_driver_info", "selected_network_driver_info"
 
