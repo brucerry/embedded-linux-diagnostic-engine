@@ -74,6 +74,41 @@ pub(crate) fn run(cpu: u64, index: u64) -> Result<(), String> {
     Ok(())
 }
 
+fn accounting_report(root: &Path, cpu: u64, index: u64) -> Result<String, String> {
+    if cpu > MAX_CPU || index > MAX_STATE {
+        return Err("CPU or idle-state index outside supported range".into());
+    }
+    let cpu_dir = root.join(format!("cpu{cpu}"));
+    let idle = cpu_dir.join("cpuidle");
+    let state = idle.join(format!("state{index}"));
+    let identity_chain =
+        || Ok::<_, &str>((identity(&cpu_dir)?, identity(&idle)?, identity(&state)?));
+    let result = (|| {
+        let initial = identity_chain()?;
+        let usage = numeric_json(&state.join("usage"), false);
+        let time = numeric_json(&state.join("time"), false);
+        let rejected = numeric_json(&state.join("rejected"), false);
+        if identity_chain().ok() != Some(initial) {
+            return Err("changed");
+        }
+        Ok(format!(
+            r#"{{"status":"observed","usage":{usage},"kernel_accounted_time_us":{time},"rejected":{rejected}}}"#
+        ))
+    })()
+    .unwrap_or_else(|status| format!(r#"{{"status":"{status}"}}"#));
+    Ok(format!(
+        r#"{{"schema_version":1,"kind":"linux_cpu_idle_accounting","cpu":{cpu},"state_index":{index},"scope":"kernel_cpuidle_accounting","sample_relation":"separate_reads","hardware_residency_measured":false,"state_change":"none","result":{result}}}"#
+    ))
+}
+
+pub(crate) fn run_accounting(cpu: u64, index: u64) -> Result<(), String> {
+    println!(
+        "{}",
+        accounting_report(Path::new("/sys/devices/system/cpu"), cpu, index)?
+    );
+    Ok(())
+}
+
 fn idle_label(dir: &Path, name: &str) -> Result<String, &'static str> {
     bounded_text(&dir.join(name)).and_then(|value| {
         if value == "none" {
@@ -123,6 +158,36 @@ pub(crate) fn run_driver() {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn accounting_preserves_missing_zero_and_invalid_counters() {
+        let root = std::env::temp_dir().join(format!("eld-idle-accounting-{}", std::process::id()));
+        let state = root.join("cpu0/cpuidle/state2");
+        fs::create_dir_all(&state).unwrap();
+        fs::write(state.join("usage"), "0\n").unwrap();
+        fs::write(state.join("time"), "18446744073709551615\n").unwrap();
+        let text = accounting_report(&root, 0, 2).unwrap();
+        assert!(text.contains(r#""usage":{"status":"observed","value":"0"}"#));
+        assert!(text.contains(
+            r#""kernel_accounted_time_us":{"status":"observed","value":"18446744073709551615"}"#
+        ));
+        assert!(text.contains(r#""rejected":{"status":"unavailable"}"#));
+        assert!(text.contains(r#""hardware_residency_measured":false"#));
+        fs::write(state.join("time"), "18446744073709551616\n").unwrap();
+        fs::write(state.join("rejected"), "-1\n").unwrap();
+        fs::remove_file(state.join("usage")).unwrap();
+        symlink(state.join("time"), state.join("usage")).unwrap();
+        let bad = accounting_report(&root, 0, 2).unwrap();
+        for field in ["usage", "kernel_accounted_time_us", "rejected"] {
+            assert!(bad.contains(&format!(r#""{field}":{{"status":"invalid"}}"#)));
+        }
+        assert!(accounting_report(&root, MAX_CPU + 1, 2).is_err());
+        assert!(accounting_report(&root, 0, MAX_STATE + 1).is_err());
+        assert!(accounting_report(&root, 0, 3)
+            .unwrap()
+            .contains(r#""result":{"status":"unavailable"}"#));
+        fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn driver_and_governor_are_optional_read_only_labels() {

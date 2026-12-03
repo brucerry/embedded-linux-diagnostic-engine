@@ -837,7 +837,27 @@ recorded digest:
 python3 scripts/check_cpu_idle_driver.py --report idle-driver.json --expected-sha256 "$REPORT_SHA256"
 ```
 
-### Read one CPU idle-state descriptor
+### Read one CPU idle accounting snapshot
+
+```sh
+eld-engine cpu idle-accounting --cpu 0 --state 2
+```
+
+Reads `usage`, `time` (microseconds) and `rejected` for the explicitly
+selected Linux CPUIdle state. Values are cumulative kernel accounting,
+read separately, not hardware-measured residency or a benchmark.
+Missing attributes are unavailable, not zero. The command does not
+change the CPU idle policy. See the [Linux CPUIdle documentation](https://docs.kernel.org/admin-guide/pm/cpuidle.html#representation-of-idle-states).
+
+To check a saved report offline, supply the expected SHA-256 and the CPU and
+state selected when it was collected. The checker does not resample the host.
+
+```sh
+python3 scripts/check_cpu_idle_accounting.py --report idle.json \
+  --expected-sha256 "$EXPECTED_SHA256" --cpu 0 --state 2
+```
+
+## Read one CPU idle-state descriptor
 
 ```sh
 eld-engine cpu idle-state --cpu 0 --state 2
