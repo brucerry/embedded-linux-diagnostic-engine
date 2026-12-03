@@ -283,3 +283,19 @@ queue identity is not interpreted as zero, false, or unchanged.
 
 This diagnostic does not open the block device, issue I/O or flushes, modify
 cache settings, or demonstrate actual durability or power-loss behavior.
+
+## Passive block discard limits
+
+`eld-engine storage block-discard-limits --device nvme0n1` reads three
+Linux queue attributes for an explicitly selected whole block device:
+`discard_granularity`, `discard_max_hw_bytes`, and `discard_max_bytes`.
+It reports separate granularity, hardware limit, and configured limit
+observations in bytes. Observed values are exact decimal strings, so
+a consumer can preserve the full range without rounding in JavaScript.
+An observed zero is not the same as unavailable, inaccessible or invalid.
+These are separate kernel reads, not a simultaneous measurement or a
+test of the underlying hardware.
+
+The command never opens the block device, changes queue settings,
+or issues discard, UNMAP, TRIM, zeroing, or writes. See the
+[Linux block queue sysfs documentation](https://www.kernel.org/doc/html/v5.7/block/queue-sysfs.html).

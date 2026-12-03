@@ -95,6 +95,7 @@ These commands do not generate test traffic or write to the selected device.
 | [NVMe controller](docs/storage.md#passive-nvme-controller-status) | `eld-engine storage nvme-health --controller nvme0` | Controller state, transport, model, and firmware; not a live SMART read |
 | [Block queue profile](docs/storage.md#passive-block-queue-profile) | `eld-engine storage block-queue --device nvme0n1` | Logical/physical block sizes, I/O alignment hints and reported rotational flag |
 | [Block queue cache labels](docs/storage.md#passive-block-queue-cache-labels) | `eld-engine storage block-cache --device nvme0n1` | Reads kernel write-cache policy and Force Unit Access support labels without opening the device |
+| [Block discard limits](docs/storage.md#passive-block-discard-limits) | `eld-engine storage block-discard-limits --device nvme0n1` | Read discard granularity and hardware/configured queue limits; never issue a discard |
 | [Block I/O counters](docs/storage.md#passive-block-io-counters) | `eld-engine storage block-stats --device nvme0n1` | Kernel statistics for one selected block device; no I/O workload |
 | [SATA link](docs/storage.md#passive-sata-link-speed) | `eld-engine storage sata-link --link link1` | Negotiated speed and driver/hardware limits when Linux exposes them; not disk throughput |
 | [eMMC](docs/storage.md#passive-mmc-wear-observations) | `eld-engine storage mmc-health --card mmc0:0001` | Cached wear indicators when the driver exposes them; not SD card support |

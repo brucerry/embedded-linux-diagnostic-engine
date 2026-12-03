@@ -5,6 +5,7 @@ macro_rules! report_line {
 mod accelerator;
 mod accelerator_interfaces;
 mod accelerator_telemetry;
+mod block_discard_limits;
 mod block_queue_cache;
 mod block_stats;
 mod block_window;
