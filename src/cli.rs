@@ -609,6 +609,7 @@ fn capabilities() -> String {
             r#""passive_vmstat_reclaim":{{"schema":1,"scope":"system_wide_vm_event_counters"}},"#,
             r#""passive_thp_policy":{{"schema":1,"scope":"global_sysfs_settings_only"}},"#,
             r#""passive_cpu_thermal_throttle":{{"schema":1,"scope":"explicit_logical_cpu_only"}},"#,
+            r#""passive_power_supply_state":{{"schema":1,"scope":"selected_sysfs_status_only","state_change":"none"}},"#,
             r#""passive_ipmi_class_inventory":{{"schema":1,"scope":"sysfs_class_registrations_only","bmc_commands":false}},"#,
             r#""passive_thermal_trip":{{"schema":1,"scope":"kernel_trip_attributes_only","sample_relation":"separate_reads"}},"#,
             r#""passive_thermal_cooling_state":{{"schema":1,"scope":"explicit_cooling_device_only"}},"#,

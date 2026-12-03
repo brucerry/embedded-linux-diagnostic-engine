@@ -96,3 +96,8 @@ python3 scripts/check_power_supply_state.py --report supply.json --supply AC --e
 ```
 
 The verifier does not query the board or establish supply health.
+
+The bring-up planner can preview this command with `--power-supply AC` and
+a trusted `--capabilities-sha256`. It emits the command only when the saved
+capabilities match the passive power-supply contract. The preview never
+executes the command or guesses which supply is present.

@@ -5,6 +5,7 @@ import json
 import re
 
 from check_cpu_cache import LIMIT as CPU_CACHE_LIMIT
+from check_power_supply_state import LIMIT as POWER_SUPPLY_LIMIT, NAME as POWER_SUPPLY_NAME
 from check_ipmi_inventory import LIMIT as IPMI_REPORT_LIMIT
 from check_thermal_trip import LIMIT as THERMAL_TRIP_LIMIT, ZONE as THERMAL_ZONE
 from check_network_driver_live import IFNAME as DRIVER_IFNAME, LIMIT as DRIVER_REPORT_LIMIT
@@ -48,7 +49,7 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             steering_interface=None, steering_queue=None, pcie_iommu_device=None, cpufreq_stats_policy=None, memory_capacity=False, board_firmware=False, pcie_sriov_device=None, pcie_runtime_pm_device=None,
             pcie_runtime_pm_window_device=None, pcie_runtime_pm_window_ms=None, pcie_reset_methods_device=None, pcie_aspm_policy=False, pci_power_state_device=None, pci_d3cold_policy_device=None, edac_scrub_rate_controller=None, cpu_availability=False, cpu_topology_cpu=None,
             cpu_cache_cpu=None, cpu_cache_index=None, thermal_trip_zone=None, thermal_trip_index=None,
-            network_driver_interface=None, ipmi_inventory=False):
+            network_driver_interface=None, ipmi_inventory=False, power_supply=None):
     # Validate requests even when a feature cannot be planned. Do not treat bad
     # values as a harmless skip or infer a hardware target from capabilities.
     if pcie_sriov_device is not None:
@@ -92,6 +93,8 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
               "invalid requested VM counter window")
     if expected_pcie is not None:
         pcie_expectations(expected_pcie)
+    if power_supply is not None:
+        check(type(power_supply) is str and POWER_SUPPLY_NAME.fullmatch(power_supply), "invalid selected power supply")
     check(type(ipmi_inventory) is bool, "invalid IPMI inventory selection")
     check(type(cpu_availability) is bool, "invalid CPU availability selection")
     if cpu_topology_cpu is not None:
@@ -699,6 +702,16 @@ def preview(capabilities, run_id, evidence_path, expected_pcie=None, edac_contro
             step.update(argv=["eld-engine", "inventory", "ipmi"], scope="standalone_readonly",
                         max_stdout_bytes=IPMI_REPORT_LIMIT, bmc_health="not_assessed", state_change="none")
         steps.append(step)
+    if power_supply is not None:
+        row = contracts.get("passive_power_supply_state")
+        supported = (type(row) is dict and type(row.get("schema")) is int
+                     and row == {"schema": 1, "scope": "selected_sysfs_status_only", "state_change": "none"})
+        step = {"id": "selected_power_supply_state", "status": "planned" if supported else "unsupported"}
+        if supported:
+            step.update(argv=["eld-engine", "inventory", "power-supply", "--supply", power_supply],
+                        scope="standalone_readonly", max_stdout_bytes=POWER_SUPPLY_LIMIT,
+                        hardware_health="not_assessed", state_change="none")
+        steps.append(step)
     for ident in ("cpu_ram_load", "storage_write", "network_peer", "hardware_fixture"):
         steps.append({"id": ident, "status": "skipped", "reason": "passive_profile"})
     return {"schema_version": 1, "kind": "board_bringup_preview", "execution": "none",
@@ -716,6 +729,7 @@ def main():
     cli.add_argument("--pcie-irqs-device", help="preview read-only interrupt labels for one PCI function")
     cli.add_argument("--irq-counts-number", type=int, help="preview cumulative counts for one explicit Linux IRQ")
     cli.add_argument("--irq-affinity-number", type=int, help="preview read-only affinity for one explicitly selected IRQ")
+    cli.add_argument("--power-supply", help="preview read-only state of one selected Linux supply")
     cli.add_argument("--ipmi-inventory", action="store_true", help="preview Linux IPMI class labels only")
     cli.add_argument("--cpu-availability", action="store_true", help="preview a separate read of Linux CPU masks")
     cli.add_argument("--cpu-topology-cpu", type=int, help="preview topology labels for one selected logical CPU")
@@ -779,6 +793,8 @@ def main():
     cli.add_argument("--accelerator-correlation", action="store_true")
     args = cli.parse_args()
     try:
+        if args.power_supply is not None:
+            check(args.capabilities_sha256 is not None, "power supply preview requires a selected capabilities SHA-256")
         if args.ipmi_inventory:
             check(args.capabilities_sha256 is not None, "IPMI preview requires a selected capabilities SHA-256")
         out = preview(read_selected_json(args.capabilities, args.capabilities_sha256), args.run_id, args.evidence_path,
@@ -816,7 +832,7 @@ def main():
                       cpu_topology_cpu=args.cpu_topology_cpu, cpu_cache_cpu=args.cpu_cache_cpu,
                       cpu_cache_index=args.cpu_cache_index, thermal_trip_zone=args.thermal_trip_zone,
                       thermal_trip_index=args.thermal_trip_index, network_driver_interface=args.network_driver_interface,
-                      ipmi_inventory=args.ipmi_inventory)
+                      ipmi_inventory=args.ipmi_inventory, power_supply=args.power_supply)
     except (OSError, ValueError, RecursionError) as exc:
         cli.exit(1, f"Preview rejected: {exc}\n")
     print(json.dumps(out, sort_keys=True))

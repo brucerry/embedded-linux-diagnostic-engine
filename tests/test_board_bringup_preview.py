@@ -89,6 +89,33 @@ class BoardBringupTest(unittest.TestCase):
             self.assertFalse(result.stdout)
             self.assertIn(b"differ from expected", result.stderr)
 
+    def test_power_supply_preview_requires_selected_name_and_exact_contract(self):
+        key, step = "passive_power_supply_state", "selected_power_supply_state"
+        row = {"schema": 1, "scope": "selected_sysfs_status_only", "state_change": "none"}
+
+        def selected(name):
+            plan = preview(self.cap, self.run_id, "/tmp/new-run/result.json", power_supply=name)
+            self.assertEqual(plan["execution"], "none")
+            self.assertNotIn("power-supply", plan["passive_plan"]["argv"])
+            return [x for x in plan["steps"] if x["id"] == step]
+
+        for bad in ("../AC", "", "/AC", True, "AC;true", "A" * 65):
+            with self.assertRaisesRegex(ValueError, "selected power supply"):
+                selected(bad)
+        fallback = [{"id": step, "status": "unsupported"}]
+        self.assertEqual(selected("AC"), fallback)
+        for change in ({"schema": True}, {"scope": "health"}, {"state_change": "write"}, {"other": 1}):
+            self.cap["contracts"][key] = {**row, **change}
+            self.assertEqual(selected("AC"), fallback)
+        self.cap["contracts"][key] = row
+        self.assertEqual(selected(None), [])
+        self.assertEqual(selected("AC:0"), [{
+            "id": step, "status": "planned",
+            "argv": ["eld-engine", "inventory", "power-supply", "--supply", "AC:0"],
+            "scope": "standalone_readonly", "max_stdout_bytes": 4096,
+            "hardware_health": "not_assessed", "state_change": "none",
+        }])
+
     def test_network_driver_preview_requires_explicit_interface_and_supported_abi(self):
         key, step_id = "passive_network_driver_info", "selected_network_driver_info"
 
