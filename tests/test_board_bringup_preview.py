@@ -116,6 +116,50 @@ class BoardBringupTest(unittest.TestCase):
             "hardware_health": "not_assessed", "state_change": "none",
         }])
 
+    def test_power_supply_cli_refuses_unpinned_and_changed_capabilities_without_writes(self):
+        self.cap["contracts"]["passive_power_supply_state"] = {
+            "schema": 1, "scope": "selected_sysfs_status_only", "state_change": "none",
+        }
+        payload = json.dumps(self.cap).encode()
+        digest = sha256(payload).hexdigest()
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            saved, output = root / "capabilities.json", root / "uncreated" / "run.json"
+            saved.write_bytes(payload)
+            cli = [sys.executable, "-B", str(Path(__file__).resolve().parents[1]
+                                           / "scripts" / "plan_board_bringup.py"),
+                   "--capabilities", str(saved), "--run-id", self.run_id,
+                   "--evidence-path", str(output), "--power-supply=AC:0"]
+
+            def run(*args):
+                process = subprocess.run(cli + list(args), capture_output=True, timeout=5)
+                self.assertFalse(output.parent.exists())
+                return process
+
+            for args, error in (((), b"selected capabilities SHA-256"),
+                                (("--capabilities-sha256", "0" * 64), b"differ from expected")):
+                with self.subTest(args=args):
+                    result = run(*args)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(result.stdout)
+                    self.assertIn(error, result.stderr)
+                    self.assertEqual(saved.read_bytes(), payload)
+            result = run("--capabilities-sha256", digest)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            preview = json.loads(result.stdout)
+            self.assertEqual(preview["execution"], "none")
+            self.assertEqual(preview["hardware_availability"], "not_checked")
+            self.assertEqual(next(row["argv"] for row in preview["steps"]
+                                  if row["id"] == "selected_power_supply_state"),
+                             ["eld-engine", "inventory", "power-supply", "--supply", "AC:0"])
+            self.assertEqual(saved.read_bytes(), payload)
+            saved.write_bytes(payload + b" ")
+            result = run("--capabilities-sha256", digest)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(result.stdout)
+            self.assertIn(b"differ from expected", result.stderr)
+            self.assertEqual(saved.read_bytes(), payload + b" ")
+
     def test_network_driver_preview_requires_explicit_interface_and_supported_abi(self):
         key, step_id = "passive_network_driver_info", "selected_network_driver_info"
 
