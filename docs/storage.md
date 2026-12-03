@@ -370,3 +370,8 @@ The request count is not a measurement of in-flight I/O or hardware queue
 depth; it applies to a read or write allocation pool and may apply per block
 cgroup. The completion policy is not a measurement of where requests
 actually completed. This command reads sysfs only and never tunes the disk.
+
+For an offline queue policy handoff, use
+`scripts/plan_hub_block_queue_policy.py` with one selected disk name and the
+independently recorded SHA-256 digest of each saved capabilities and report
+file. Verification does not read the host or apply a policy.
