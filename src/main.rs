@@ -9,6 +9,7 @@ mod block_discard_limits;
 mod block_queue_cache;
 mod block_scheduler;
 mod block_stats;
+mod block_transfer_limits;
 mod block_window;
 mod block_zoned;
 mod camera;

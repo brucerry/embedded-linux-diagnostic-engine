@@ -344,3 +344,14 @@ SHA-256 of those capabilities. Pass `--report` and `--report-sha256` together
 to check a saved report. Without those options it prints a non-executing plan.
 The verifier rejects mismatched disks or digests and a claimed active
 scheduler that is not in the listed choices. It does not sample a host.
+
+### Block queue transfer limits
+
+`eld-engine storage block-transfer-limits --device nvme0n1` reports four
+Linux kernel queue labels for one explicit whole disk. The configured request
+cap and hardware transfer cap come from the kernel's KiB values and are
+reported as bytes. The maximum segment size is already in bytes; maximum
+segments is a count. Observed values use exact decimal strings. An observed
+zero is not a missing value, and each unreadable label has its own status.
+These are separate sysfs reads, not a benchmark; the command neither opens the
+block device nor changes queue configuration.

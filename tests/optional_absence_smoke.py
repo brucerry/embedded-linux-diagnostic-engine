@@ -43,4 +43,21 @@ stats = subprocess.run([engine, "cpufreq", "stats", "--policy", policy],
 if json.loads(stats.stdout) != {"schema_version": 1, "kind": "cpufreq_stats",
                                 "policy": policy, "status": "unavailable"} or stats.stderr:
     raise SystemExit("CPUFreq stats did not preserve unavailable.")
-print(f"{len(candidates) + 1} explicit absent selectors passed without inventing observed data.")
+missing_disk = "eld_ci_fixture_missing"
+device = Path("/sys/block") / missing_disk
+if device.exists() or device.is_symlink():
+    parser.error("explicitly absent block transfer fixture unexpectedly exists")
+transfer = subprocess.run([engine, "storage", "block-transfer-limits", "--device", missing_disk],
+                          capture_output=True, check=True, timeout=5)
+if json.loads(transfer.stdout) != {
+        "schema_version": 1, "kind": "linux_block_transfer_limits",
+        "scope": "kernel_queue_transfer_limits_only", "device": missing_disk,
+        "sample_relation": "separate_reads", "device_opened": False,
+        "throughput_measured": False, "state_change": "none",
+        "result": {"status": "unavailable"}} or transfer.stderr:
+    raise SystemExit("Block transfer limits did not preserve unavailable.")
+invalid = subprocess.run([engine, "storage", "block-transfer-limits", "--device", "../loop0"],
+                         capture_output=True, timeout=5)
+if invalid.returncode == 0 or invalid.stdout:
+    raise SystemExit("Invalid explicit whole-disk selector was accepted.")
+print(f"{len(candidates) + 2} explicit absent selectors passed without inventing observed data.")
