@@ -337,3 +337,10 @@ malformed output is not treated as either kind of `none`.
 This command does not open the selected block device, issue I/O, load a
 module, change the scheduler or benchmark performance. See the
 [Linux sysfs block ABI](https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/ABI/stable/sysfs-block).
+
+To validate saved output, run `python3 -B scripts/plan_hub_block_scheduler.py`
+with the selected disk name, saved Engine capabilities, and the recorded
+SHA-256 of those capabilities. Pass `--report` and `--report-sha256` together
+to check a saved report. Without those options it prints a non-executing plan.
+The verifier rejects mismatched disks or digests and a claimed active
+scheduler that is not in the listed choices. It does not sample a host.
