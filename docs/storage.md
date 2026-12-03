@@ -270,3 +270,16 @@ selection. Keep the selected hashes from an independent record, not from
 untrusted report claims. A refusal has a reason, not a counter field count.
 The receipt refers to saved files; it does not authenticate their origin,
 verify hardware identity, dispatch a command, or claim measured throughput.
+
+## Passive block queue cache labels
+
+`eld-engine storage block-cache --device nvme0n1` emits a small JSON report
+for one explicit whole block device name. It reads the kernel's
+`/sys/block/<device>/queue/write_cache` and `queue/fua` attributes separately.
+`write_back` and `write_through` are kernel policy labels; FUA is the queue's
+reported Force Unit Access support, where observed `false` is distinct from an
+unavailable label. An unexpected value, invalid device link, or changing
+queue identity is not interpreted as zero, false, or unchanged.
+
+This diagnostic does not open the block device, issue I/O or flushes, modify
+cache settings, or demonstrate actual durability or power-loss behavior.
