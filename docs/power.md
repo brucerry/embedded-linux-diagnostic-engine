@@ -87,3 +87,12 @@ It preserves the [kernel online codes](https://www.kernel.org/doc/Documentation/
 Missing fields differ from a reported zero or false. The reads are not atomic.
 No serial numbers, voltage/current, delivery capacity, redundancy, or health
 are inferred. See the [Linux power supply class](https://docs.kernel.org/power/power_supply_class.html).
+
+Verify a previously saved report offline against its independently recorded
+digest and the exact supply name:
+
+```sh
+python3 scripts/check_power_supply_state.py --report supply.json --supply AC --expected-sha256 "$REPORT_SHA256"
+```
+
+The verifier does not query the board or establish supply health.
