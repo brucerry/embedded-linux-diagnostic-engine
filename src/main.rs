@@ -16,6 +16,7 @@ mod cpu_availability;
 mod cpu_cache;
 mod cpu_capacity;
 mod cpu_idle;
+mod cpu_self_placement;
 mod cpu_smt;
 mod cpu_topology;
 mod cpufreq_policy;

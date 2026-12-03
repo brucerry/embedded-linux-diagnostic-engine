@@ -15,7 +15,7 @@ fn read(path: &Path, limit: usize) -> Reading<String> {
     (text.len() <= limit).then_some(text).ok_or("invalid")
 }
 
-fn ids(text: &str, max: usize, allow_empty: bool) -> Reading<Vec<u32>> {
+pub(crate) fn ids(text: &str, max: usize, allow_empty: bool) -> Reading<Vec<u32>> {
     let mut values = Vec::new();
     let text = text.trim();
     if text.is_empty() && allow_empty {

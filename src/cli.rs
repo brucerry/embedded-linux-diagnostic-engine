@@ -346,6 +346,7 @@ fn help() {
   eld-engine cpu idle-state --cpu 0 --state 2
   eld-engine cpu idle-accounting --cpu 0 --state 2
   eld-engine cpu smt
+  eld-engine cpu self-placement
   eld-engine cpu cache --cpu 0 --index 0
   eld-engine cpufreq policy --policy policy0
   eld-engine cpufreq stats --policy policy0
@@ -593,6 +594,7 @@ fn capabilities() -> String {
             r#""passive_cpu_topology":{{"schema":1,"scope":"kernel_labels_only","sample_relation":"separate_reads"}},"#,
             r#""passive_cpu_capacity":{{"schema":1,"scope":"kernel_scheduler_scale","kernel_abi_optional":true,"performance_measured":false}},"#,
             r#""passive_cpu_idle_driver":{{"schema":1,"scope":"kernel_cpuidle_policy_labels","kernel_abi_optional":true,"runtime_residency_measured":false}},"#,
+            r#""passive_cpu_self_placement":{{"schema":1,"scope":"calling_thread_only","kernel_abi_optional":true,"host_topology_assessed":false}},"#,
             r#""passive_cpu_smt":{{"schema":1,"scope":"kernel_smt_status","kernel_abi_optional":true,"topology_verified":false}},"#,
             r#""passive_cpu_idle_accounting":{{"schema":1,"scope":"kernel_cpuidle_accounting","kernel_abi_optional":true,"hardware_residency_measured":false}},"#,
             r#""passive_cpu_idle_state":{{"schema":1,"scope":"kernel_idle_state_descriptor","kernel_abi_optional":true,"runtime_residency_measured":false}},"#,
@@ -1071,6 +1073,12 @@ pub(crate) fn run() -> Result<(), String> {
         "cpu" if args.first().map_or(false, |mode| mode == "idle-driver") => {
             Options::parse("cpu idle-driver", &args[1..], &[])?;
             crate::cpu_idle::run_driver();
+            return Ok(());
+        }
+        "cpu" if args.first().map_or(false, |mode| mode == "self-placement") => {
+            if help_requested(&args[1..]) { help(); return Ok(()); }
+            Options::parse("cpu self-placement", &args[1..], &[])?;
+            crate::cpu_self_placement::run();
             return Ok(());
         }
         "cpu" if args.first().map_or(false, |mode| mode == "smt") => {

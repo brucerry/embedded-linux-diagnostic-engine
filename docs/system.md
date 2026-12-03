@@ -896,3 +896,17 @@ and SHA-256:
 ```sh
 python3 scripts/check_cpu_idle_state.py --report idle-state.json --cpu 0 --state 2 --expected-sha256 "$REPORT_SHA256"
 ```
+
+## Read the calling thread's placement
+
+```sh
+eld-engine cpu self-placement
+```
+
+This read-only command reports `Cpus_allowed_list` and `Mems_allowed_list` from
+Linux `/proc/thread-self/status` for the thread running Engine. It does not
+select another PID, change affinity or memory policy, or measure performance.
+An invocation launched under a service, container, or restricted affinity can
+see fewer CPUs than the system inventory. The memory-node list is the allowed
+set, not where pages are currently allocated. Missing, inaccessible, and
+malformed fields are reported separately rather than as zero or empty lists.
