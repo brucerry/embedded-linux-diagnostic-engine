@@ -1,0 +1,1 @@
+{"capabilities_schema_version":1,"package_version":"0.4.0","architecture":"x86_64","os_target":"linux","hardware_availability":"not_checked","contracts":{"passive_block_zoned":{"schema":1,"scope":"kernel_queue_labels_only","count_encoding":"decimal_string","zone_command_issued":false}}}

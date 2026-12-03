@@ -314,3 +314,13 @@ These are separate kernel reads, not an atomic snapshot, an enumeration of
 individual zones, or a test of actual zone availability. The command does not open
 the device, issue zone commands, or change settings. See the
 [Linux sysfs block ABI](https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/ABI/stable/sysfs-block).
+
+To validate a saved report without running the diagnostic, use
+`scripts/plan_hub_block_zoned.py` with the selected whole-disk name,
+saved capability JSON and its independently recorded SHA-256.
+Add `--report` and `--report-sha256` together to validate saved output.
+Without a report the tool prints a plan only; it never runs the command.
+The verified report keeps observed, missing, invalid and inaccessible
+values separate. It labels an observed zero limit as no reported limit
+only when a zoned model was also observed. This is not an authenticated
+device identity or a runtime availability check.
