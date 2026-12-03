@@ -355,3 +355,8 @@ segments is a count. Observed values use exact decimal strings. An observed
 zero is not a missing value, and each unreadable label has its own status.
 These are separate sysfs reads, not a benchmark; the command neither opens the
 block device nor changes queue configuration.
+
+For an offline handoff, use `scripts/plan_hub_block_transfer_limits.py` with the
+explicit disk name, the saved capabilities and report, and independently
+recorded SHA-256 digests for both. This checks the schema and units without
+sampling the host or authorizing deployment.
