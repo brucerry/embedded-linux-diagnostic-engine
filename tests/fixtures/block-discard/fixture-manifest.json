@@ -1,0 +1,12 @@
+{
+  "sourceCommit": "5ff65ccea073598f1802d12525012e092c1043cb",
+  "gnuBinarySha256": "bf256e07e06908a1a2899aaa3c2ea645a4c21fd38e6cf5393a0ffce827452e80",
+  "ci": 47118826001,
+  "venue": "synthetic_sysfs_no_network",
+  "physicalBoard": false,
+  "fixtures": {
+    "caps.json": "d7b28e0f2e7bd7f09b55ed1605b2d7fdb0d12da7162c75ac896542cb5c52434c",
+    "missing0.json": "5f17ee8ecb48aabad763a8eefe89aea8b92343120ca3964552a1dac773096436",
+    "test0.json": "3cf7e2bbbd38247f0f08cc68bb64020006ce031c095be7cba511cc039017d147"
+  }
+}

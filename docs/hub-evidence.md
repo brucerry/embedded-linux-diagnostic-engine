@@ -829,3 +829,17 @@ no observed value. Do not relabel any of these as measured durability.
 The checked-in fixtures came from the pinned Engine build with a read-only
 synthetic sysfs and no external network. They do not show any board state or
 storage performance. See `tests/fixtures/block-cache/fixture-manifest.json`.
+
+### Passive block discard-limit labels
+
+`python3 scripts/plan_hub_block_discard.py --device nvme0n1 --capabilities
+/path/to/capabilities.json --capabilities-sha256 <trusted-digest>` creates an
+offline preview only. To validate saved JSON, also supply both `--report` and
+`--report-sha256` from independently selected evidence. The helper reads files
+only and never runs Engine, SSH, a storage operation, or a board probe.
+
+Preserve canonical decimal strings across the full unsigned 64-bit range.
+Observed `"0"` is not unavailable, inaccessible, or invalid. Do not turn
+these separate kernel reads into a hardware or durability claim. The fixtures
+under `tests/fixtures/block-discard/` are from an exact Engine build reading
+synthetic sysfs with no external network, not a physical device.
