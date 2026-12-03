@@ -30,6 +30,7 @@ mod i2c_adapter;
 mod iio;
 mod ina3221;
 mod inventory;
+mod ipmi_inventory;
 mod irq_affinity;
 mod irq_counts;
 mod kernel_module;

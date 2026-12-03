@@ -355,6 +355,7 @@ fn help() {
   eld-engine accelerator nvidia-health-decode --device BDF --capture-text TEXT
   eld-engine accelerator tegrastats-decode [--rail LABEL] < saved-tegrastats-line.txt
   eld-engine power ina3221 --node BUS-ADDRESS
+  eld-engine inventory ipmi
   eld-engine inventory [--require-pcie BDF[=VVVV:DDDD][,...] | --board-profile PATH] [--thermal-sample-ms MS] [--evidence-json NEW_PATH]
   eld-engine qualify passive [--board-profile PATH | --require-pcie BDF[=VVVV:DDDD][,...]] [--network-interface NAME [--network-health-sample-ms 1..2000]] [--nvme-controller NAME] [--mmc-card ID] [--edac-controller NAME] [--thermal-sample-ms 1..2000] [--include-timeline]
                              [--include-system-health [--pressure-series-samples N --pressure-series-gap-ms MS]]
@@ -914,6 +915,10 @@ pub(crate) fn run() -> Result<(), String> {
             return Ok(());
         }
         "inventory" => {
+            if matches!(args, [mode] if mode == "ipmi") {
+                crate::ipmi_inventory::run();
+                return Ok(());
+            }
             let options = Options::parse("inventory", args, INVENTORY_OPTIONS)?;
             crate::inventory::run(
                 options.text("--require-pcie").ok(),

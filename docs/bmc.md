@@ -134,3 +134,17 @@ For a schema-version-1 example, see the synthetic [before capture](../tests/fixt
 The receipt keeps both input hashes and independently tagged reading states.
 Only `result.status: compared` contains a signed decimal-string delta and an
 explicit unit (`V` or `A`). These are fixture values, not measured BMC data.
+
+## Check for local Linux IPMI registrations
+
+```sh
+eld-engine inventory ipmi
+```
+
+This reads only canonical entry labels from Linux's IPMI device-interface class.
+An unavailable class is distinct from an observed empty class. The command
+does not open a device node, follow class links, load drivers, send a management
+request, or establish that a physical BMC exists or is healthy. The report is
+separate from saved Redfish sensor reports. See the [Linux IPMI driver
+documentation](https://docs.kernel.org/driver-api/ipmi.html) and
+[kernel class implementation](https://github.com/torvalds/linux/blob/master/drivers/char/ipmi/ipmi_devintf.c).
