@@ -56,6 +56,7 @@ mod pcie_reset_methods;
 mod pcie_runtime_pm;
 mod pcie_sriov;
 mod peripheral;
+mod power_supply;
 mod pressure;
 mod qualification;
 mod ram;

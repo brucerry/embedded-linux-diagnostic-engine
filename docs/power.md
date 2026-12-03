@@ -72,3 +72,18 @@ recorded digest and the selected sensor and channel:
 python3 -B scripts/check_hwmon_voltage_evidence.py --report voltage.json \
   --sensor hwmon0 --channel 0 --expected-sha256 "$VOLTAGE_SHA256"
 ```
+
+## Inspect one Linux power supply
+
+```sh
+eld-engine inventory power-supply --supply AC
+```
+
+Replace `AC` with the exact entry name under `/sys/class/power_supply`. The
+selected class registration must resolve to its matching device entry. The
+command reads only `type`, `online` and `present`, where the driver exposes them.
+It preserves the [kernel online codes](https://www.kernel.org/doc/Documentation/ABI/testing/sysfs-class-power):
+0 offline, 1 online fixed, and 2 online programmable. It never switches modes.
+Missing fields differ from a reported zero or false. The reads are not atomic.
+No serial numbers, voltage/current, delivery capacity, redundancy, or health
+are inferred. See the [Linux power supply class](https://docs.kernel.org/power/power_supply_class.html).

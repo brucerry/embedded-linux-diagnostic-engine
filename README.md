@@ -34,6 +34,7 @@ These commands do not generate test traffic or write to the selected device.
 
 | Component | Built-in command | What it checks |
 | --- | --- | --- |
+| [Linux power supply state](docs/power.md#inspect-one-linux-power-supply) | `eld-engine inventory power-supply --supply AC` | Selected class type, online code and presence where exposed; no power or health test |
 | [Local IPMI registration](docs/bmc.md#check-for-local-linux-ipmi-registrations) | `eld-engine inventory ipmi` | Read-only Linux class labels; no BMC query or health check |
 | [GPU or accelerator](docs/gpu.md) | `eld-engine accelerator inventory`<br>`eld-engine accelerator interfaces`<br>`eld-engine pcie health --device 0000:65:00.0 --sample-ms 1000` | Enumerated device, driver, registered interfaces, PCIe link, and available error counters; not a compute test |
 | [AMD GPU sensors](docs/gpu.md#amd-gpu-sensors) | `eld-engine accelerator amdgpu-hwmon --device 0000:65:00.0` | Temperature and supported power channels on the selected AMDGPU-bound device |
