@@ -798,3 +798,21 @@ For a non-executing bring-up preview, use
 usual capability capture and independent digest. The preview requires the exact
 v1 legacy attribute contract and stays outside the default passive batch. It
 does not check controller availability, start scrubbing, or validate coverage.
+
+### Read scheduler capacity for one logical CPU
+
+```sh
+eld-engine cpu capacity --cpu 0
+```
+
+This reads the selected CPU's optional Linux sysfs `cpu_capacity` value. It
+reports the kernel scheduler scale, not CPU frequency, measured throughput, or
+verified physical topology. Missing or unreadable evidence is not zero. No
+setting is changed and no workload is run.
+
+To verify saved evidence offline without sampling a host, use the CPU and
+SHA-256 obtained independently from your capture record:
+
+```sh
+python3 scripts/check_cpu_capacity.py --report cpu0-capacity.json --cpu 0 --expected-sha256 "$REPORT_SHA256"
+```
