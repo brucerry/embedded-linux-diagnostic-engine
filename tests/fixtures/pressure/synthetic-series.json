@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "kind": "linux_pressure_series",
+  "scope": "single_process",
+  "sample_count": 2,
+  "requested_gap_ms": 100,
+  "workload_execution": "none",
+  "samples": [
+    {
+      "index": 0,
+      "started_monotonic_ms": 0,
+      "finished_monotonic_ms": 1,
+      "pressure": {
+        "schema_version": 1,
+        "scope": "system_proc_pressure",
+        "cpu": {
+          "status": "observed",
+          "some": {
+            "status": "observed",
+            "avg10_percent": "0.00",
+            "avg60_percent": "1.05",
+            "avg300_percent": "0.10",
+            "total_stall_us": "123"
+          },
+          "full": {
+            "status": "not_applicable"
+          }
+        },
+        "memory": {
+          "status": "observed",
+          "some": {
+            "status": "observed",
+            "avg10_percent": "0.00",
+            "avg60_percent": "1.05",
+            "avg300_percent": "0.10",
+            "total_stall_us": "0"
+          },
+          "full": {
+            "status": "unavailable"
+          }
+        },
+        "io": {
+          "status": "unavailable"
+        }
+      }
+    },
+    {
+      "index": 1,
+      "started_monotonic_ms": 105,
+      "finished_monotonic_ms": 107,
+      "pressure": {
+        "schema_version": 1,
+        "scope": "system_proc_pressure",
+        "cpu": {
+          "status": "observed",
+          "some": {
+            "status": "observed",
+            "avg10_percent": "0.00",
+            "avg60_percent": "1.05",
+            "avg300_percent": "0.10",
+            "total_stall_us": "124"
+          },
+          "full": {
+            "status": "not_applicable"
+          }
+        },
+        "memory": {
+          "status": "observed",
+          "some": {
+            "status": "observed",
+            "avg10_percent": "0.00",
+            "avg60_percent": "1.05",
+            "avg300_percent": "0.10",
+            "total_stall_us": "0"
+          },
+          "full": {
+            "status": "unavailable"
+          }
+        },
+        "io": {
+          "status": "unavailable"
+        }
+      }
+    }
+  ]
+}

@@ -526,6 +526,21 @@ plan, stdout, and evidence together: `scripts/check_hub_evidence.py --plan`
 checks that the count and gap match the approved plan, and validates the
 values without interpreting them as a health or performance rating.
 
+For standalone `eld-engine pressure` or `eld-engine pressure series` output,
+use `scripts/check_pressure_evidence.py` with the saved report and a SHA-256
+recorded independently when selecting the evidence. Specify
+`--evidence snapshot` for a snapshot. For a series captured with two samples
+and a 100 ms gap, use:
+
+```sh
+python3 -B scripts/check_pressure_evidence.py --report pressure-series.json \
+  --expected-sha256 "$SELECTED_REPORT_SHA256" --evidence series \
+  --expected-samples 2 --expected-gap-ms 100
+```
+
+This checks the saved bytes and requested plan without contacting the device,
+authenticating the report origin, or interpreting pressure as a performance result.
+
 ## Selected memory-controller error trends
 
 ```sh
