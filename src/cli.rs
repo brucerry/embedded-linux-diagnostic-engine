@@ -6,6 +6,7 @@ use crate::{
 };
 use std::collections::HashMap;
 use std::env;
+use std::io::{self, Write};
 use std::path::Path;
 use std::time::Duration;
 
@@ -319,8 +320,19 @@ impl<'a> Options<'a> {
     }
 }
 
-fn help() {
-    println!(
+// Metadata commands have no side effects. Readers such as head may close
+// stdout early; treat only that condition as an ordinary end of output.
+fn metadata_line(args: std::fmt::Arguments<'_>) -> Result<(), String> {
+    let mut out = io::stdout().lock();
+    match writeln!(out, "{args}").and_then(|_| out.flush()) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        Err(err) => Err(format!("could not write CLI metadata to stdout: {err}")),
+    }
+}
+
+fn help() -> Result<(), String> {
+    metadata_line(format_args!(
         "Usage:
   eld-engine capabilities
   eld-engine memory hugepages --size-kib 2048
@@ -476,7 +488,7 @@ ram --buffer-kib       4–32768 per buffer (default 4096)
         max_duration_secs = stress::MAX_DURATION_SECS,
         default_phase_ms = stress::DEFAULT_DURATION_MS,
         max_phase_ms = stress::MAX_DURATION_MS,
-    );
+    ))
 }
 
 fn help_requested(args: &[String]) -> bool {
@@ -676,12 +688,11 @@ pub(crate) fn run() -> Result<(), String> {
         .map(|arg| arg.into_string().map_err(|_| "arguments must be UTF-8"))
         .collect::<Result<_, _>>()?;
     if args.is_empty() || help_requested(&args) {
-        help();
+        help()?;
         return Ok(());
     }
     if matches!(args.as_slice(), [flag] if flag == "--version") {
-        println!("eld-engine {}", env!("CARGO_PKG_VERSION"));
-        return Ok(());
+        return metadata_line(format_args!("eld-engine {}", env!("CARGO_PKG_VERSION")));
     }
     let (command, args) = args.split_first().expect("command is present");
     let (spec, subject) = match command.as_str() {
@@ -788,14 +799,12 @@ pub(crate) fn run() -> Result<(), String> {
         }
         "capabilities" => {
             if matches!(args, [flag] if flag == "--help" || flag == "-h") {
-                println!("Usage: eld-engine capabilities");
-                println!("Print one JSON record describing compiled diagnostic contracts.");
-                println!("No hardware is probed and no report is written.");
-                return Ok(());
+                return metadata_line(format_args!(
+                    "Usage: eld-engine capabilities\nPrint one JSON record describing compiled diagnostic contracts.\nNo hardware is probed and no report is written."
+                ));
             }
             Options::parse("capabilities", args, &[])?;
-            println!("{}", capabilities());
-            return Ok(());
+            return metadata_line(format_args!("{}", capabilities()));
         }
         "numa" => {
             let (sub, rest) = args.split_first().ok_or("expected numa inventory")?;
@@ -1028,7 +1037,7 @@ pub(crate) fn run() -> Result<(), String> {
         "qualify" => return Err("expected 'qualify plan' or 'qualify passive'. See --help.".into()),
         "irq" if args.first().map_or(false, |role| role == "affinity") => {
             if help_requested(&args[1..]) {
-                help();
+                help()?;
                 return Ok(());
             }
             let options = Options::parse(
@@ -1042,7 +1051,7 @@ pub(crate) fn run() -> Result<(), String> {
         }
         "irq" if args.first().map_or(false, |role| role == "counts") => {
             if help_requested(&args[1..]) {
-                help();
+                help()?;
                 return Ok(());
             }
             let options = Options::parse(
@@ -1058,20 +1067,20 @@ pub(crate) fn run() -> Result<(), String> {
         "cpu" if args.first().map_or(false, |mode| mode == "availability") => {
             match &args[1..] {
                 [] => crate::cpu_availability::run(),
-                [flag] if flag == "--help" || flag == "-h" => help(),
+                [flag] if flag == "--help" || flag == "-h" => help()?,
                 _ => return Err("cpu availability takes no options".into()),
             }
             return Ok(());
         }
         "cpu" if args.first().map_or(false, |mode| mode == "topology") => {
-            if help_requested(&args[1..]) { help(); return Ok(()); }
+            if help_requested(&args[1..]) { help()?; return Ok(()); }
             let opts = Options::parse("cpu topology", &args[1..],
                 &[("--cpu", Number(0, crate::cpu_topology::MAX_CPU))])?;
             return crate::cpu_topology::run(opts.number("--cpu").ok_or("missing --cpu")?);
         }
         "cpu" if args.first().map_or(false, |mode| mode == "capacity") => {
             if help_requested(&args[1..]) {
-                help();
+                help()?;
                 return Ok(());
             }
             let opts = Options::parse(
@@ -1088,19 +1097,19 @@ pub(crate) fn run() -> Result<(), String> {
             return Ok(());
         }
         "cpu" if args.first().map_or(false, |mode| mode == "self-placement") => {
-            if help_requested(&args[1..]) { help(); return Ok(()); }
+            if help_requested(&args[1..]) { help()?; return Ok(()); }
             Options::parse("cpu self-placement", &args[1..], &[])?;
             crate::cpu_self_placement::run();
             return Ok(());
         }
         "cpu" if args.first().map_or(false, |mode| mode == "smt") => {
-            if help_requested(&args[1..]) { help(); return Ok(()); }
+            if help_requested(&args[1..]) { help()?; return Ok(()); }
             Options::parse("cpu smt", &args[1..], &[])?;
             crate::cpu_smt::run();
             return Ok(());
         }
         "cpu" if args.first().map_or(false, |mode| mode == "idle-accounting") => {
-            if help_requested(&args[1..]) { help(); return Ok(()); }
+            if help_requested(&args[1..]) { help()?; return Ok(()); }
             let opts=Options::parse("cpu idle-accounting", &args[1..], &[
                 ("--cpu", Number(0, crate::cpu_topology::MAX_CPU)),
                 ("--state", Number(0, crate::cpu_idle::MAX_STATE)),
@@ -1109,7 +1118,7 @@ pub(crate) fn run() -> Result<(), String> {
                 opts.number("--state").ok_or("missing --state")?);
         }
         "cpu" if args.first().map_or(false, |mode| mode == "idle-state") => {
-            if help_requested(&args[1..]) { help(); return Ok(()); }
+            if help_requested(&args[1..]) { help()?; return Ok(()); }
             let opts=Options::parse("cpu idle-state", &args[1..], &[
                 ("--cpu", Number(0, crate::cpu_topology::MAX_CPU)),
                 ("--state", Number(0, crate::cpu_idle::MAX_STATE)),
@@ -1118,7 +1127,7 @@ pub(crate) fn run() -> Result<(), String> {
                 opts.number("--state").ok_or("missing --state")?);
         }
         "cpu" if args.first().map_or(false, |mode| mode == "cache") => {
-            if help_requested(&args[1..]) { help(); return Ok(()); }
+            if help_requested(&args[1..]) { help()?; return Ok(()); }
             let opts = Options::parse("cpu cache", &args[1..],
                 &[("--cpu", Number(0, crate::cpu_topology::MAX_CPU)),
                   ("--index", Number(0, crate::cpu_cache::MAX_INDEX))])?;
@@ -1127,13 +1136,13 @@ pub(crate) fn run() -> Result<(), String> {
         }
         "cpu" => (CPU_OPTIONS, Subject::Cpu),
         "ram" if args.first().map_or(false, |role| role == "edac-scrub-rate") => {
-            if help_requested(&args[1..]) { help(); return Ok(()); }
+            if help_requested(&args[1..]) { help()?; return Ok(()); }
             let options = Options::parse("ram edac-scrub-rate", &args[1..], &[("--controller", Kind::Text)])?;
             return crate::edac::run_scrub_rate(options.text("--controller")?);
         }
         "ram" if args.first().map_or(false, |role| role == "edac") => {
             if help_requested(&args[1..]) {
-                help();
+                help()?;
                 return Ok(());
             }
             let options = Options::parse(
@@ -1282,7 +1291,7 @@ pub(crate) fn run() -> Result<(), String> {
             }
             Some((role, args)) if matches!(role.as_str(), "peer-server" | "peer-client") => {
                 if help_requested(args) {
-                    help();
+                    help()?;
                     return Ok(());
                 }
                 return run_peer(role == "peer-server", args);
@@ -1293,14 +1302,14 @@ pub(crate) fn run() -> Result<(), String> {
         "usb" => (USB_OPTIONS, Subject::Usb),
         "can" => {
             if help_requested(args) {
-                help();
+                help()?;
                 return Ok(());
             }
             return run_can(args);
         }
         "pcie" => {
             if help_requested(args) {
-                help();
+                help()?;
                 return Ok(());
             }
             return run_pcie(args);
@@ -1309,7 +1318,7 @@ pub(crate) fn run() -> Result<(), String> {
         "camera" => (CAMERA_OPTIONS, Subject::Camera),
         "hdmi" => {
             if help_requested(args) {
-                help();
+                help()?;
                 return Ok(());
             }
             return run_hdmi(args);
@@ -1319,12 +1328,12 @@ pub(crate) fn run() -> Result<(), String> {
         "gpio" => (GPIO_OPTIONS, Subject::GpioSysfs),
         "stress" => {
             if help_requested(args) {
-                help();
+                help()?;
                 return Ok(());
             }
             return match args.split_first() {
                 Some((auto, args)) if auto == "auto" && help_requested(args) => {
-                    help();
+                    help()?;
                     Ok(())
                 }
                 Some((auto, args)) if auto == "auto" => stress::run(parse_stress(args)?),
@@ -1334,7 +1343,7 @@ pub(crate) fn run() -> Result<(), String> {
         _ => return Err(format!("unknown command '{command}'. See --help.")),
     };
     if help_requested(args) {
-        help();
+        help()?;
         return Ok(());
     }
     let options = Options::parse(command, args, spec)?;
@@ -1444,7 +1453,7 @@ fn run_pcie(args: &[String]) -> Result<(), String> {
         "expected 'pcie link', 'pcie irqs', 'pcie iommu', 'pcie locality', 'pcie sriov', 'pcie reset-methods', 'pcie aspm-policy', 'pcie power-state', 'pcie d3cold-policy', 'pcie runtime-pm', 'pcie runtime-pm-window', 'pcie health', or 'pcie throughput'",
     )?;
     if help_requested(args) {
-        help();
+        help()?;
         return Ok(());
     }
     match command.as_str() {
@@ -1535,7 +1544,7 @@ fn run_can(args: &[String]) -> Result<(), String> {
         _ => return Err("expected 'can send' or 'can receive'".into()),
     };
     if help_requested(args) {
-        help();
+        help()?;
         return Ok(());
     }
     let options = Options::parse("can", args, CAN_OPTIONS)?;
@@ -1566,7 +1575,7 @@ fn run_hdmi(args: &[String]) -> Result<(), String> {
         .split_first()
         .ok_or("expected 'hdmi status', 'hdmi connector', or 'hdmi capture'")?;
     if help_requested(args) {
-        help();
+        help()?;
         return Ok(());
     }
     match command.as_str() {
