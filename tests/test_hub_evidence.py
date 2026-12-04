@@ -43,6 +43,54 @@ def fixture():
 
 
 class Evidence(unittest.TestCase):
+    def test_cli_exact_bytes_are_optional_paired_and_fail_closed(self):
+        q = fixture()
+        evidence, stdout = pack(q), json.dumps(q).encode()
+        expected_evidence = hashlib.sha256(evidence).hexdigest()
+        expected_stdout = hashlib.sha256(stdout).hexdigest()
+        pins = ["--expected-evidence-sha256", expected_evidence,
+                "--expected-stdout-sha256", expected_stdout]
+        with tempfile.TemporaryDirectory() as directory:
+            saved = Path(directory) / "saved.json"
+            output = Path(directory) / "output.json"
+
+            def check_cli(extra, saved_bytes=evidence, output_bytes=stdout):
+                saved.write_bytes(saved_bytes)
+                output.write_bytes(output_bytes)
+                result = subprocess.run(
+                    [sys.executable, "-B", m.__file__, "--run-id", TOKEN,
+                     "--evidence", str(saved), "--stdout", str(output), *extra],
+                    capture_output=True, timeout=5,
+                )
+                self.assertEqual(saved.read_bytes(), saved_bytes)
+                self.assertEqual(output.read_bytes(), output_bytes)
+                return result
+
+            old = check_cli([])
+            pinned = check_cli(pins)
+            self.assertEqual(old.returncode, 0, old.stderr)
+            self.assertEqual(pinned.returncode, 0, pinned.stderr)
+            self.assertEqual(old.stdout, pinned.stdout)
+            self.assertEqual(json.loads(pinned.stdout)["hardware_authenticity"], "not_verified")
+            formatted = check_cli([], evidence + b" ")
+            self.assertEqual(formatted.returncode, 0, formatted.stderr)
+            self.assertNotEqual(json.loads(old.stdout)["sha256"],
+                                json.loads(formatted.stdout)["sha256"])
+            wrong = [
+                (pins[:2], evidence, stdout, b"supply both expected SHA-256"),
+                (pins[2:], evidence, stdout, b"supply both expected SHA-256"),
+                (pins, evidence + b" ", stdout, b"saved evidence differs"),
+                (pins, evidence, stdout + b" ", b"command output differs"),
+                ([pins[0], expected_evidence.upper(), *pins[2:]],
+                 evidence, stdout, b"expected lowercase SHA-256"),
+            ]
+            for options, saved_bytes, output_bytes, reason in wrong:
+                with self.subTest(reason=reason, options=options):
+                    result = check_cli(options, saved_bytes, output_bytes)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertIn(reason, result.stderr)
+
     def test_planned_pcie_window_recomputes_delta_and_binds_duration(self):
         from compare_pcie_snapshots import compare
         from test_pcie_snapshot_comparison import TARGET, fixture as capture, encode

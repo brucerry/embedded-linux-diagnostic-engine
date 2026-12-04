@@ -849,11 +849,22 @@ def main():
     p.add_argument("--stdout", required=True)
     p.add_argument("--run-id", required=True)
     p.add_argument("--plan", help="previously generated trusted passive plan; never executed")
+    p.add_argument("--expected-evidence-sha256", help="independently selected saved report SHA-256")
+    p.add_argument("--expected-stdout-sha256", help="independently selected command output SHA-256")
     a = p.parse_args()
     try:
+        check((a.expected_evidence_sha256 is None) == (a.expected_stdout_sha256 is None),
+              "supply both expected SHA-256 values or neither")
+        evidence, stdout = read_bounded(a.evidence), read_bounded(a.stdout)
+        if a.expected_evidence_sha256 is not None:
+            for label, raw, expected in (("saved evidence", evidence, a.expected_evidence_sha256),
+                                         ("command output", stdout, a.expected_stdout_sha256)):
+                check(re.fullmatch("[0-9a-f]{64}", expected), f"{label}: expected lowercase SHA-256")
+                check(hashlib.sha256(raw).hexdigest() == expected,
+                      f"{label} differs from selected SHA-256")
         plan_data = read_bounded(a.plan) if a.plan else None
         plan = parse(plan_data) if plan_data is not None else None
-        receipt = verify(read_bounded(a.evidence), read_bounded(a.stdout), a.run_id, plan)
+        receipt = verify(evidence, stdout, a.run_id, plan)
         if plan_data is not None:
             receipt["plan_sha256"] = hashlib.sha256(plan_data).hexdigest()
     except (OSError, ValueError, RecursionError) as exc:

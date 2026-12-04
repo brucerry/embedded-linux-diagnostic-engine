@@ -971,6 +971,18 @@ fn socketcan_refuses_non_fixture_and_invalid_interface_settings() {
         "--session",
         "1234abcd",
     ];
+    // This is a negative test only: never open SocketCAN if loopback unexpectedly reports it.
+    let wrong_link_message = match std::fs::read_to_string("/sys/class/net/lo/type") {
+        Ok(kind) => {
+            assert_ne!(
+                kind.trim(),
+                "280",
+                "negative fixture must not select a CAN device"
+            );
+            "is not a SocketCAN interface"
+        }
+        Err(_) => "cannot inspect CAN interface lo:",
+    };
     let cases = [
         (vec!["can", "send"], "requires '--fixture'"),
         (
@@ -995,7 +1007,7 @@ fn socketcan_refuses_non_fixture_and_invalid_interface_settings() {
         ),
         (
             ["can", "send"].into_iter().chain(common).collect(),
-            "is not a SocketCAN interface",
+            wrong_link_message,
         ),
     ];
     for (args, expected) in cases {
@@ -1664,6 +1676,11 @@ fn passive_pcie_expectations_are_opt_in_and_preserve_missing_rows() {
         })
         .unwrap();
     let expectation = format!("{bdf}=ffff:ffff");
+    let expected_status = if std::fs::read_dir("/sys/bus/pci/devices").is_ok() {
+        "missing"
+    } else {
+        "unavailable"
+    };
     let output = successful_output(&[
         "qualify",
         "passive",
@@ -1675,7 +1692,7 @@ fn passive_pcie_expectations_are_opt_in_and_preserve_missing_rows() {
         evidence,
     ]);
     assert!(output.contains(r#""board_check":"see_required_pcie""#));
-    assert!(output.contains(&format!(r#""bdf":"{bdf}","status":"missing""#)));
+    assert!(output.contains(&format!(r#""bdf":"{bdf}","status":"{expected_status}""#)));
     assert!(std::fs::read_to_string(path)
         .unwrap()
         .trim_end()

@@ -461,6 +461,13 @@ To inspect already collected evidence offline:
 python3 scripts/check_hub_evidence.py --evidence saved.json --stdout stdout.json --run-id HEX32
 ```
 
+For exact-byte checking, add both `--expected-evidence-sha256` and
+`--expected-stdout-sha256` with lowercase digests recorded independently
+when selecting the files. Both saved files must match, even if a change
+would not alter their parsed JSON. Without these options the checker
+correlates content and reports the actual evidence digest; neither mode
+authenticates the originating device.
+
 Replace `HEX32` with the trusted run ID, not a value inferred from the files.
 `stdout.json` must be the independently saved stdout from that same run.
 The checker does not run diagnostics, and a correlated result does not

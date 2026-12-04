@@ -57,6 +57,10 @@ resample the interface, measure counter changes, or establish current link healt
 
 ## Configured interface limits
 
+Use a build whose help lists this command. The published v0.4.0 Linux x86-64
+asset does not expose it. The offline tools require a saved report from a
+build that supports this evidence format.
+
 ```sh
 eld-engine network interface-limits --interface eth0
 ```
@@ -71,6 +75,19 @@ To validate saved JSON off-device, run
 `python3 scripts/check_network_interface_limits.py --report limits.json --interface eth0 --expected-sha256 DIGEST`.
 Use the expected digest and interface from the capture record. This verifies
 file integrity and report format, not device identity or current configuration.
+
+To compare two independently selected reports, use their recorded digests:
+
+```sh
+python3 -B scripts/compare_network_interface_limits.py \
+  --before before.json --expected-before-sha256 "$BEFORE_SHA256" \
+  --after after.json --expected-after-sha256 "$AFTER_SHA256" --interface eth0
+```
+
+The comparison reports changes only where both values were observed. Missing or
+withheld values are not comparable, including when the other report shows zero.
+A shared interface name does not establish that both captures came from the
+same device or interface registration. Capture order is supplied by the caller.
 
 ## Interface name and address assignment
 
