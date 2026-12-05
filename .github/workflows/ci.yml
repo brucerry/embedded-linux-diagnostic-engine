@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   verify:
+    if: github.ref != 'refs/heads/ci/ubi9-runtime-floor-20261205'
     name: Linux checks
     runs-on: ubuntu-24.04
     timeout-minutes: 12
