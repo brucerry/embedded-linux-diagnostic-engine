@@ -1,0 +1,38 @@
+name: Discover official UBI 9 amd64 manifest
+on:
+  push:
+    branches: [ci/ubi9-amd64-depth2-20261205]
+permissions:
+  contents: read
+jobs:
+  discover:
+    if: >-
+      github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/ci/ubi9-amd64-depth2-20261205' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    defaults:
+      run:
+        shell: bash
+        working-directory: tests/ci/ubi9-metadata
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Validate venue and tested discovery script
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT:$RUNNER_OS:$RUNNER_ARCH" = github-hosted:Linux:X64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+          test "$(sha256sum prepare_ubi_pin.py | cut -d ' ' -f1)" = 16f2445a49820630205b60bf42710155cbc4a21a7238b3dd5ff7b27cb50268c4
+          python3 -IB -c 'import sys; sys.path.insert(0, "."); import unittest; unittest.main(module="test_prepare_ubi_pin")'
+      - name: Retrieve only official OCI manifest metadata
+        run: |
+          set -euo pipefail
+          receipt="$(timeout --kill-after=2s 35s python3 -IB -c 'import sys; sys.path.insert(0, "."); import json; from prepare_ubi_pin import discover; print(json.dumps(discover(), sort_keys=True))')"
+          printf '::notice title=Official UBI manifest only::%s\n' "$receipt"
