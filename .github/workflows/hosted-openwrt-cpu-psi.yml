@@ -1,15 +1,19 @@
-name: Engine isolated OpenWrt CPU and PSI
+name: Engine older OpenWrt CPU and PSI
 on:
   push:
     branches:
-      - ci/engine-openwrt-guest-psi-20261206
+      - ci/engine-openwrt-older-guest-psi-20261206
 permissions:
   contents: read
 jobs:
   guest-psi:
-    if: github.repository == 'brucerry/embedded-linux-diagnostic-engine' && github.event_name == 'push' && github.ref == 'refs/heads/ci/engine-openwrt-guest-psi-20261206' && github.run_attempt == 1
+    if: github.repository == 'brucerry/embedded-linux-diagnostic-engine' && github.event_name == 'push' && github.ref == 'refs/heads/ci/engine-openwrt-older-guest-psi-20261206' && github.run_attempt == 1
     runs-on: ubuntu-22.04
     timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        openwrt: ["23.05.5", "24.10.8"]
     steps:
       - name: Verify isolated hosted runner
         shell: bash
@@ -50,9 +54,11 @@ jobs:
           env GITHUB_SHA=59b8bab7c037822168bd8480ed3ff4e1c2c089ac bash scripts/build-preflight-assets.sh "$RUNNER_TEMP/eld-engine-psi-preflight"
       - name: Verify source checks and standalone guest CPU and PSI
         shell: bash
+        env:
+          OPENWRT_VERSION: ${{ matrix.openwrt }}
         run: |
           set -euo pipefail
           fixture="$PWD/controller/tests/hosted-openwrt-cpu-psi"
           (cd "$fixture" && python3 -B test_crosscheck.py)
           work="$(mktemp -d "$RUNNER_TEMP/engine-openwrt-psi.XXXXXXXX")"
-          bash "$fixture/check.sh" "$PWD/candidate" "$RUNNER_TEMP/eld-engine-psi-preflight/assets/eld-engine-linux-aarch64-musl" "$work"
+          bash "$fixture/check.sh" "$PWD/candidate" "$RUNNER_TEMP/eld-engine-psi-preflight/assets/eld-engine-linux-aarch64-musl" "$work" "$OPENWRT_VERSION"

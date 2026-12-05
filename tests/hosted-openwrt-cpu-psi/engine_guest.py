@@ -1,5 +1,6 @@
 import os, re, selectors, signal, subprocess, sys, time
-d, image, expected_sha = sys.argv[1:]
+d, image, expected_sha, kernel = sys.argv[1:]
+assert kernel in {"5.15.167", "6.6.144"}
 assert re.fullmatch(r"[0-9a-f]{64}",expected_sha)
 args=["/usr/bin/qemu-system-aarch64","-machine","virt","-cpu","cortex-a57","-accel","tcg","-m","512","-smp","2","-nodefaults","-nic","none","-display","none","-serial","stdio","-monitor","none","-no-reboot","-kernel",image,"-initrd",d+"/engine-inert-ingress.cpio","-append","console=ttyAMA0"]
 p=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,start_new_session=True)
@@ -28,7 +29,7 @@ try:
             p.stdin.write((probe+"\n").encode("ascii"))
             p.stdin.flush()
             queried=True
-        expected=[b"GUEST_KERNEL=6.12.112",b"GUEST_ARCH=aarch64",b"GUEST_ENGINE_HASH="+expected_sha.encode("ascii"),b"GUEST_PROBE_DONE=yes"]
+        expected=[("GUEST_KERNEL="+kernel).encode("ascii"),b"GUEST_ARCH=aarch64",b"GUEST_ENGINE_HASH="+expected_sha.encode("ascii"),b"GUEST_PROBE_DONE=yes"]
         if all(v in data.splitlines() for v in expected):
             import hashlib, json
             normalized=data.replace(b"\r\n",b"\n")
