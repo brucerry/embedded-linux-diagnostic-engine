@@ -1,0 +1,82 @@
+name: Exact Engine native ARM64 VM smoke
+on:
+  push:
+    branches: [ci/arm64-native-compat-20261205]
+permissions:
+  contents: read
+jobs:
+  arm64:
+    if: >-
+      github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
+      github.event.repository.private == false &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/ci/arm64-native-compat-20261205' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    env:
+      ELD_SOURCE: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+      ELD_TREE: 46390bf87dcc9bde921bfa8c63b735e77c593503
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ env.ELD_SOURCE }}
+          path: product
+          persist-credentials: false
+      - name: Prove exact source and ARM64 runner
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT:$RUNNER_OS:$RUNNER_ARCH" = github-hosted:Linux:ARM64
+          test "$(uname -m)" = aarch64
+          test "$(git -C control rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C product rev-parse HEAD)" = "$ELD_SOURCE"
+          test "$(git -C product rev-parse 'HEAD^{tree}')" = "$ELD_TREE"
+          test -z "$(git -C product status --porcelain)"
+          (cd control/tests/ci/arm64-native; /usr/bin/python3 -B -m unittest -q test_receipt)
+      - name: Install pinned toolchain and target
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
+          [[ "$(rustc +1.96.0 --version)" == 'rustc 1.96.0 '* ]]
+          rustc +1.96.0 -vV | grep -Fx 'host: aarch64-unknown-linux-gnu'
+      - name: Build statically linked ARM64 binary
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/eld-native-arm64.XXXXXXXX")"
+          export CARGO_TARGET_DIR="$work/target" CARGO_PROFILE_RELEASE_STRIP=symbols
+          root="$(rustc +1.96.0 --print sysroot)"
+          export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER="$root/lib/rustlib/aarch64-unknown-linux-gnu/bin/rust-lld"
+          export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS='-C linker-flavor=ld.lld -C link-self-contained=yes'
+          test -x "$CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER"
+          (cd product; cargo +1.96.0 build --release --locked --offline --target aarch64-unknown-linux-musl --bin eld-engine)
+          binary="$CARGO_TARGET_DIR/aarch64-unknown-linux-musl/release/eld-engine"
+          LC_ALL=C readelf -hW "$binary" | grep -F AArch64
+          LC_ALL=C readelf -lW "$binary" > "$work/segments"
+          LC_ALL=C readelf -dW "$binary" > "$work/dynamic"
+          if grep -E 'INTERP|NEEDED' "$work/segments" "$work/dynamic"; then exit 1; fi
+          test -z "$(git -C product status --porcelain)"
+          printf 'ELD_ARM_WORK=%s\n' "$work" >> "$GITHUB_ENV"
+      - name: Run bare help and capabilities, not hardware checks
+        run: |
+          set -euo pipefail
+          umask 077
+          binary="$ELD_ARM_WORK/target/aarch64-unknown-linux-musl/release/eld-engine"
+          before="$(sha256sum "$binary")"
+          (
+            ulimit -f 512
+            timeout --kill-after=2s 10s "$binary" --help > "$ELD_ARM_WORK/help.txt"
+            timeout --kill-after=2s 10s "$binary" capabilities > "$ELD_ARM_WORK/capabilities.json"
+          )
+          grep -F 'eld-engine pcie health' "$ELD_ARM_WORK/help.txt"
+          test "$(sha256sum "$binary")" = "$before"
+          receipt="$(/usr/bin/python3 -IB control/tests/ci/arm64-native/receipt.py "$binary" "$ELD_ARM_WORK/capabilities.json" "$ELD_SOURCE" "$ELD_TREE")"
+          printf '::notice title=Engine native ARM64 VM only::%s\n' "$receipt"
