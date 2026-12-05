@@ -1,0 +1,96 @@
+name: Verify exact Engine on pinned glibc 2.34
+on:
+  push:
+    branches: [ci/ubi9-runtime-portable-hash-20261205]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: >-
+      github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/ci/ubi9-runtime-portable-hash-20261205' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    env:
+      ELD_SOURCE: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+      ELD_TREE: 46390bf87dcc9bde921bfa8c63b735e77c593503
+      ELD_UBI: registry.access.redhat.com/ubi9/ubi@sha256:e43cb585942232ae19e9f351f01fa543038f289a4479ab4e3166eff7fc3ad0d8
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ env.ELD_SOURCE }}
+          path: product
+          persist-credentials: false
+      - name: Verify venue and two exact checkouts
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT:$RUNNER_OS:$RUNNER_ARCH" = github-hosted:Linux:X64
+          test "$(git -C control rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C product rev-parse HEAD)" = "$ELD_SOURCE"
+          test "$(git -C product rev-parse 'HEAD^{tree}')" = "$ELD_TREE"
+          test -z "$(git -C product status --porcelain)"
+      - name: Verify receipt and hashing on runner Python
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 --version
+          lane="$GITHUB_WORKSPACE/control/tests/ci/glibc-floor"
+          test "$(sha256sum "$lane/floor_smoke.py" | cut -d ' ' -f 1)" = 560fed949070709603ce291953324479ff16add4d3577b813f587d4198a40cb4
+          (cd "$lane"; /usr/bin/python3 -IB -c 'import sys; sys.path.insert(0, "."); import unittest; unittest.main(module="test_floor_smoke")')
+      - name: Install pinned Rust build toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.96.0 --profile minimal
+          [[ "$(rustc +1.96.0 --version)" == 'rustc 1.96.0 '* ]]
+      - name: Build exact product and verify GNU interpreter
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch="$(mktemp -d "$RUNNER_TEMP/eld-glibc-floor.XXXXXXXX")"
+          export CARGO_TARGET_DIR="$scratch/target" CARGO_PROFILE_RELEASE_STRIP=symbols
+          (cd product; cargo +1.96.0 build --release --locked --offline --target x86_64-unknown-linux-gnu --bin eld-engine)
+          payload="$scratch/eld-engine-linux-x86_64-gnu"
+          install -m 0555 "$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/release/eld-engine" "$payload"
+          test -z "$(git -C product status --porcelain)"
+          readelf -lW "$payload" | grep -F '/lib64/ld-linux-x86-64.so.2'
+          printf 'ELD_FLOOR_DIR=%s\n' "$scratch" >> "$GITHUB_ENV"
+      - name: Pull and verify the independently selected image
+        run: |
+          set -euo pipefail
+          timeout --kill-after=5s 90s docker pull --platform linux/amd64 "$ELD_UBI"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ELD_UBI")" = linux/amd64
+          docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ELD_UBI" | grep -Fx "$ELD_UBI"
+      - name: Run bounded compatibility smoke without network
+        run: |
+          set -euo pipefail
+          umask 077
+          name="eld-floor-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
+          payload="$ELD_FLOOR_DIR/eld-engine-linux-x86_64-gnu"
+          digest="$(sha256sum "$payload" | cut -d ' ' -f 1)"
+          test -n "$ELD_FLOOR_DIR" && test -x "$payload"
+          # Clean up only the fresh name assigned by this runner. Never remove an existing name.
+          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
+          cleanup() { if docker container inspect "$name" >/dev/null 2>&1; then
+              timeout 6s docker container rm -f "$name" >/dev/null
+            fi; }
+          trap cleanup EXIT
+          lane="$GITHUB_WORKSPACE/control/tests/ci/glibc-floor"
+          ul="$(ulimit -f)"
+          (
+            ulimit -f 512
+            cd "$lane"
+            timeout --kill-after=4s 32s /usr/bin/python3 -IB -c 'import sys; sys.path.insert(0, "."); from floor_smoke import main; main()' "$payload" "$digest" "$name" "$ELD_FLOOR_DIR/private-output.txt"
+          ) > "$ELD_FLOOR_DIR/receipt.json"
+          test "$(ulimit -f)" = "$ul"
+          if docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
+          receipt="$(cat "$ELD_FLOOR_DIR/receipt.json")"
+          printf '::notice title=Engine pinned glibc runtime::%s\n' "$receipt"
