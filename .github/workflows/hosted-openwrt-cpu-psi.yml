@@ -1,0 +1,58 @@
+name: Engine isolated OpenWrt CPU and PSI
+on:
+  push:
+    branches:
+      - ci/engine-openwrt-guest-psi-20261206
+permissions:
+  contents: read
+jobs:
+  guest-psi:
+    if: github.repository == 'brucerry/embedded-linux-diagnostic-engine' && github.event_name == 'push' && github.ref == 'refs/heads/ci/engine-openwrt-guest-psi-20261206' && github.run_attempt == 1
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    steps:
+      - name: Verify isolated hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = X64
+          test "$RUNNER_OS" = Linux
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: controller
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+          persist-credentials: false
+          path: candidate
+      - name: Verify source and install hosted emulator and pinned compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 46390bf87dcc9bde921bfa8c63b735e77c593503
+          test "$(git -C controller rev-parse HEAD)" = "$GITHUB_SHA"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          /usr/bin/qemu-system-aarch64 --version
+          rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
+      - name: Build frozen Engine without publishing
+        shell: bash
+        working-directory: candidate
+        env:
+          RUSTUP_TOOLCHAIN: 1.96.0
+        run: |
+          set -euo pipefail
+          # The immutable source checkout is a different commit from the controller.
+          env GITHUB_SHA=59b8bab7c037822168bd8480ed3ff4e1c2c089ac bash scripts/build-preflight-assets.sh "$RUNNER_TEMP/eld-engine-psi-preflight"
+      - name: Verify source checks and standalone guest CPU and PSI
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$PWD/controller/tests/hosted-openwrt-cpu-psi"
+          (cd "$fixture" && python3 -B test_crosscheck.py)
+          work="$(mktemp -d "$RUNNER_TEMP/engine-openwrt-psi.XXXXXXXX")"
+          bash "$fixture/check.sh" "$PWD/candidate" "$RUNNER_TEMP/eld-engine-psi-preflight/assets/eld-engine-linux-aarch64-musl" "$work"
