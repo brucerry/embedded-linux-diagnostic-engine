@@ -1,0 +1,67 @@
+name: Engine OpenWrt Filogic exact native IPK build
+on:
+  push:
+    branches: [ci/engine-openwrt-filogic-ipk-build-20261206]
+permissions:
+  contents: read
+jobs:
+  build:
+    if: >-
+      ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-filogic-ipk-build-20261206' &&
+          github.run_attempt == 1 }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+          path: candidate
+          persist-credentials: false
+      - name: Verify signed Filogic metadata before SDK fetch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C control rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git -C control status --porcelain=v1)"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          lane=control/tests/hosted-openwrt-filogic-metadata
+          bash "$lane/run.sh" | tee "$RUNNER_TEMP/engine-filogic-metadata.out"
+          python3 -IB - "$RUNNER_TEMP" <<'PY'
+          from pathlib import Path
+          import json,sys
+          w=Path(sys.argv[1]); ident='::notice title=Signed Filogic SDK metadata::'
+          lines=[l[len(ident):] for l in (w/'engine-filogic-metadata.out').read_text().splitlines() if l.startswith(ident)]
+          assert len(lines)==1 and len(lines[0])<4096
+          with (w/'engine-filogic-receipt.json').open('x') as f:json.dump(json.loads(lines[0]),f)
+          PY
+      - name: Install runner-only SDK build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=1 update
+          sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends build-essential binutils file gawk curl rsync zstd unzip libncurses-dev zlib1g-dev libssl-dev python3-distutils
+          /usr/bin/python3 -c 'import distutils, ntpath'
+          rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
+      - name: Build and admit the exact Cortex-A53 IPK without installing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ENGINE_SOURCE="$GITHUB_WORKSPACE/candidate"
+          export FILOGIC_RECEIPT="$RUNNER_TEMP/engine-filogic-receipt.json"
+          work="$(mktemp -d "$RUNNER_TEMP/engine-sdk-ipk.XXXXXXXX")"
+          bash "$GITHUB_WORKSPACE/control/tests/hosted-openwrt-filogic-metadata/sdk-ipk.sh" build "$work"
+          python3 -IB - "$work/ipk-receipt.json" "$FILOGIC_RECEIPT" <<'PY'
+          import json,sys
+          x=json.load(open(sys.argv[1]));m=json.load(open(sys.argv[2]))
+          assert [x[k] for k in ('family','package','version','architecture')]==['ipk','eld-engine','0.4.0-r1','aarch64_cortex-a53']
+          assert x['elfAbiVerified'] is True and x['elfArchitecture']=='aarch64'
+          assert x['interpreter']=='/lib/ld-musl-aarch64.so.1' and x['needed']==['libc.so','libgcc_s.so.1']
+          print('::notice title=Filogic Cortex-A53 native IPK build::'+json.dumps(dict(source='59b8bab7c037822168bd8480ed3ff4e1c2c089ac',target=m['target'],sdkSHA=m['sdkSHA'],packageSHA=x['packageSHA'],payloadSHA=x['packagePayloadSHA'],version=x['version'],architecture=x['architecture'],elfAbiVerified=True,installationVerified=False,physicalQualified=False,publicationAuthorized=False),sort_keys=True))
+          PY
