@@ -1,7 +1,7 @@
 name: Engine exact BPI-R3 stock symbol closure
 on:
   push:
-    branches: [ci/engine-openwrt-filogic-symbol-diagnose-20261206]
+    branches: [ci/engine-openwrt-filogic-symbol-dynamic-20261206]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
           github.event_name == 'push' &&
-          github.ref == 'refs/heads/ci/engine-openwrt-filogic-symbol-diagnose-20261206' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-filogic-symbol-dynamic-20261206' &&
           github.run_attempt == 1 }}
     runs-on: ubuntu-22.04
     timeout-minutes: 32

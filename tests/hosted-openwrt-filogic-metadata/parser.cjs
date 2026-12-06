@@ -2,14 +2,15 @@ function parseSymbols(input){
   if(input.length>2_000_000)throw Error("oversize");
   const lines=input.trim().split(/\r?\n/);
   if(lines.length<3)throw Error("missing table");
-  const header=lines.shift().match(/^Symbol table '\.dynsym' contains (\d+) entries:$/);
+  const header=lines.shift().match(/^Symbol table (?:'\.dynsym'|for image) contains (\d+) entr(?:y|ies):$/);
   if(!header||!/^ *Num: +Value +Size +Type +Bind +Vis +Ndx +Name *$/.test(lines.shift()))throw Error("header");
   if(lines.length!==Number(header[1]))throw Error("count");
   return lines.flatMap((line,i)=>{
-    const m=line.match(/^\s*(\d+):\s+[0-9a-fA-F]+\s+\d+\s+([A-Z_]+)\s+([A-Z_]+)\s+(DEFAULT|PROTECTED|HIDDEN|INTERNAL)\s+(UND|ABS|COM|\d+)(?:\s+(\S+)(?:\s+\((\d+)\))?)?\s*$/);
+    const m=line.match(/^\s*(\d+):\s+[0-9a-fA-F]+\s+(?:\d+|0x[0-9a-fA-F]+)\s+([A-Z_]+)\s+([A-Z_]+)\s+(DEFAULT|PROTECTED|HIDDEN|INTERNAL)\s+(UND|ABS|COM|\d+)(?:\s+(\S+)(?:\s+\((\d+)\))?)?\s*$/);
     if(!m||Number(m[1])!==i)throw Error("symbol row");
     const [_,n,type,bind,vis,ndx,name,ix]=m;
     if(i===0){if(name||ndx!=="UND"||bind!=="LOCAL")throw Error("null symbol");return [];}
+    if(!name&&type==='SECTION'&&bind==='LOCAL'&&vis==='DEFAULT'&&/^\d+$/.test(ndx)&&!ix)return [];
     const nm=name?.match(/^([^@]+)(?:(@@?)([^@]+))?$/);
     if(!nm||!["LOCAL","GLOBAL","WEAK","UNIQUE"].includes(bind)||((ndx==="UND")&&(nm[2]==="@@"||Boolean(nm[3])!==Boolean(ix)))||(ndx!=="UND"&&ix))throw Error("symbol metadata");
     return [{type,bind,vis,ndx,base:nm[1],version:nm[3]??null,default:nm[2]==="@@",versionIndex:ix?Number(ix):null}];
