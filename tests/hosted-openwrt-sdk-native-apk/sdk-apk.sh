@@ -69,11 +69,13 @@ apk="$PWD/staging_dir/host/bin/apk"
 printf '%s  %s\n' 4081b87131cf08cd7203ff81a3793d22e24ab84e8c714b5cd2fb4edf5a7fa9c3 "$apk" 333ac1a66c2d616bedbb3bdf8d1d80fdf4e19f8512e0f4241bf8e865dd710930 "${apk%/*}/.apk.bin" | sha256sum -c -
 [[ "$(env -u LD_PRELOAD -u LD_LIBRARY_PATH "$apk" --version)" == 'apk-tools 3.0.5, compiled for x86_64.' ]]
 phase=sdk-compile
-make -j2 package/eld-engine/compile OPENWRT_RUST_TARGET=aarch64-unknown-linux-musl V=s
+make -j2 package/eld-engine/compile CONFIG_AUTOREMOVE= OPENWRT_RUST_TARGET=aarch64-unknown-linux-musl V=s
 phase=apk-discovery
 mapfile -t outputs < <(find bin -name eld-engine-0.4.0-r1.apk -type f -print)
+[[ ${#outputs[@]} == 1 ]]
+phase=apk-staged-payload-discovery
 mapfile -t stages < <(find build_dir -path '*/ipkg-aarch64_generic/eld-engine/usr/bin/eld-engine' -type f -print)
-[[ ${#outputs[@]} == 1 && ${#stages[@]} == 1 ]]
+[[ ${#stages[@]} == 1 ]]
 pkg=$(realpath -- "${outputs[0]}"); staged=$(realpath -- "${stages[0]}")
 [[ "$pkg" == "$work/sdk/bin/"* && "$staged" == "$work/sdk/build_dir/"* ]]
 pkg_hash=$(sha256sum "$pkg" | cut -d' ' -f1)
