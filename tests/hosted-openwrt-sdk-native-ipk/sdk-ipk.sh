@@ -58,13 +58,18 @@ export PATH="$rust:$PATH" CARGO_NET_OFFLINE=true
 phase=sdk-defconfig
 make defconfig
 grep -Fx 'CONFIG_PACKAGE_eld-engine=m' .config
+phase=sdk-package-metadata
+make --no-print-directory -s -C package/eld-engine TOPDIR="$PWD" DUMP=1 > "$work/sdk-package-metadata.txt"
+grep -Fxq 'Package: eld-engine' "$work/sdk-package-metadata.txt"
+grep -Fxq 'Version: 0.4.0-r1' "$work/sdk-package-metadata.txt"
+grep -Fxq 'Type: ipkg' "$work/sdk-package-metadata.txt"
 phase=sdk-compile
 make -j2 package/eld-engine/compile OPENWRT_RUST_TARGET=aarch64-unknown-linux-musl V=s
 phase=ipk-discovery
-mapfile -t outputs < <(find bin/packages -name eld-engine_0.4.0-1_aarch64_generic.ipk -type f -print)
+mapfile -t outputs < <(find bin -name eld-engine_0.4.0-r1_aarch64_generic.ipk -type f -print)
 [[ ${#outputs[@]} == 1 ]]
 pkg=$(realpath -- "${outputs[0]}")
-[[ "$pkg" == "$work/sdk/bin/packages/"* ]]
+[[ "$pkg" == "$work/sdk/bin/"* ]]
 pkg_hash=$(sha256sum "$pkg" | cut -d' ' -f1)
 phase=ipk-verify
 python3 -B "$lane/inspect_sdk_payload.py" "$pkg" "$pkg_hash" > "$work/ipk-receipt.json"

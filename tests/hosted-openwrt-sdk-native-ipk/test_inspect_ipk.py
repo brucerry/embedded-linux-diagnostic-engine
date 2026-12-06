@@ -15,7 +15,7 @@ def bag(spec):
     return gzip.compress(b.getvalue(),mtime=0)
 payload=b"\x7fELF synthetic stub, never executable"
 good=("./usr/bin/eld-engine",payload,0o755)
-meta=b"Package: eld-engine\nVersion: 0.4.0-1\nArchitecture: aarch64_generic\nDepends: libc, libgcc\nDescription: fixture"
+meta=b"Package: eld-engine\nVersion: 0.4.0-r1\nArchitecture: aarch64_generic\nDepends: libc, libgcc\nDescription: fixture"
 def pkg(entries=(good,), control=meta):
     return bag([("./debian-binary",b"2.0\n",0o644),
         ("./control.tar.gz",bag([(".",None,0o755),("./control",control,0o644)]),0o644),
@@ -26,7 +26,7 @@ class Check(unittest.TestCase):
         self.dir=tempfile.TemporaryDirectory()
         self.file=pathlib.Path(self.dir.name)/"fixture.ipk"
     def tearDown(self):self.dir.cleanup()
-    def inspect(self, raw, sha=None, version="0.4.0-1"):
+    def inspect(self, raw, sha=None, version="0.4.0-r1"):
         self.file.write_bytes(raw)
         return receipt(self.file,sha or HASH(raw),version,"aarch64_generic")
     def test_exact_payload_not_release(self):
@@ -38,7 +38,7 @@ class Check(unittest.TestCase):
         controls=[
             (pkg(),{"sha":"0"*64}),
             (pkg(),{"version":"0.5.0-1"}),
-            (pkg(control=meta+b"\nVersion: 0.4.0-1"),{}),
+            (pkg(control=meta+b"\nVersion: 0.4.0-r1"),{}),
             (pkg(control=meta.replace(b"aarch64_generic",b"x86_64")),{}),
             (pkg([good,good]),{}),
             (pkg([("../outside",b"no",0o755)]),{}),
@@ -50,5 +50,5 @@ class Check(unittest.TestCase):
     def test_outer_link(self):
         target=pathlib.Path(self.dir.name)/"source.ipk"
         target.write_bytes(pkg());self.file.symlink_to(target)
-        with self.assertRaises(OSError):receipt(self.file,HASH(pkg()),"0.4.0-1","aarch64_generic")
+        with self.assertRaises(OSError):receipt(self.file,HASH(pkg()),"0.4.0-r1","aarch64_generic")
 if __name__ == "__main__":unittest.main(verbosity=2)

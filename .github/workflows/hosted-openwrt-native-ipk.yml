@@ -1,7 +1,7 @@
 name: Engine OpenWrt 24.10.8 native IPK failure phase diagnostic
 on:
   push:
-    branches: [ci/engine-openwrt-sdk-ipk-phase-20261206]
+    branches: [ci/engine-openwrt-sdk-ipk-version-20261206]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
           github.event_name == 'push' &&
-          github.ref == 'refs/heads/ci/engine-openwrt-sdk-ipk-phase-20261206' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-sdk-ipk-version-20261206' &&
           github.run_attempt == 1 }}
     runs-on: ubuntu-22.04
     timeout-minutes: 24
@@ -64,7 +64,7 @@ jobs:
           w,source=pathlib.Path(sys.argv[1]),sys.argv[2]
           v=json.loads((w/'signed.json').read_text());x=json.loads((w/'ipk-receipt.json').read_text())
           assert v['openwrt']=='24.10.8' and v['signedRowsVerified'] is True
-          assert [x[k] for k in ('family','package','version','architecture')]==['ipk','eld-engine','0.4.0-1','aarch64_generic']
+          assert [x[k] for k in ('family','package','version','architecture')]==['ipk','eld-engine','0.4.0-r1','aarch64_generic']
           assert x['elfAbiVerified'] is True and x['elfArchitecture']=='aarch64'
           assert x['interpreter']=='/lib/ld-musl-aarch64.so.1'
           assert x['needed']==['libc.so','libgcc_s.so.1']

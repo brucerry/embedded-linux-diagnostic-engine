@@ -14,7 +14,7 @@ def check_elf(payload):
     assert libs==['libc.so','libgcc_s.so.1'],'SDK direct library requirement changed'
     return dict(elfAbiVerified=True,elfArchitecture='aarch64',interpreter=interpret[0],needed=libs)
 def main(file,digest):
-    r=receipt(file,digest,"0.4.0-1","aarch64_generic")
+    r=receipt(file,digest,"0.4.0-r1","aarch64_generic")
     raw=read_private(file)
     from inspect_ipk import HASH, OUTER
     assert HASH(raw)==digest
