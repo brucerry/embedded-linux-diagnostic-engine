@@ -1,0 +1,80 @@
+name: Engine two hosted build comparison
+on:
+  push:
+    branches: [ci/engine-two-host-reproduction-20261206]
+permissions:
+  contents: read
+concurrency:
+  group: engine-two-hosted-build-comparison
+  cancel-in-progress: false
+jobs:
+  first:
+    if: >-
+      ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' && github.event_name == 'push' && github.ref == 'refs/heads/ci/engine-two-host-reproduction-20261206' && github.run_attempt == 1 }}
+    outputs:
+      receipt: ${{ steps.build.outputs.receipt }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    env:
+      PRODUCT_SHA: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+      PRODUCT_TREE: 46390bf87dcc9bde921bfa8c63b735e77c593503
+      RUSTUP_TOOLCHAIN: 1.96.0
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ env.PRODUCT_SHA }}
+          path: product
+          persist-credentials: false
+      - name: Install pinned compiler and target standard libraries
+        run: rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
+      - name: Build and hash exact source without publishing
+        id: build
+        run: bash control/tests/engine-repro-collect.sh
+  second:
+    if: >-
+      ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' && github.event_name == 'push' && github.ref == 'refs/heads/ci/engine-two-host-reproduction-20261206' && github.run_attempt == 1 }}
+    outputs:
+      receipt: ${{ steps.build.outputs.receipt }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    env:
+      PRODUCT_SHA: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+      PRODUCT_TREE: 46390bf87dcc9bde921bfa8c63b735e77c593503
+      RUSTUP_TOOLCHAIN: 1.96.0
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ env.PRODUCT_SHA }}
+          path: product
+          persist-credentials: false
+      - name: Install pinned compiler and target standard libraries
+        run: rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
+      - name: Build and hash exact source without publishing
+        id: build
+        run: bash control/tests/engine-repro-collect.sh
+  compare:
+    needs: [first, second]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Compare exact input and binary digests
+        env:
+          FIRST_RECEIPT: ${{ needs.first.outputs.receipt }}
+          SECOND_RECEIPT: ${{ needs.second.outputs.receipt }}
+        run: |
+          python3 -B tests/engine-repro-compare.py --self-test
+          python3 -B tests/engine-repro-compare.py
