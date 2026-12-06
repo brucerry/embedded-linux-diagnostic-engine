@@ -1,7 +1,7 @@
-name: Engine OpenWrt 25.12.6 native APK build diagnostic
+name: Engine OpenWrt 25.12.6 native APK offline lifecycle
 on:
   push:
-    branches: [ci/engine-openwrt-sdk-apk-retain-20261206]
+    branches: [ci/engine-openwrt-sdk-apk-guest-20261206]
 permissions:
   contents: read
 jobs:
@@ -9,10 +9,10 @@ jobs:
     if: >-
       ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
           github.event_name == 'push' &&
-          github.ref == 'refs/heads/ci/engine-openwrt-sdk-apk-retain-20261206' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-sdk-apk-guest-20261206' &&
           github.run_attempt == 1 }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 24
+    timeout-minutes: 30
     env:
       SOURCE_SHA: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
       SOURCE_TREE: 46390bf87dcc9bde921bfa8c63b735e77c593503
@@ -44,11 +44,11 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get -o Acquire::Retries=1 update
-          sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends build-essential binutils file gawk curl rsync zstd unzip libncurses-dev zlib1g-dev libssl-dev python3-distutils
+          sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends build-essential binutils file gawk curl rsync zstd unzip libncurses-dev zlib1g-dev libssl-dev python3-distutils qemu-system-arm openssl
           /usr/bin/python3 -c 'import distutils, ntpath'
           rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
           rustup run 1.96.0 rustc --version | grep '^rustc 1\.96\.0 '
-      - name: Build and verify the exact SDK package without installing it
+      - name: Build and verify the SDK package and exercise the stock guest offline
         shell: bash
         run: |
           set -euo pipefail
@@ -68,8 +68,9 @@ jobs:
           assert x['elfAbiVerified'] is True and x['metadataMatchesStaged'] is True
           assert all(re.fullmatch('[a-f0-9]{64}',x[k]) for k in ('packageSHA','payloadSHA'))
           assert all(x[k] is False for k in ('installed','physicalQualified','publicationAuthorized'))
-          print('::notice title=OpenWrt 25.12.6 native APK build diagnostic::'+json.dumps(dict(source=source,
+          print('::notice title=OpenWrt 25.12.6 native APK offline lifecycle::'+json.dumps(dict(source=source,
               sdkSHA=v['inputs']['sdk']['sha256'],packageSHA=x['packageSHA'],payloadSHA=x['payloadSHA'],
               version=x['version'],elfAbiVerified=True,metadataMatchesStaged=True,installationVerified=False,
               physicalQualified=False,publicationAuthorized=False),sort_keys=True))
           PY
+          bash "$lane/guest-lane.sh" "$work" | tee -a "$GITHUB_STEP_SUMMARY"
