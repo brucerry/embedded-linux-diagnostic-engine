@@ -1,7 +1,7 @@
 name: Engine OpenWrt 25.12.6 native APK offline lifecycle
 on:
   push:
-    branches: [ci/engine-openwrt-sdk-apk-guest-20261206]
+    branches: [ci/engine-openwrt-apk-ingress-import-20261206]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
           github.event_name == 'push' &&
-          github.ref == 'refs/heads/ci/engine-openwrt-sdk-apk-guest-20261206' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-apk-ingress-import-20261206' &&
           github.run_attempt == 1 }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30

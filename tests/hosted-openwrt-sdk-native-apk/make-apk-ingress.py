@@ -1,7 +1,9 @@
 """Create only an allowlisted, digest-bound guest sidecar."""
-import hashlib,re,sys
+import hashlib,re,runpy,sys
 from pathlib import Path
-from ingress import attr,encode
+# -I intentionally excludes the script directory; load only the checked-out sibling.
+_ingress = runpy.run_path(str(Path(__file__).resolve().with_name("ingress.py")))
+attr, encode = _ingress["attr"], _ingress["encode"]
 def main():
     root,script,out,keyhash,pkgsha,idxsha,payload=sys.argv[1:]
     root=Path(root)
