@@ -1,0 +1,60 @@
+name: Engine exact x86-64 runtime smoke
+on:
+  push:
+    branches: [ci/engine-exact-x64-runtime-20261206]
+permissions:
+  contents: read
+concurrency:
+  group: engine-exact-x64-runtime
+  cancel-in-progress: false
+jobs:
+  x64:
+    if: >-
+      ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' && github.event_name == 'push' && github.ref == 'refs/heads/ci/engine-exact-x64-runtime-20261206' && github.run_attempt == 1 }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    env:
+      PRODUCT_SHA: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+      PRODUCT_TREE: 46390bf87dcc9bde921bfa8c63b735e77c593503
+      RUSTUP_TOOLCHAIN: 1.96.0
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ env.PRODUCT_SHA }}
+          path: product
+          persist-credentials: false
+      - name: Prove exact source and x86-64 runner
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT:$RUNNER_OS:$RUNNER_ARCH" = github-hosted:Linux:X64
+          test "$(uname -m)" = x86_64
+          test "$ImageOS" = ubuntu22
+          test "$(git -C control rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C product rev-parse HEAD)" = "$PRODUCT_SHA"
+          test "$(git -C product rev-parse 'HEAD^{tree}')" = "$PRODUCT_TREE"
+          test -z "$(git -C product status --porcelain)"
+      - name: Install pinned toolchain and target
+        run: rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
+      - name: Reproduce digest before exact x86-64 metadata runtime smoke
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$(mktemp -d "$RUNNER_TEMP/eng-x64-runtime.XXXXXXXX")"
+          (cd product; GITHUB_SHA="$PRODUCT_SHA" bash scripts/build-preflight-assets.sh "$root/output")
+          exe="$root/output/assets/eld-engine-linux-x86_64-gnu"
+          expected=15a05d99cdb298728908b700fed98dc4b81d89024020a7da87ce9ac7b5a5aaaf
+          test "$(stat -c%s "$exe")" = 1523784
+          printf '%s  %s\n' "$expected" "$exe" | sha256sum --check --strict -
+          readelf -h "$exe" | grep -F 'Advanced Micro Devices X86-64'
+          mkdir -m700 "$root/home"
+          cd "$root/home"
+          (ulimit -f 128; timeout 5s env -i PATH=/usr/bin:/bin LC_ALL=C HOME="$PWD" "$exe" --version >"$root/version")
+          (ulimit -f 128; timeout 5s env -i PATH=/usr/bin:/bin LC_ALL=C HOME="$PWD" "$exe" capabilities >"$root/capabilities")
+          test -z "$(ls -A)"
+          printf '%s  %s\n' "$expected" "$exe" | sha256sum --check --strict -
+          python3 -B "$GITHUB_WORKSPACE/control/tests/engine-x64-runtime-receipt.py" "$root/version" "$root/capabilities"
