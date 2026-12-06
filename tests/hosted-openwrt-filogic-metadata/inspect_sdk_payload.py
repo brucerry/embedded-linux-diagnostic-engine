@@ -13,7 +13,7 @@ def check_elf(payload):
     libs=sorted(re.findall(r'\(NEEDED\).*?\[([^\]\r\n]+)\]',reply))
     assert libs==['libc.so','libgcc_s.so.1'],'SDK direct library requirement changed'
     return dict(elfAbiVerified=True,elfArchitecture='aarch64',interpreter=interpret[0],needed=libs)
-def main(file,digest):
+def main(file,digest,output=None):
     r=receipt(file,digest,"0.4.0-r1","aarch64_cortex-a53")
     raw=read_private(file)
     from inspect_ipk import HASH, OUTER
@@ -22,6 +22,9 @@ def main(file,digest):
     payload=members(items['data.tar.gz'][0],{'usr/bin/eld-engine'},{'','usr','usr/bin'})['usr/bin/eld-engine'][0]
     assert HASH(payload)==r['packagePayloadSHA']
     r.update(check_elf(payload))
+    if output is not None:
+        with output.open('xb') as out:out.write(payload)
     print(json.dumps(r,sort_keys=True))
 if __name__=='__main__':
-    main(pathlib.Path(sys.argv[1]),sys.argv[2])
+    assert len(sys.argv) in {3,4}
+    main(pathlib.Path(sys.argv[1]),sys.argv[2],pathlib.Path(sys.argv[3]) if len(sys.argv)==4 else None)

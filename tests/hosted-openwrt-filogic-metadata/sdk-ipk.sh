@@ -76,4 +76,4 @@ pkg=$(realpath -- "${outputs[0]}")
 [[ "$pkg" == "$work/sdk/bin/"* ]]
 pkg_hash=$(sha256sum "$pkg" | cut -d' ' -f1)
 phase=ipk-verify
-python3 -B "$lane/inspect_sdk_payload.py" "$pkg" "$pkg_hash" > "$work/ipk-receipt.json"
+python3 -B "$lane/inspect_sdk_payload.py" "$pkg" "$pkg_hash" "$work/package.elf" > "$work/ipk-receipt.json"
