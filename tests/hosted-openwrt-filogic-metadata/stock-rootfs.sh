@@ -13,10 +13,12 @@ key="$lane/../hosted-openwrt-sdk-native-ipk/openwrt-nitrokey.asc"
 printf '%s  %s\n' 334d8760642bf986e87ffa4eef3860df11941c38241956a9ebc6d90f8ab6f9a3 "$key" \
  d9e59d34840c91d7ecf44fd4c5f93beb493ce181aafd0d95db8685ef84c635ba sha256sums \
  72ec2c4c570a7b645a6a9ef002e50c638b81f3a0b06967e9980bac8da197da7a sha256sums.asc | sha256sum -c -
+phase=stock-manifest-signature
 install -d -m 0700 "$PWD/gnupg"
 gpg --homedir "$PWD/gnupg" --batch --no-autostart --dearmor --output "$PWD/gnupg/key.gpg" "$key"
 gpg --homedir "$PWD/gnupg" --batch --no-options --no-autostart --no-default-keyring --keyring "$PWD/gnupg/key.gpg" --no-auto-key-retrieve --status-fd 1 --verify sha256sums.asc sha256sums > gpg.status 2>gpg.stderr
-name=bananapi_bpi-r3-squashfs-sysupgrade.itb
+phase=stock-signed-image-row
+name=openwrt-24.10.8-mediatek-filogic-bananapi_bpi-r3-squashfs-sysupgrade.itb
 hash=2831f0e803eb9ec27a9faa0653c23bff6a96ab872cbdac919cf5aeb9845cb3fe
 python3 -IB - "$lane/admit.py" "$name" "$hash" <<'PY'
 import sys,runpy

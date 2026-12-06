@@ -1,7 +1,7 @@
 """Inspect only verified stock FIT data; never boot, mount, install, or run the image."""
 import hashlib,json,re,struct,subprocess,sys
 from pathlib import Path
-IMAGE="bananapi_bpi-r3-squashfs-sysupgrade.itb"
+IMAGE="openwrt-24.10.8-mediatek-filogic-bananapi_bpi-r3-squashfs-sysupgrade.itb"
 SHA="2831f0e803eb9ec27a9faa0653c23bff6a96ab872cbdac919cf5aeb9845cb3fe"
 CFG="config-mt7986a-bananapi-bpi-r3"
 BASE={"libc":None,"libgcc1":None}
