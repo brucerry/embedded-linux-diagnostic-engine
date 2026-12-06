@@ -1,0 +1,75 @@
+name: Engine OpenWrt 25.12.6 native APK build diagnostic
+on:
+  push:
+    branches: [ci/engine-openwrt-sdk-apk-version-20261206]
+permissions:
+  contents: read
+jobs:
+  sdk-apk:
+    if: >-
+      ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-sdk-apk-version-20261206' &&
+          github.run_attempt == 1 }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 24
+    env:
+      SOURCE_SHA: 59b8bab7c037822168bd8480ed3ff4e1c2c089ac
+      SOURCE_TREE: 46390bf87dcc9bde921bfa8c63b735e77c593503
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          path: candidate
+          persist-credentials: false
+      - name: Verify source and signed OpenWrt input metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git -C candidate rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          test -z "$(git -C candidate status --porcelain=v1)"
+          test "$(git -C control rev-parse HEAD)" = "$GITHUB_SHA"
+          lane=control/tests/hosted-openwrt-sdk-native-apk
+          work=$(mktemp -d "$RUNNER_TEMP/engine-sdk-metadata.XXXXXXXX")
+          bash "$lane/sdk-apk.sh" metadata "$work"
+      - name: Install runner-only SDK build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=1 update
+          sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends build-essential binutils file gawk curl rsync zstd unzip libncurses-dev zlib1g-dev libssl-dev python3-distutils
+          /usr/bin/python3 -c 'import distutils, ntpath'
+          rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
+          rustup run 1.96.0 rustc --version | grep '^rustc 1\.96\.0 '
+      - name: Build and verify the exact SDK package without installing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export PATH="/usr/bin:/bin:$HOME/.cargo/bin"
+          export ENGINE_SOURCE="$GITHUB_WORKSPACE/candidate"
+          lane="$GITHUB_WORKSPACE/control/tests/hosted-openwrt-sdk-native-apk"
+          work=$(mktemp -d "$RUNNER_TEMP/engine-sdk-apk.XXXXXXXX")
+          bash "$lane/sdk-apk.sh" build "$work"
+          python3 -IB - "$work" "$SOURCE_SHA" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json,pathlib,re,sys
+          w,source=pathlib.Path(sys.argv[1]),sys.argv[2]
+          v=json.loads((w/'signed.json').read_text());x=json.loads((w/'apk-receipt.json').read_text())
+          assert v['openwrt']=='25.12.6' and v['signedRowsVerified'] is True
+          assert v['inputs']['sdk']['sha256']=='cbf3343bc3d6dc6180fc84077b966c13596a79904adaadbfe68409d563b0b596'
+          assert [x[k] for k in ('package','version','architecture')]==['eld-engine','0.4.0-r1','aarch64_generic']
+          assert x['elfAbiVerified'] is True and x['metadataMatchesStaged'] is True
+          assert all(re.fullmatch('[a-f0-9]{64}',x[k]) for k in ('packageSHA','payloadSHA'))
+          assert all(x[k] is False for k in ('installed','physicalQualified','publicationAuthorized'))
+          print('::notice title=OpenWrt 25.12.6 native APK build diagnostic::'+json.dumps(dict(source=source,
+              sdkSHA=v['inputs']['sdk']['sha256'],packageSHA=x['packageSHA'],payloadSHA=x['payloadSHA'],
+              version=x['version'],elfAbiVerified=True,metadataMatchesStaged=True,installationVerified=False,
+              physicalQualified=False,publicationAuthorized=False),sort_keys=True))
+          PY
