@@ -1,7 +1,7 @@
-name: Engine OpenWrt 24.10.8 native IPK build diagnostic
+name: Engine OpenWrt 24.10.8 native IPK failure phase diagnostic
 on:
   push:
-    branches: [ci/engine-openwrt-sdk-ipk-20261206]
+    branches: [ci/engine-openwrt-sdk-ipk-phase-20261206]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
           github.event_name == 'push' &&
-          github.ref == 'refs/heads/ci/engine-openwrt-sdk-ipk-20261206' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-sdk-ipk-phase-20261206' &&
           github.run_attempt == 1 }}
     runs-on: ubuntu-22.04
     timeout-minutes: 24
@@ -70,7 +70,7 @@ jobs:
           assert x['needed']==['libc.so','libgcc_s.so.1']
           assert all(re.fullmatch('[a-f0-9]{64}',x[k]) for k in ('packageSHA','packagePayloadSHA'))
           assert all(x[k] is False for k in ('executed','runtimeQualified','publicationAuthorized'))
-          print('::notice title=OpenWrt native IPK build diagnostic::'+json.dumps(dict(source=source,
+          print('::notice title=OpenWrt native IPK failure phase diagnostic::'+json.dumps(dict(source=source,
               sdkSHA=v['inputs']['sdk']['sha256'],packageSHA=x['packageSHA'],payloadSHA=x['packagePayloadSHA'],
               version=x['version'],elfAbiVerified=True,installationVerified=False,physicalQualified=False,
               publicationAuthorized=False),sort_keys=True))
