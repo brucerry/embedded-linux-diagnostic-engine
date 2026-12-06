@@ -1,7 +1,7 @@
-name: Engine OpenWrt 24.10.8 native IPK failure phase diagnostic
+name: Engine OpenWrt 24.10.8 native IPK guest lifecycle
 on:
   push:
-    branches: [ci/engine-openwrt-sdk-ipk-version-20261206]
+    branches: [ci/engine-openwrt-sdk-ipk-guest-lifecycle-20261206]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     if: >-
       ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
           github.event_name == 'push' &&
-          github.ref == 'refs/heads/ci/engine-openwrt-sdk-ipk-version-20261206' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-sdk-ipk-guest-lifecycle-20261206' &&
           github.run_attempt == 1 }}
     runs-on: ubuntu-22.04
     timeout-minutes: 24
@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get -o Acquire::Retries=1 update
-          sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends build-essential binutils file gawk curl rsync zstd unzip libncurses-dev zlib1g-dev libssl-dev python3-distutils
+          sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends build-essential binutils file gawk curl rsync zstd unzip libncurses-dev zlib1g-dev libssl-dev python3-distutils qemu-system-arm
           /usr/bin/python3 -c 'import distutils, ntpath'
           rustup toolchain install 1.96.0 --profile minimal --target aarch64-unknown-linux-musl
           rustup run 1.96.0 rustc --version | grep '^rustc 1\.96\.0 '
@@ -59,6 +59,7 @@ jobs:
           lane="$GITHUB_WORKSPACE/control/tests/hosted-openwrt-sdk-native-ipk"
           work=$(mktemp -d "$RUNNER_TEMP/engine-sdk-ipk.XXXXXXXX")
           bash "$lane/sdk-ipk.sh" build "$work"
+          printf 'ENGINE_IPK_WORK=%s\n' "$work" >> "$GITHUB_ENV"
           python3 -IB - "$work" "$SOURCE_SHA" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import json,pathlib,re,sys
           w,source=pathlib.Path(sys.argv[1]),sys.argv[2]
@@ -70,8 +71,47 @@ jobs:
           assert x['needed']==['libc.so','libgcc_s.so.1']
           assert all(re.fullmatch('[a-f0-9]{64}',x[k]) for k in ('packageSHA','packagePayloadSHA'))
           assert all(x[k] is False for k in ('executed','runtimeQualified','publicationAuthorized'))
-          print('::notice title=OpenWrt native IPK failure phase diagnostic::'+json.dumps(dict(source=source,
+          print('::notice title=OpenWrt native IPK guest lifecycle::'+json.dumps(dict(source=source,
               sdkSHA=v['inputs']['sdk']['sha256'],packageSHA=x['packageSHA'],payloadSHA=x['packagePayloadSHA'],
               version=x['version'],elfAbiVerified=True,installationVerified=False,physicalQualified=False,
               publicationAuthorized=False),sort_keys=True))
           PY
+      - name: Verify native package install, passive execution and removal in a signed offline guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          lane="$GITHUB_WORKSPACE/control/tests/hosted-openwrt-sdk-native-ipk"
+          work="$(realpath -- "$ENGINE_IPK_WORK")"
+          [[ "$work" == "$RUNNER_TEMP"/engine-sdk-ipk.* ]]
+          [[ "$(stat -c %u:%a "$work")" == "$(id -u):700" ]]
+          mapfile -t files < <(find "$work/sdk/bin" -type f -name eld-engine_0.4.0-r1_aarch64_generic.ipk -print)
+          [[ ${#files[@]} == 1 ]]
+          pkg=$(realpath -- "${files[0]}")
+          [[ "$pkg" == "$work/sdk/bin/"* ]]
+          readarray -t ids < <(python3 -IB - "$work" <<'PY'
+          import json,pathlib,re,sys
+          w=pathlib.Path(sys.argv[1])
+          m=json.loads((w/'signed.json').read_text());r=json.loads((w/'ipk-receipt.json').read_text())
+          assert m['signedRowsVerified'] is True and m['openwrt']=='24.10.8'
+          assert r['elfAbiVerified'] is True and r['version']=='0.4.0-r1' and r['executed'] is False
+          deps=[d.strip() for d in r['dependencyMetadata'].split(',')]
+          assert sorted(deps)==['libc','libgcc1'], 'Native package dependencies do not match stock guest'
+          for k in ('packageSHA','packagePayloadSHA'):
+              assert re.fullmatch('[0-9a-f]{64}',r[k]); print(r[k])
+          i=m['inputs']['initramfs']
+          assert i=={"file":"openwrt-24.10.8-armsr-armv8-generic-initramfs-kernel.bin","sha256":"49e731ff5ce62470241f4f657953b988c33fe4d587eee328f1560729950ab346"}
+          print(i['file']); print(i['sha256'])
+          PY
+          )
+          [[ ${#ids[@]} == 4 ]]
+          mkdir -m 700 "$work/guest"
+          image="$work/guest/${ids[2]}"
+          curl --proto '=https' --proto-redir '=https' -fLsS --connect-timeout 15 --max-time 90 --max-filesize 64000000 \
+              "https://downloads.openwrt.org/releases/24.10.8/targets/armsr/armv8/${ids[2]}" -o "$image"
+          printf '%s  %s\n' "${ids[3]}" "$image" | sha256sum -c -
+          ingress="$work/guest/package.cpio"
+          ingress_sha=$(python3 -IB "$lane/ingress.py" "$pkg" "$lane/lifecycle.sh" "${ids[0]}" "${ids[1]}" "$ingress")
+          result=$(timeout --kill-after=5s 90s python3 -IB "$lane/guest-driver.py" "$image" "$ingress" "$ingress_sha" "${ids[0]}" "${ids[1]}")
+          printf '::notice title=Verified no-NIC OpenWrt SDK package lifecycle::%s\n' "$result"
+          printf '%s\n' "$result" >> "$GITHUB_STEP_SUMMARY"

@@ -9,6 +9,7 @@ cfg={
     sdk=("openwrt-sdk-24.10.8-armsr-armv8_gcc-13.3.0_musl.Linux-x86_64.tar.zst","5f430f5b30c9ea6dc472710356c139abf916b7ebd5de14e108e9cc204f40a2a4"),
     rootfs=("openwrt-24.10.8-armsr-armv8-rootfs.tar.gz","eab7e31f508ff0af1d47afc779eb08f237bb0f1cec5014592afe4893a06318a3"),
     kernel=("openwrt-24.10.8-armsr-armv8-generic-kernel.bin","ccc97f1598224e73a5f75fb1612c284db037f02fa050d1a18b5b2ee93631e37e"),
+    initramfs=("openwrt-24.10.8-armsr-armv8-generic-initramfs-kernel.bin","49e731ff5ce62470241f4f657953b988c33fe4d587eee328f1560729950ab346"),
     feeds=("feeds.buildinfo","8abf2a8ca51671f8bae637cfc79d8dc2a07d9d5029f1f97c18e46a91d7760da3"),
     version=("version.buildinfo","894447c7a22ab38497cbc35494a40453b80c6c03a6c2fba5c38a25d4e24916b6")),
  "25.12.6":dict(manifest="eef9bcd2a1c517436a3bf9a1cee060d22e959e29a3e725ff108c92ee60ca5ec8",
@@ -43,7 +44,7 @@ def match(k,pub,manifest,sig):
             raise ValueError("signature or signer mismatch")
     listed={}
     lines=raw.decode('utf-8').splitlines()
-    for name in ('sdk','rootfs','kernel','feeds','version'):
+    for name in ('sdk','rootfs','kernel','feeds','version') + (('initramfs',) if k=='24.10.8' else ()):
         filename,digest=e[name]
         row=[l for l in lines if l.endswith(' *'+filename)]
         if row!=[digest+' *'+filename]: raise ValueError("missing or ambiguous signed input row")
