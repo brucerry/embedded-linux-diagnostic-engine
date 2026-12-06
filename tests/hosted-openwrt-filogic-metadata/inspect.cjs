@@ -25,44 +25,77 @@ function parseDynamic(text) {
   }
   return {soname:found.soname??null, needed:needed.sort()};
 }
+function stage(phase,fn){
+  try{return fn();}catch(cause){const e=Error(phase,{cause});e.phase=phase;throw e;}
+}
 function admit(file, name, checksum, machine) {
-  const st=fs.lstatSync(file);
-  a.ok(st.isFile()&&!st.isSymbolicLink()&&st.size>52&&st.size<=16*1024*1024);
-  const image=fs.readFileSync(file);
-  a.equal(crypto.createHash('sha256').update(image).digest('hex'),checksum,'input digest mismatch');
-  a.equal(image.subarray(0,7).toString('hex'),'7f454c46020101','not little-endian ELF64');
-  a.equal(image.readUInt16LE(18),machine,'unexpected ELF machine');
-  a.ok([2,3].includes(image.readUInt16LE(16)),'not executable or shared object');
-  const dynamic=parseDynamic(readelf(file,'--dynamic'));
-  if(name!=='engine')a.ok(dynamic.soname===name||(name==='libc.so'&&dynamic.soname===null),'refused SONAME');
+  const image=stage('private-input',()=>{
+    const st=fs.lstatSync(file);
+    a.ok(st.isFile()&&!st.isSymbolicLink()&&st.size>52&&st.size<=16*1024*1024);
+    return fs.readFileSync(file);
+  });
+  stage('exact-bytes',()=>a.equal(crypto.createHash('sha256').update(image).digest('hex'),checksum));
+  stage('elf-identity',()=>{
+    a.equal(image.subarray(0,7).toString('hex'),'7f454c46020101');
+    a.equal(image.readUInt16LE(18),machine);
+    a.ok([2,3].includes(image.readUInt16LE(16)));
+  });
+  const dynamic=stage('dynamic-tags',()=>{
+    const d=parseDynamic(readelf(file,'--dynamic'));
+    if(name!=='engine')a.ok(d.soname===name||(name==='libc.so'&&d.soname===null));
+    return d;
+  });
   const soname=dynamic.soname??name;
   const needed=dynamic.needed;
-  const interp=[...readelf(file,'--program-headers').matchAll(/Requesting program interpreter: ([^\]\n]+)\]/g)].map(m=>m[1]);
-  const symbols=parseSymbols(readelf(file,'--dyn-syms')), ver=parseVersions(readelf(file,'--version-info'));
-  a.ok(ver.base===null||ver.base===soname,'wrong version base');
-  a.ok(Object.values(ver.needs).every(x=>needed.includes(x.soname)),'version need not in declared dependencies');
+  const interp=stage('program-headers',()=>[...readelf(file,'--program-headers').matchAll(/Requesting program interpreter: ([^\]\n]+)\]/g)].map(m=>m[1]));
+  const symbols=stage('dynamic-symbols',()=>parseSymbols(readelf(file,'--dyn-syms')));
+  const ver=stage('version-tables',()=>parseVersions(readelf(file,'--version-info')));
+  stage('version-dependencies',()=>{
+    a.ok(ver.base===null||ver.base===soname);
+    a.ok(Object.values(ver.needs).every(x=>needed.includes(x.soname)));
+  });
   return {symbols,ver,needed,interp,soname};
 }
 function assess(main, providers) {
   const expected = Object.keys(providers).sort();
-  a.deepEqual(main.needed,expected);
+  stage('direct-dependencies',()=>a.deepEqual(main.needed,expected));
   const syms=Object.fromEntries(expected.map(k=>[k,providers[k].symbols]));
   const defs=Object.fromEntries(expected.map(k=>[k,providers[k].ver.defs]));
-  for(const p of Object.values(providers))a.ok(p.needed.every(n=>Object.hasOwn(providers,n)&&n!==p.soname),'unexpected transitive dependency');
-  const reports=Object.fromEntries([['engine',main],...Object.entries(providers)].map(([name,o])=>[name,close(o.symbols,syms,o.ver.needs,defs)]));
+  stage('transitive-dependencies',()=>{for(const p of Object.values(providers))a.ok(p.needed.every(n=>Object.hasOwn(providers,n)&&n!==p.soname));});
+  const reports=Object.fromEntries([['engine',main],...Object.entries(providers)].map(([name,o])=>[name,stage('resolve-'+name,()=>close(o.symbols,syms,o.ver.needs,defs))]));
   for(const r of Object.values(reports)){
-    a.equal(r.strongMissing.length,0,'strong imports missing');
-    a.equal(r.ambiguous.length,0,'ambiguous symbol resolution');
+    stage('missing-strong',()=>a.equal(r.strongMissing.length,0));
+    stage('ambiguous-resolution',()=>a.equal(r.ambiguous.length,0));
   }
   return reports;
 }
 if(require.main===module){
   a.equal(process.argv.length,5);
   const [app,libc,libgcc]=process.argv.slice(2);
-  const e=admit(app,'engine',pins.engine,183);
-  a.deepEqual(e.interp,['/lib/ld-musl-aarch64.so.1']);
-  const libs={'libc.so':admit(libc,'libc.so',pins['libc.so'],183),'libgcc_s.so.1':admit(libgcc,'libgcc_s.so.1',pins['libgcc_s.so.1'],183)};
-  const reports=assess(e,libs);
+  const names=['engine','libc.so','libgcc_s.so.1'];
+  const objects={}, outcome=[];
+  for(const [i,name] of names.entries()){
+    const file=[app,libc,libgcc][i];
+    try{
+      objects[name]=admit(file,name,pins[name],183);
+      if(name==='engine')stage('loader',()=>a.deepEqual(objects[name].interp,['/lib/ld-musl-aarch64.so.1']));
+      outcome.push({object:name,ok:true});
+    }catch(e){
+      const row={object:name,ok:false,phase:e.phase??'unexpected'};
+      if(e.phase==='exact-bytes'&&/^[0-9a-f]{64}$/.test(e.cause?.actual??''))row.observed=e.cause.actual;
+      outcome.push(row);
+    }
+  }
+  if(outcome.some(x=>!x.ok)){
+    console.log('::error title=Filogic ELF input diagnosis::'+JSON.stringify(outcome));
+    process.exit(1);
+  }
+  let reports;
+  try{reports=assess(objects.engine,{'libc.so':objects['libc.so'],'libgcc_s.so.1':objects['libgcc_s.so.1']});}
+  catch(e){
+    console.log('::error title=Filogic static resolution diagnosis::'+JSON.stringify({phase:e.phase??'unexpected'}));
+    process.exit(1);
+  }
   console.log(JSON.stringify({staticClosure:true,compiledFor:'aarch64',inputs:pins,counts:Object.fromEntries(Object.entries(reports).map(([n,r])=>[n,{strong:r.strong,weakUnresolved:r.weakMissing.length}])),runtimeVerified:false,installationVerified:false,physicalQualified:false}));
 }
 module.exports={admit,parseDynamic,assess};
