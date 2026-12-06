@@ -1,0 +1,28 @@
+name: Engine OpenWrt Filogic signed metadata
+on:
+  push:
+    branches: [ci/engine-openwrt-filogic-metadata-20261206]
+permissions:
+  contents: read
+jobs:
+  metadata:
+    if: >-
+      ${{ github.repository == 'brucerry/embedded-linux-diagnostic-engine' &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/ci/engine-openwrt-filogic-metadata-20261206' &&
+          github.run_attempt == 1 }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the signed SDK metadata without downloading the SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain=v1)"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          bash tests/hosted-openwrt-filogic-metadata/run.sh
